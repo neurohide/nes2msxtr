@@ -13,7 +13,12 @@ several ROMs at once:
 - **ROMs** panel: every `*.nes` in the ROMs folder with its SHA-1 and mapper.
   Tick one or more. "published" marks a ROM already in the output folder, and a
   red "ready to fix (N)" marks one with crash traces in `build/<game>/`.
-- **Convert**: for each ticked ROM it runs `tools/discover.py`, then
+- **Discover** offers **Stop on miss**, **Learn jumps**, or **Off**.
+  Learning records observed indirect targets and checks a trial build.
+- **Runtime JIT** on the **Convert** row enables experimental native code
+  caching for every selected ROM, including when discovery is off. **Learn jumps**
+  uses the same setting. It defaults to off and stays fixed during conversion.
+- **Convert**: for each ticked ROM it runs the selected discovery mode, then
   `tools/nes2msxtr.py`, then copies `<name>.rom` to the output folder. It can
   clean the crash traces and openMSX dumps afterwards.
 - **Log** (right, closed until something is logged): open and close it with
@@ -94,22 +99,26 @@ output is self-contained (no .NET needed to run it). On Windows and Linux the
 native libraries are packed into the single executable; on macOS the `.dylib`
 files stay beside it.
 
-## Installers
+## Installers and portable builds
+
+Run `make portable` from the repository root to build the Windows x64 portable
+ZIP. Extract the whole folder and launch `nes2msxtr-app.exe` from a writable
+location. On macOS, `make installer` creates both an app ZIP and a disk image.
 
 The icon is made from `assets/0-nes-to-msx-turbor.png` (the artwork left of
 the NOTICE panel, without the text above and below it) by `make icon` (`tools/make_icon.py`); it writes
 `Assets/icon.png`, `installer/icon.ico` and `installer/icon.icns`.
 
-- **macOS**: `make installer VERSION=1.5` (add `RID=osx-x64` for Intel) writes
-  `dist/nes2msxtr-1.5-osx-arm64.dmg`: drag `nes2msxtr.app` to Applications.
+- **macOS**: `make installer VERSION=1.6` (add `RID=osx-x64` for Intel) writes
+  `dist/nes2msxtr-1.6-osx-arm64.dmg`: drag `nes2msxtr.app` to Applications.
   The project ships inside the app; the first start copies it to
   `~/nes2msxtr`, where the ROMs and the builds go. The app is signed ad hoc
   only, so the first time open it with right-click, Open.
 - **Windows** (on Windows, with the .NET 8 SDK, Python 3 and Inno Setup 6:
   `winget install JRSoftware.InnoSetup`):
 
-      powershell -ExecutionPolicy Bypass -File installer\windows.ps1 1.5
+      powershell -ExecutionPolicy Bypass -File installer\windows.ps1 1.6
 
-  writes `dist\nes2msxtr-1.5-win-x64-setup.exe`. It installs for the current
+  writes `dist\nes2msxtr-1.6-win-x64-setup.exe`. It installs for the current
   user, without admin rights, into `%LOCALAPPDATA%\Programs\nes2msxtr`, with
   a Start menu entry (and optionally a desktop one) and an uninstaller.

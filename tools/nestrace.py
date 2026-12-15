@@ -1716,14 +1716,11 @@ def _stack_depth(P):
     work += [(t, 0, None, tsx and (t & 0xFFFF) not in called, Z0) for t in sorted(P.extra)]
     alt = {}        # address -> other depths it was walked at
     zs = {}         # address -> z states it was walked with
-    warned = set()
     P.stack_conflicts = {}
 
     def conflict(a, d):
-        if a not in warned:
-            warned.add(a)
+        if a not in P.stack_conflicts:
             P.stack_conflicts[a] = f"inconsistent stack depth at ${a:04X} ({depth[a]} vs {d})"
-            P.warnings.append(P.stack_conflicts[a])
     while work:
         a, d, sx, switched, (zk, pz) = work.pop()
         while a in code:
@@ -1848,7 +1845,11 @@ def _stack_depth(P):
     P.depth = depth
     if not yielders:
         P.yielders = _yielders(P)
-        if P.yielders: _stack_depth(P)
+        if P.yielders: return _stack_depth(P)
+    # Only the final traversal knows which calls can switch stacks. The
+    # translator must see exactly one diagnostic per final conflict so it
+    # can account for page-1 recovery without leaving a stale warning.
+    P.warnings.extend(P.stack_conflicts.values())
 
 
 def _yielders(P):

@@ -87,6 +87,21 @@ It skips the candidate if another switchable bank also looks plausible.
 The native lookup still uses the active bank at runtime. This analysis
 can find code in scenes that scripted play never visits.
 
+### Experimental runtime JIT
+
+Select **Runtime JIT** in the app, run `make jit ROM=mygame` for a separate
+build in `build/mygame/jit/`, or pass `--jit` to the converter. The cache
+uses 4 KiB inside the interpreter bank. It adds no mapper segments and
+starts empty on boot. Leave it off for the standard interpreter.
+
+On a native lookup miss, the turboR can translate up to five consecutive
+instructions to Z80. Supported forms include immediate loads, zero-page
+LDA and STA, register transfers and X/Y increments and decrements.
+The first unsupported instruction resumes in the interpreter. The cache
+checks the NES address and PRG bank registers, skips RAM, interrupt
+handlers and slot boundaries, and holds 128 blocks. Compilation and cache
+lookups cost time. Speed depends on how often a block runs.
+
 ### Learn native jump targets during play
 
 Run `make learn ROM=mygame DISCOVER_SECS=90` with openMSX installed.
@@ -101,6 +116,14 @@ another miss at a promoted target. On success the tool appends the targets
 to the ROM's SHA1 entry file and rebuilds. Compare `misses.txt` and
 `trial-misses.txt` in each `.learn<N>/` build subfolder. Each data row
 contains the decimal bank, address and hit count.
+
+For indirect JMPs, `jumps.<ROM-SHA1>.csv` in the build folder groups each
+source bank and address with its observed destinations and hit counts.
+Banks and addresses use hexadecimal, with `-1` for the fixed window.
+Counts accumulate across completed baseline runs. These are observed
+target sets, which may omit unvisited cases. The learner prioritizes
+observed indirect targets over internal interpreter loops. Use
+`make learn ROM=mygame JIT=1` to try the cache during learning.
 
 To retry only calls whose PRG bank the tracer could not determine, use
 `make learn ROM=mygame LEARN_UNRESOLVED=1`. This limits candidates to
@@ -288,7 +311,7 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Action in New York (E).nes` | 1 | 0 | 0 |
 | `Adventure Island Classic (E) [!].nes` | 3 | 23 | 54 |
 | `Adventures in the Magic Kingdom (E) [!].nes` | 1 | 2 | 6 |
-| `Adventures of Bayou Billy, The (E).nes` | 1 | 11 | 2 |
+| `Adventures of Bayou Billy, The (E).nes` | 1 | 10 | 2 |
 | `Adventures of Rad Gravity, The (E).nes` | 1 | 2 | 0 |
 | `Airwolf (E).nes` | 1 | 10 | 3 |
 | `Aladdin (E) [!].nes` | 7 | 16 | 56 |
@@ -488,7 +511,7 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Addams Family - Pugsley's Scavenger Hunt, The (U).nes` | 1 | 6 | 4 |
 | `Addams Family, The (U).nes` | 1 | 0 | 2 |
 | `Adventures in the Magic Kingdom (U).nes` | 1 | 3 | 6 |
-| `Adventures of Bayou Billy, The (U).nes` | 1 | 11 | 2 |
+| `Adventures of Bayou Billy, The (U).nes` | 1 | 10 | 2 |
 | `Adventures of Captain Comic, The (U).nes` | 11 | 0 | 26 |
 | `Adventures of Dino Riki (U).nes` | 3 | 0 | 121 |
 | `Adventures of Lolo (U) [!].nes` | 1 | 5 | 14 |
@@ -842,7 +865,7 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Last Action Hero (U) [!].nes` | 4 | 20 | 24 |
 | `Last Ninja, The (U).nes` | 4 | 25 | 32 |
 | `Last Starfighter, The (U).nes` | 3 | 0 | 11 |
-| `Lee Trevino's Fighting Golf (U).nes` | 1 | 10 | 19 |
+| `Lee Trevino's Fighting Golf (U).nes` | 1 | 8 | 19 |
 | `Legacy of the Wizard (U).nes` | 4 | 1 | 35 |
 | `Legend of Kage, The (U).nes` | 3 | 3 | 2 |
 | `Legend of the Ghost Lion (U).nes` | 1 | 0 | 24 |
@@ -920,7 +943,7 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Monster Party (U).nes` | 1 | 1 | 13 |
 | `Monster Truck Rally (U).nes` | 3 | 0 | 0 |
 | `Moon Ranger (U).nes` | 11 | 0 | 2 |
-| `Motor City Patrol (U).nes` | 1 | 7 | 6 |
+| `Motor City Patrol (U).nes` | 1 | 4 | 6 |
 | `Ms Pac-Man (Namco) (U).nes` | 0 | 0 | 6 |
 | `Ms Pac-Man (U).nes` | 0 | 5 | 0 |
 | `Muppet Adventure - Chaos at the Carnival (U).nes` | 1 | 2 | 0 |
@@ -1039,13 +1062,13 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Rolling Thunder (U).nes` | 4 | 0 | 0 |
 | `Romance of the Three Kingdoms (U).nes` | 1 | 4 | 40 |
 | `Roundball - 2-on-2 Challenge (U).nes` | 4 | 8 | 24 |
-| `Rush'n Attack (U).nes` | 2 | 2 | 8 |
+| `Rush'n Attack (U).nes` | 2 | 1 | 8 |
 | `Rygar (U).nes` | 2 | 0 | 0 |
 | `SCAT - Special Cybernetic Attack Team (U).nes` | 1 | 2 | 2 |
 | `Secret Scout (U).nes` | 11 | 0 | 2 |
 | `Section Z (U).nes` | 2 | 2 | 2 |
 | `Seicross (U).nes` | 0 | 0 | 0 |
-| `Sesame Street 123 (U).nes` | 1 | 8 | 2 |
+| `Sesame Street 123 (U).nes` | 1 | 3 | 2 |
 | `Sesame Street ABC (U) [a1].nes` | 1 | 1 | 0 |
 | `Sesame Street ABC (U) [a2].nes` | 1 | 1 | 0 |
 | `Sesame Street ABC (U).nes` | 1 | 0 | 0 |
@@ -1201,7 +1224,7 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Untouchables, The (U).nes` | 1 | 0 | 0 |
 | `Vegas Dream (U).nes` | 1 | 5 | 10 |
 | `Vice - Project Doom (U).nes` | 4 | 3 | 3 |
-| `Vindicators (U).nes` | 4 | 6 | 6 |
+| `Vindicators (U).nes` | 4 | 5 | 6 |
 | `Volleyball (U).nes` | 0 | 0 | 0 |
 | `Wacky Races (U).nes` | 4 | 2 | 19 |
 | `Wall Street Kid (U) [a1].nes` | 2 | 9 | 28 |
@@ -1382,7 +1405,10 @@ screenshot; the paths and ROMs shown are only an example.*
 - **ROMs**: every `*.nes` in the ROMs folder with its SHA-1 and mapper. Tick one
   or several. "published" marks a ROM already in the output folder, and a red
   "ready to fix (N)" marks one with crash traces saved in `build/<game>/`.
-- **Convert**: for each ticked ROM it runs `tools/discover.py` (seconds, rounds
+- **Discover** offers **Stop on miss** (the default, with a round limit),
+  **Learn jumps** (profile and check one trial build) and **Off**.
+  **Runtime JIT** applies independently to the final cartridge.
+- **Convert**: for each ticked ROM it runs the selected discovery mode (seconds
   and play mode are set below the list), then `tools/nes2msxtr.py`, copies the
   cartridge to the output folder, and, if "clean traces after build" is ticked,
   deletes the crash traces and openMSX dumps from `build/<game>/`.
@@ -1393,26 +1419,31 @@ Start it with `dotnet run --project app/Nes2MsxTr.App`. Steps for macOS, Linux
 and Windows (WSL or native) and the single-file builds are in
 [app/README.md](app/README.md).
 
-### Installers
+### Installers and portable builds
+
+Run `make portable` with the .NET 8 SDK and Python 3 to create
+`dist/nes2msxtr-1.6-win-x64-portable.zip`. Extract the entire folder to a
+writable location and launch `nes2msxtr-app.exe`. The macOS installer build
+also creates a ZIP of the signed app alongside the disk image.
 
 The installers carry the app and the project files (no ROMs). The app icon
 is made from `assets/0-nes-to-msx-turbor.png` by `make icon`.
 
 - **macOS**: build the disk image with
   ```
-  make installer VERSION=1.5             # Apple silicon
-  make installer VERSION=1.5 RID=osx-x64 # Intel
+  make installer VERSION=1.6             # Apple silicon
+  make installer VERSION=1.6 RID=osx-x64 # Intel
   ```
-  It writes `dist/nes2msxtr-1.5-osx-arm64.dmg`. Open it and drag
+  It writes `dist/nes2msxtr-1.6-osx-arm64.dmg`. Open it and drag
   `nes2msxtr.app` to Applications. The first start copies the project to
   `~/nes2msxtr`, where your ROMs (`sourcerom/`) and the builds go. The app is
   not notarized: the first time, open it with right-click, **Open**.
 - **Windows**: on Windows, with the .NET 8 SDK, Python 3 and Inno Setup 6
   (`winget install JRSoftware.InnoSetup`), run
   ```
-  powershell -ExecutionPolicy Bypass -File installer\windows.ps1 1.5
+  powershell -ExecutionPolicy Bypass -File installer\windows.ps1 1.6
   ```
-  It writes `dist\nes2msxtr-1.5-win-x64-setup.exe`. The setup installs for
+  It writes `dist\nes2msxtr-1.6-win-x64-setup.exe`. The setup installs for
   the current user, without admin rights, into
   `%LOCALAPPDATA%\Programs\nes2msxtr`, adds a Start menu entry (a desktop
   shortcut is optional) and an uninstaller. Put your ROMs in its `sourcerom\`
@@ -1458,7 +1489,7 @@ make test                 # translate the test ROMs and compare their RAM with
                           # a reference 6502 run, in openMSX
 make clean                # remove build/ and keep entries/
 make deps                 # install the build tools and openMSX (tools/deps.sh)
-make itch VERSION=1.5     # zip the tool (no ROMs) into dist/ for itch.io
+make itch VERSION=1.6     # zip the tool (no ROMs) into dist/ for itch.io
 ```
 
 Windows install, generating a ROM, the NROM happy path, and the

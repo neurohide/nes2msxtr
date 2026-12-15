@@ -17,7 +17,7 @@ Europe/Action 52 (E).nes,228,Failed,,d5be7b587e58496da3e4c11ea18fee902b1b6596,
 Europe/Action in New York (E).nes,1,OK,0,6238d189eaa3f885f9d8e92cc4ffce69a081bcaa,0
 Europe/Adventure Island Classic (E) [!].nes,3,OK,23,dbe4ea1908f9f859d0f58aa4ebffdc706688edad,54
 Europe/Adventures in the Magic Kingdom (E) [!].nes,1,OK,2,95423e563d65a8f06f052a66659c65fd0d1f4f6a,6
-"Europe/Adventures of Bayou Billy, The (E).nes",1,OK,11,02e465c3bfa628c6ce92cbe06199eee78d2781e3,2
+"Europe/Adventures of Bayou Billy, The (E).nes",1,OK,10,02e465c3bfa628c6ce92cbe06199eee78d2781e3,2
 "Europe/Adventures of Rad Gravity, The (E).nes",1,OK,2,207f8ebc6bf858825d6e391b97254f7b31847284,0
 Europe/Airwolf (E).nes,1,OK,10,cf1d430078f708fed0d946a367853e6f8088ebbe,3
 Europe/Aladdin (E) [!].nes,7,OK,16,3c15a0e5d3d6f03bc9c864981fca47c5bc2d9478,56
@@ -255,7 +255,7 @@ USA/AD&D Pool of Radiance (U).nes,4,OK,0,3c6d57e4bde2a993618257063c86f94e746149e
 "USA/Addams Family, The (U).nes",1,OK,0,c831410a86a9b759a1e5ec53e8e1ee6789c79569,2
 USA/Adventures in the Magic Kingdom (U) [a1].nes,65,Failed,,6851e5ec45cab7134667639d7653f960db82ba74,
 USA/Adventures in the Magic Kingdom (U).nes,1,OK,3,132d56afa2369efbc62010637df37eb15075c7ff,6
-"USA/Adventures of Bayou Billy, The (U).nes",1,OK,11,7ebcfdc5cebfcd64bb371ede1af42e1b36a7e3e1,2
+"USA/Adventures of Bayou Billy, The (U).nes",1,OK,10,7ebcfdc5cebfcd64bb371ede1af42e1b36a7e3e1,2
 "USA/Adventures of Captain Comic, The (U).nes",11,OK,0,8763d97d889e8d2ca4d4f3369f94e5173025580a,26
 USA/Adventures of Dino Riki (U).nes,3,OK,0,d0a91cbf4b268e898f17e1b4ad2c0eff6f2cd7bf,121
 USA/Adventures of Lolo (U) [!].nes,1,OK,5,e66048b864f656495a4eb9771b91ac822d6a5c38,14
@@ -647,7 +647,7 @@ USA/Laser Invasion (U).nes,5,Failed,,62fac07016d534852c9da61c060e8bd19ba5e6f0,
 USA/Last Action Hero (U) [!].nes,4,OK,20,9747f74f2f44b36724d4ac918b7b9c49dc77242a,24
 "USA/Last Ninja, The (U).nes",4,OK,25,01ea132a014b655dfd0ef67da8629cec3a28eba1,32
 "USA/Last Starfighter, The (U).nes",3,OK,0,cd7357f1bd15c423e2760f018d3fdd31445da6f8,11
-USA/Lee Trevino's Fighting Golf (U).nes,1,OK,10,8bfb8264e8af94364e89b3b4c52f09b87d6dcbfc,19
+USA/Lee Trevino's Fighting Golf (U).nes,1,OK,8,8bfb8264e8af94364e89b3b4c52f09b87d6dcbfc,19
 USA/Legacy of the Wizard (U).nes,4,OK,1,512a6a3dd1cc822f468003ac2c21f3e082432232,35
 "USA/Legend of Kage, The (U).nes",3,OK,3,111854f03bdee7185a4b2c95749edcaf53b13417,2
 USA/Legend of the Ghost Lion (U).nes,1,OK,0,cf21cd7746e04b8b056419f534b85a52b85f8827,24
@@ -732,7 +732,7 @@ USA/Monster in My Pocket (U).nes,4,OK,0,b3aec4e889c480402dac7265855a698101376e14
 USA/Monster Party (U).nes,1,OK,1,8104f45f12526b7547f06ab766d35009327bba2e,13
 USA/Monster Truck Rally (U).nes,3,OK,0,8e44581df8fc310ba15b0cffb177246c5fd5656b,0
 USA/Moon Ranger (U).nes,11,OK,0,1eadd4ff160fd225f0159504ac5d7659c2eca894,2
-USA/Motor City Patrol (U).nes,1,OK,7,8f3babf76eebbd523877105fb74514c2f4169693,6
+USA/Motor City Patrol (U).nes,1,OK,4,8f3babf76eebbd523877105fb74514c2f4169693,6
 USA/Ms Pac-Man (Namco) (U).nes,0,OK,0,bd16dea7eb7c1bf3fa7e63d977ccc9e29dab3174,6
 USA/Ms Pac-Man (U).nes,0,OK,5,28088aedf3c7e6ebd3c92d23feb06e7608527c8d,0
 USA/Muppet Adventure - Chaos at the Carnival (U).nes,1,OK,2,34ed8555790641a7f5511bc8cbe13e0ccfa405b9,0
@@ -867,13 +867,13 @@ USA/Rolling Thunder (U).nes,4,OK,0,86f01cf0a78778f3c57b98285c821686abac126c,0
 USA/Romance of the Three Kingdoms (U).nes,1,OK,4,6509cc0bf967f21910a777171e77860ec1ec8f6e,40
 USA/Romance of the Three Kingdoms 2 (U) [!].nes,5,Failed,,b8aeec05833791298ac8998fca61793e9f9efa11,
 USA/Roundball - 2-on-2 Challenge (U).nes,4,OK,8,dd7424b984ee74407cbef3dddbb9f2597bc49560,24
-USA/Rush'n Attack (U).nes,2,OK,2,d3040c8f4abd0ff200b0504fed3b33a792eef162,8
+USA/Rush'n Attack (U).nes,2,OK,1,d3040c8f4abd0ff200b0504fed3b33a792eef162,8
 USA/Rygar (U).nes,2,OK,0,f2ca0b0d35925b4158223c220f03067aea0922d0,0
 USA/SCAT - Special Cybernetic Attack Team (U).nes,1,OK,2,74a15693eebc2c01c7982c0c9a3f294bc26f53a7,2
 USA/Secret Scout (U).nes,11,OK,0,4534d2ef157af9e7f9b04a6d6558ca01cf3c1b59,2
 USA/Section Z (U).nes,2,OK,2,93e3548481f35111602f2fbf0e843bea4dfec56c,2
 USA/Seicross (U).nes,0,OK,0,c2591a5d6dd1bb43218e90a045bee0d8f8a68235,0
-USA/Sesame Street 123 (U).nes,1,OK,8,d8154a3cd8f7216cabe8a4c2f676dc60348d9a28,2
+USA/Sesame Street 123 (U).nes,1,OK,3,d8154a3cd8f7216cabe8a4c2f676dc60348d9a28,2
 USA/Sesame Street ABC (U) [a1].nes,1,OK,1,8728824b1ff9207ff670214afa84cc10ff31b6d7,0
 USA/Sesame Street ABC (U) [a2].nes,1,OK,1,63561738bbb9893a96640e2da68630268512c4b5,0
 USA/Sesame Street ABC (U).nes,1,OK,0,27d87117338458218ecb8b9d003c88dfc6a01abf,0
@@ -1044,7 +1044,7 @@ USA/Vegas Dream (U).nes,1,OK,5,d1f65f92cf6775ba812c2a0b6f1a3e3f4e6e5339,10
 USA/Venice Beach Volleyball (U).nes,79,Failed,,f5f5312d7cb079a12dafd3b4f6ec3fb2fa845b22,
 USA/Vice - Project Doom (U).nes,4,OK,3,3e8f1e05f3b0bd08fc1d62ff0efe81d533b9af8c,3
 USA/Videomation (U).nes,13,Failed,,9eea4566ee899cadea9abe0f56efea26e52b3178,
-USA/Vindicators (U).nes,4,OK,6,adfd9a5a460ae619da2abf5af6acc75231732b36,6
+USA/Vindicators (U).nes,4,OK,5,adfd9a5a460ae619da2abf5af6acc75231732b36,6
 USA/Volleyball (U).nes,0,OK,0,dca8c5e5072a813aa96547e12bc8c44d7a156987,0
 USA/Wacky Races (U).nes,4,OK,2,b6756e23e49547bc49bdca7240f1737c90565b3a,19
 USA/Wall Street Kid (U) [a1].nes,2,OK,9,3b07de583fdf353d0e78f46b161e1e0c955b45d1,28

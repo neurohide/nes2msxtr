@@ -9,6 +9,21 @@ from nestrace import Mem
 
 
 class LearnJumps(unittest.TestCase):
+    def test_persistent_target_sets_keep_banks_and_roms_separate(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            for i in range(2):
+                run = out / f".learn{i}"
+                run.mkdir()
+                (run / "edges.txt").write_text(f"-1 49152 {i} 33024 3\n")
+            self.assertEqual(learn.save_edges(out, "first", 2), {(0, 33024), (1, 33024)})
+            learn.save_edges(out, "first", 1)
+            learn.save_edges(out, "second", 1)
+            self.assertEqual((out / "jumps.first.csv").read_text().splitlines()[1:],
+                             ["-1,c000,0,8100,6", "-1,c000,1,8100,3"])
+            self.assertEqual((out / "jumps.second.csv").read_text().splitlines()[1:],
+                             ["-1,c000,0,8100,3"])
+
     def test_hang_outside_runtime_crash_handler(self):
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder)
@@ -38,6 +53,7 @@ class LearnJumps(unittest.TestCase):
             with patch.dict(learn.os.environ, LEARN_UNRESOLVED="1"), \
                     patch.object(learn, "entry_path", return_value=entries), \
                     patch.object(learn, "measure", return_value=[hits]), \
+                    patch.object(learn, "save_edges", return_value=set()), \
                     patch.object(learn.nes2msxtr, "build", side_effect=build), \
                     self.assertRaisesRegex(SystemExit, "No warnings resolved"):
                 learn.main(rom, out)
@@ -65,6 +81,7 @@ class LearnJumps(unittest.TestCase):
                           (mem, {0xc000, 0xd000}, {"new warning"})]:
                 with patch.object(learn, "entry_path", return_value=entries), \
                         patch.object(learn, "measure", return_value=[Counter({(0, 0xd000): 5})]), \
+                        patch.object(learn, "save_edges", return_value=set()), \
                         patch.object(learn.nes2msxtr, "build", side_effect=[before, trial]), \
                         self.assertRaisesRegex(SystemExit, "Entries unchanged"):
                     learn.main(rom, out)

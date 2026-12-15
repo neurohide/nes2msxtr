@@ -1,5 +1,6 @@
 """Profile interpreter misses, then test a native rebuild before saving entries."""
 from collections import Counter
+import csv
 import hashlib
 import os
 from pathlib import Path
@@ -32,10 +33,50 @@ def entry(address):
     return f"{bank} {address & 0xffff:04x}"
 
 
+def write_sites(out, labels):
+    """Map Z80 breakpoints to NES sites, including cloned routines."""
+    path = out / "jump-sites.txt"
+    values = {k: int(v, 16) for k, v in labels.items()}
+    if "interp_indirect" not in values: return None
+    with path.open("w") as f:
+        print(*(values[k] for k in ("cur_bank", "nes_bank", "nes_bank1", "PRG32", "MMC3")),
+              int(any(values[k] for k in ("PRG32", "MMC3", "MMC1", "UXROM"))), file=f)
+        print(values["interp_indirect"], values["INTERP_BANK"], -1, file=f)
+        for label, pc in values.items():
+            if label.startswith("edge_"):
+                _, bank, site = label.split("_")
+                print(pc, int(bank), int(site, 16), file=f)
+    return path.resolve()
+
+
+def save_edges(out, signature, runs):
+    """Keep observed JMP (indirect) target sets separate from verified entries."""
+    path = out / f"jumps.{signature}.csv"
+    counts = Counter()
+    if path.exists():
+        with path.open(newline="") as f:
+            for row in csv.DictReader(f):
+                counts[tuple(int(row[k], 16) for k in ("bank", "site", "target_bank", "target"))] += int(row["hits"])
+    observed = set()
+    for i in range(runs):
+        for line in (out / f".learn{i}" / "edges.txt").read_text().splitlines():
+            src, site, bank, pc, hits = map(int, line.split())
+            counts[src, site, bank, pc] += hits
+            observed.add((max(0, bank), pc))
+    with path.open("w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(("bank", "site", "target_bank", "target", "hits"))
+        for key in sorted(counts):
+            writer.writerow([*(f"{v:x}" for v in key), counts[key]])
+    print(f"{len(counts)} observed indirect jump edges in {path}")
+    return observed
+
+
 def measure(out, name, seconds):
     labels = dict(re.findall(r"^(\w+):\s+equ \$([0-9a-fA-F]+)",
                              (out / "game.lbl").read_text(), re.M))
     hooks = " ".join(str(int(labels[k], 16)) for k in ("dj_miss", "dj_key", "crash"))
+    sites = write_sites(out, labels)
     play = os.getenv("DISCOVER_PLAY") or "1"
     runs = [("0", ""), (play, "")]
     runs.extend((play, p) for p in os.getenv("DISCOVER_POKES", "").split(";") if p)
@@ -47,6 +88,7 @@ def measure(out, name, seconds):
         previous = folder / "trial-misses.txt"
         if previous.exists(): previous.unlink()
         env = dict(os.environ, NES2MSX_LEARN=hooks, NES2MSX_PLAY=mode, NES2MSX_POKE=poke)
+        if sites: env["NES2MSX_SITES"] = str(sites)
         subprocess.run([Path(__file__).parent / "omsx/run.sh", out / name, folder, seconds],
                        env=env, check=True)
         # A corrupt return can halt the CPU outside the runtime's crash
@@ -65,13 +107,15 @@ def measure(out, name, seconds):
 
 
 def main(rom, out, seconds="90"):
-    path = entry_path(hashlib.sha1(rom.read_bytes()).hexdigest(), out)
+    signature = hashlib.sha1(rom.read_bytes()).hexdigest()
+    path = entry_path(signature, out)
     original = path.read_bytes() if path.exists() else b""
     name = rom.stem + ".rom"
     splash = os.getenv("DISCOVER_SPLASH", "")
     nes2msxtr.FORCE_FAITHFUL = bool(os.getenv("DISCOVER_FAITHFUL"))
     unresolved = set() if os.getenv("LEARN_UNRESOLVED") == "1" else None
-    mem, native, warnings = nes2msxtr.build(rom, out, 16, 32, splash=splash, unresolved=unresolved)
+    options = dict(splash=splash, jit=os.getenv("JIT") == "1")
+    mem, native, warnings = nes2msxtr.build(rom, out, 16, 32, unresolved=unresolved, **options)
     if unresolved is not None and not unresolved:
         print("No unresolved banked calls. Entries unchanged.")
         return
@@ -79,10 +123,12 @@ def main(rom, out, seconds="90"):
         sys.exit("Unsupported PRG mode makes bank attribution unreliable. Entries unchanged.")
     existing = set(nes2msxtr.read_entries(path, mem))
     before = measure(out, name, seconds)
+    observed = save_edges(out, signature, len(before))
     hits = sum(before, Counter())
     print(f"{sum(hits.values())} misses across {len(hits)} bank/address pairs")
     candidates = []
-    for (bank, pc), count in hits.most_common():
+    # Prefer actual dispatch destinations to internal interpreter loops.
+    for bank, pc in sorted(hits, key=lambda k: (k not in observed, -hits[k])):
         if unresolved is not None and pc not in unresolved:
             continue
         address = target(mem, bank, pc)
@@ -96,7 +142,7 @@ def main(rom, out, seconds="90"):
         trial = Path(folder)
         if (out / "profile.txt").exists():
             shutil.copy(out / "profile.txt", trial)
-        _, lookup, issues = nes2msxtr.build(rom, trial, 16, 32, splash=splash, candidates=candidates)
+        _, lookup, issues = nes2msxtr.build(rom, trial, 16, 32, candidates=candidates, **options)
         if issues - warnings or not set(candidates) <= lookup or not native <= lookup:
             sys.exit("New warnings or missing native targets in trial build. Entries unchanged.")
         if unresolved is not None and not warnings - issues:
@@ -115,7 +161,7 @@ def main(rom, out, seconds="90"):
         for address in candidates:
             f.write((entry(address) + "\n").encode())
     print(f"Added {len(candidates)} native targets to {path}")
-    nes2msxtr.build(rom, out, 16, 32, splash=splash)
+    nes2msxtr.build(rom, out, 16, 32, **options)
 
 
 if __name__ == "__main__":

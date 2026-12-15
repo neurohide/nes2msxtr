@@ -821,7 +821,7 @@ def plan_clones(banks, cap, profile=None):
         if not added and not only_hot: break
     return clones
 
-def emit_banks(banks, multi, cap=None, profile=None):
+def emit_banks(banks, multi, cap=None, profile=None, indirect=()):
     bank_of = {a: i for i, b in enumerate(banks) for a, _, _ in b}
     order = [it for b in banks for it in b]
     idx = {it[0]: i for i, it in enumerate(order)}
@@ -842,11 +842,13 @@ def emit_banks(banks, multi, cap=None, profile=None):
                 missing.add(t)
                 return [f"ld hl,{t & 0xFFFF}", "jp dyn_jump"]
             return ["ex af,af'", f"ld a,{bank_of[t]}", f"ld hl,{lbl(t)}", "jp far_jump"]
-        def emit(label, lines):
+        def emit(label, lines, site):
             nonlocal nstub, stubs, out
             out.append(f"{label}:")
             for x in lines:
                 if isinstance(x, str):
+                    if site in indirect and x in ("jp dyn_jump", "call dyn_call"):
+                        out.append(f"edge_{bi}_{site:x}:")
                     out.append("        " + x)
                     continue
                 kind, *rest = x
@@ -875,7 +877,7 @@ def emit_banks(banks, multi, cap=None, profile=None):
                         out.append(f"        call stub_{nstub}")
                         stubs += [f"stub_{nstub}:"] + ["        " + y for y in far(t)[:-1]] + ["        jp far_call"]
         for k, (a, lines, ft) in enumerate(items):
-            emit(lbl(a), lines)
+            emit(lbl(a), lines, a)
             # fall-through into the next bank
             if k == len(items) - 1 and ft and bi + 1 < len(banks):
                 nxt = banks[bi + 1][0][0]
@@ -883,7 +885,7 @@ def emit_banks(banks, multi, cap=None, profile=None):
         # copies of other banks' routines; fall-through becomes a jump
         for a in sorted(mine):
             _, lines, ft = order[idx[a]]
-            emit(f"c{bi}_{a:04x}", lines)
+            emit(f"c{bi}_{a:04x}", lines, a)
             if ft:
                 nxt = order[idx[a] + 1][0]
                 out += ["        " + y for y in (["jp " + local(nxt)] if local(nxt) else far(nxt))]
@@ -1075,7 +1077,19 @@ for _op, _mode in zip((0x83, 0x87, 0x8F, 0x97), ("izx", "zp", "abs", "zpy")):
     INTERP_OPS[_op] = ("SAX", _mode)
 
 
-def interp_bank(T):
+# Z80 opcode and trailing flag-result update, indexed by NES opcode.
+# The runtime inserts the operand for immediate and zero-page forms.
+JIT_OPS = {
+    0xa9: (0x3e, 0x57), 0xa2: (0x0e, 0x51), 0xa0: (0x1e, 0x53),  # LDA/LDX/LDY #
+    0xa5: (0x3a, 0x57), 0x85: (0x32, 0x00),                       # LDA/STA zp
+    0xe8: (0x0c, 0x51), 0xca: (0x0d, 0x51),                       # INX/DEX
+    0xc8: (0x1c, 0x53), 0x88: (0x1d, 0x53),                       # INY/DEY
+    0xaa: (0x4f, 0x57), 0xa8: (0x5f, 0x57),                       # TAX/TAY
+    0x8a: (0x79, 0x57), 0x98: (0x7b, 0x57),                       # TXA/TYA
+}
+
+
+def interp_bank(T, jit=False):
     """Source of the interpreter bank (runtime/interp.asm): preamble, opcode table, stubs,
     and the dispatchers its JSR must enter as translated code does (see x_jsr)."""
     tab, stubs = [], []
@@ -1106,11 +1120,16 @@ def interp_bank(T):
     words = lambda name, ws: [f"{name}:", f"        dw {len(ws)}"] + \
         [f"        dw {', '.join(f'${w:04X}' for w in ws[i:i + 8])}" for i in range(0, len(ws), 8)]
     body = src.replace(";@TABLE@", "\n".join(t + stubs + words("eng_tab", eng) + words("site_tab", sites)))
+    if jit:
+        ops = "\n".join("        db %d,%d" % JIT_OPS.get(i, (0, 0)) for i in range(256))
+        with open(os.path.join(RUNTIME, "jit.asm")) as source:
+            body += "\n" + source.read().replace(";@JIT_OPS@", ops)
     return "\n".join(pre) + "\n" + body + "\n        defs $8000 - $, $ff\n"
 
 
 def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True, *,
-          candidates=(), unresolved=None):
+          candidates=(), unresolved=None, jit=False):
+    if jit and not interp: sys.exit("--jit requires the interpreter")
     rom = open(rom_path, "rb").read()
     signature = hashlib.sha1(rom).hexdigest()
     entries_path = entry_path(signature, out_dir)
@@ -1183,7 +1202,8 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True, 
         banks = pack(items, cap - cap // 10 if multi else 0x7F00, multi)
         if len(banks) == 1 or multi: break
     profile = read_profile(os.path.join(out_dir, "profile.txt"))
-    files, bank_of, missing = emit_banks(banks, multi, cap, profile)
+    indirect = {a for a, d in P.code.items() if d[1:3] == ("JMP", "ind")}
+    files, bank_of, missing = emit_banks(banks, multi, cap, profile, indirect)
     # Only route diagnostics to the fallback report when the jump really
     # has an interpreter stub and its first opcode can actually execute.
     handled = set()
@@ -1308,6 +1328,7 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True, 
         f"CHR_MASK: equ {max(1, len(chr_rom) // 0x400) - 1}", f"FAITHFUL: equ {int(T.faithful)}",
         f"RAM_SEGS: equ {SEG_BASE + nsegs}", f"DEFER_DMA: equ {int(bool(T.polls))}",
         f"RESET_BANK: equ {bank_of[reset]}", f"SPLASH: equ {int(bool(splash))}",
+        f"JIT: equ {int(jit)}",
         f"SPLASH_BANK: equ {bg_bank + 4}", f"INTERP: equ {int(interp)}", f"INTERP_BANK: equ {len(banks)}", ""]))
 
     # page-3 tables
@@ -1345,7 +1366,7 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True, 
           '        db "RAM in one memory mapper.", 13, 10, 0']
     t += ["s0row:"] + db_lines(s0)
     w("tables.asm", "\n".join(t) + "\n")
-    if interp: w("interp.asm", interp_bank(T))
+    if interp: w("interp.asm", interp_bank(T, jit))
 
     main = [f'        include "config.asm"', f'        include "{RUNTIME}/defs.asm"',
             "        org $4000", f'        include "{RUNTIME}/boot.asm"', "blob_src:",
@@ -1408,6 +1429,7 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True, 
               + (", more than the turboR's 512K: runs from a RAM expansion (memory mapper)" if ram_k > 512 else "") + ")",
               f"runtime blob: ${0xD700:04X}-${blob_end:04X}", f"cartridge: {name}, {size // 1024}K ASCII16",
               f"warnings ({len(T.warn)}):"] + ["  " + x for x in T.warn]
+    if jit: report.insert(-len(T.warn) - 1, "runtime JIT: 128 slots in interpreter RAM")
     w("fallbacks.txt", "".join(line + "\n" for line in sorted(T.recovered)))
     if T.recovered:
         report.insert(-len(T.warn) - 1, f"runtime fallbacks: {len(T.recovered)} diagnostics (see fallbacks.txt)")
@@ -1427,8 +1449,9 @@ if __name__ == "__main__":
                     help="picture shown for 3 s at boot (256 wide, up to 212 high, 16-colour PNG; '' for none)")
     ap.add_argument("--no-interp", action="store_true",
                     help="no 6502 interpreter bank: a jump to an untraced address stops (discover.py uses this)")
+    ap.add_argument("--jit", action="store_true", help="cache short Z80 blocks in the interpreter bank")
     ap.add_argument("--faithful", action="store_true",
                     help="keep JSR return addresses on the 6502 stack too (slower, exact; TSX games get it anyway)")
     a = ap.parse_args()
     FORCE_FAITHFUL = a.faithful
-    build(a.rom, a.out, a.crop, a.bank_kb, a.pad_kb, a.splash, not a.no_interp)
+    build(a.rom, a.out, a.crop, a.bank_kb, a.pad_kb, a.splash, not a.no_interp, jit=a.jit)

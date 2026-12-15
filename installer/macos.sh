@@ -5,14 +5,14 @@
 # writes dist/nes2msxtr-<version>-<rid>.dmg
 set -e
 cd "$(dirname "$0")/.."
-VERSION=${1:-1.5}
+VERSION=${1:-1.6}
 RID=${2:-osx-arm64}
 STAGE=dist/mac-$RID
 APP=$STAGE/nes2msxtr.app
 rm -rf "$STAGE"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
-dotnet publish app/Nes2MsxTr.App -c Release -r "$RID" -o "$APP/Contents/MacOS"
+dotnet publish app/Nes2MsxTr.App -c Release -r "$RID" -p:Version="$VERSION" -o "$APP/Contents/MacOS"
 python3 tools/package_tool.py --dir "$APP/Contents/Resources/project"
 cp installer/icon.icns "$APP/Contents/Resources/"
 
@@ -37,6 +37,8 @@ EOF
 
 # ad-hoc signature: Apple silicon refuses to run unsigned code
 codesign --force --deep -s - "$APP"
+codesign --verify --deep --strict "$APP"
+ditto -c -k --keepParent --norsrc "$APP" "dist/nes2msxtr-$VERSION-$RID.zip"
 
 ln -s /Applications "$STAGE/Applications"
 DMG=dist/nes2msxtr-$VERSION-$RID.dmg

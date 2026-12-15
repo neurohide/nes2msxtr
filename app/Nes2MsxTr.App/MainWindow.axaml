@@ -187,7 +187,11 @@
       <StackPanel Grid.Row="2" Spacing="8">
         <WrapPanel>
           <TextBlock Text="Discover:" VerticalAlignment="Center" Margin="0,0,6,0"/>
-          <CheckBox Name="DiscoverChk" Content="run" IsChecked="True"/>
+          <ComboBox Name="DiscoveryMode" SelectedIndex="0" Width="155">
+            <ComboBoxItem>Stop on miss</ComboBoxItem>
+            <ComboBoxItem>Learn jumps</ComboBoxItem>
+            <ComboBoxItem>Off</ComboBoxItem>
+          </ComboBox>
           <CheckBox Name="FaithfulChk" Content="faithful (slower, exact stack)" IsChecked="False" Margin="12,0,0,0"/>
           <CheckBox Name="CleanChk" Content="clean traces after build" IsChecked="True" Margin="12,0,0,0"/>
           <TextBlock Text="seconds" VerticalAlignment="Center" Margin="6,0"/>
@@ -200,10 +204,12 @@
             <ComboBoxItem>2 - menus first (Start every 4 s)</ComboBoxItem>
           </ComboBox>
         </WrapPanel>
-        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
           <ProgressBar Name="Progress" VerticalAlignment="Center" Minimum="0" Maximum="1"/>
-          <Button Grid.Column="1" Name="CancelBtn" Content="Cancel" IsEnabled="False"/>
-          <Button Grid.Column="2" Name="RunBtn" Content="Convert" Classes="accent"/>
+          <CheckBox Grid.Column="1" Name="JitChk" Content="Runtime JIT" IsChecked="False"
+                    ToolTip.Tip="Experimental. Compile short blocks during play. Works with discovery off and during Learn jumps."/>
+          <Button Grid.Column="2" Name="CancelBtn" Content="Cancel" IsEnabled="False"/>
+          <Button Grid.Column="3" Name="RunBtn" Content="Convert" Classes="accent"/>
         </Grid>
       </StackPanel>
     </Grid>

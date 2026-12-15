@@ -252,15 +252,18 @@ public partial class MainWindow : Window
         _logArmed = true;
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
-        RunBtn.IsEnabled = false; CancelBtn.IsEnabled = true; Progress.Value = 0;
+        var jit = JitChk.IsChecked == true;
+        RunBtn.IsEnabled = JitChk.IsEnabled = false;
+        CancelBtn.IsEnabled = true; Progress.Value = 0;
         foreach (var r in todo) r.Status = "queued";
         int done = 0, failed = 0;
         try
         {
+            Log(jit ? "Runtime JIT enabled for this batch (experimental)" : "Runtime JIT disabled for this batch");
             foreach (var r in todo)
             {
                 Log($"==== {r.Name}  sha1 {r.Sha1}");
-                var ok = await ConvertOneAsync(root, dest, r, ct);
+                var ok = await ConvertOneAsync(root, dest, r, jit, ct);
                 r.Status = ok ? "done" : "failed";
                 r.RefreshCrashes(root);
                 if (!ok) failed++;
@@ -269,10 +272,10 @@ public partial class MainWindow : Window
             Log($"==== finished: {todo.Count - failed} published, {failed} failed");
         }
         catch (OperationCanceledException) { Log("==== cancelled"); foreach (var r in todo.Where(r => r.Status is "queued" or "discover" or "build")) r.Status = "cancelled"; }
-        finally { CancelBtn.IsEnabled = false; RunBtn.IsEnabled = true; _cts = null; }
+        finally { CancelBtn.IsEnabled = false; RunBtn.IsEnabled = JitChk.IsEnabled = true; _cts = null; }
     }
 
-    async Task<bool> ConvertOneAsync(string root, string destDir, RomItem r, CancellationToken ct)
+    async Task<bool> ConvertOneAsync(string root, string destDir, RomItem r, bool jit, CancellationToken ct)
     {
         var outDir = Path.Combine(root, "build", r.Name);
         Directory.CreateDirectory(outDir);
@@ -280,23 +283,29 @@ public partial class MainWindow : Window
         Task<int> Py(IEnumerable<string> a, IDictionary<string, string>? env = null) =>
             Proc.RunAsync(py[0], py.Skip(1).Concat(a), root, Log, ct, env);
 
-        if (DiscoverChk.IsChecked == true)
+        if (DiscoveryMode.SelectedIndex != 2)
         {
-            Ui(() => r.Status = "discover");
+            var learn = DiscoveryMode.SelectedIndex == 1;
+            Ui(() => r.Status = learn ? "learn" : "discover");
             var env = new Dictionary<string, string>
             {
                 ["DISCOVER_PLAY"] = PlayBox.SelectedIndex == 0 ? "1" : "2",
                 ["OPENMSX"] = _deps.OpenMsxPath,
             };
             if (FaithfulChk.IsChecked == true) env["DISCOVER_FAITHFUL"] = "1";
-            var rc = await Py(new[] { Path.Combine("tools", "discover.py"), r.Path, outDir,
-                ((int)(SecsNum.Value ?? 100)).ToString(), ((int)(RoundsNum.Value ?? 14)).ToString() }, env);
-            if (rc != 0) Log($"discover exited with {rc} (continuing with the entries found so far)");
+            var script = learn ? "learn_jumps.py" : "discover.py";
+            var args = new List<string> { Path.Combine("tools", script), r.Path, outDir,
+                ((int)(SecsNum.Value ?? 100)).ToString() };
+            if (learn) env["JIT"] = jit ? "1" : "0";
+            else args.Add(((int)(RoundsNum.Value ?? 14)).ToString());
+            var rc = await Py(args, env);
+            if (rc != 0) Log($"{script} exited with {rc} (continuing with saved entries)");
         }
 
         Ui(() => r.Status = "build");
         var build = new List<string> { Path.Combine("tools", "nes2msxtr.py"), r.Path, outDir };
         if (FaithfulChk.IsChecked == true) build.Add("--faithful");
+        if (jit) build.Add("--jit");
         var rc2 = await Py(build);
         var built = Path.Combine(outDir, r.Name + ".rom");
         if (rc2 != 0 || !File.Exists(built)) { Log($"conversion failed (exit {rc2})"); return false; }

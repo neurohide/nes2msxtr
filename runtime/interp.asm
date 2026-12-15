@@ -12,6 +12,9 @@
 ; Entered through far_jump / far_call; bad_addr = the address that missed.
 interp_entry:
         ld iy, (bad_addr)
+if JIT
+        jp jit_enter
+endif
 
 ; Next instruction.
 il:     push iy
@@ -41,7 +44,11 @@ ij:     push iy
         jp far_jump
 ij_stay: ex af, af'
         ei
+if JIT
+        jp jit_enter
+else
         jp il
+endif
 
         defs $0200 - $, $ff     ; the opcode table is at $0200
 
@@ -420,6 +427,7 @@ x_jmp:  call am_abs
         jp ij
 x_jmpi: call am_abs              ; HL = the pointer; the 6502 wraps its low byte
         call rdwz
+interp_indirect:
         push hl
         pop iy
         jp ij
@@ -528,7 +536,11 @@ js_int: ex af, af'
         ei
         push iy                 ; interpreted routine: nested, its RTS returns
         ld iy, (bad_addr)
+if JIT
+        call jit_enter
+else
         call il
+endif
 js_ret: pop iy
         jp il
 x_rts:

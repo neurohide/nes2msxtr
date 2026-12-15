@@ -19,8 +19,8 @@
 #                                    40 s first, for games with an intro and menus)
 #   make test                        end-to-end check with the bundled test ROM
 #   make deps                        install the tools needed (tools/deps.sh)
-#   make itch VERSION=1.5            zip the tool (no ROMs) into dist/ for itch.io
-#   make installer VERSION=1.5       macOS .dmg into dist/ (Windows: installer/windows.ps1)
+#   make itch VERSION=1.6            zip the tool (no ROMs) into dist/ for itch.io
+#   make installer VERSION=1.6       macOS .dmg into dist/ (Windows: installer/windows.ps1)
 #   make icon                        regenerate the app icons from assets/
 
 ROM ?= testrom/testrom.nes
@@ -35,7 +35,7 @@ ROM_NAME := $(call escape,$(ROM_NAME_RAW))
 OUT ?= build/$(ROM_NAME_RAW)
 OUT_ESC := $(call escape,$(OUT))
 SPLASH ?= assets/0-nes-to-msx-turbor.png
-ROM_SIGNATURE := $(shell python3 -c 'import hashlib,sys; print(hashlib.sha1(open(sys.argv[1],"rb").read()).hexdigest())' "$(ROMFILE_RAW)")
+ROM_SIGNATURE := $(shell test -f "$(ROMFILE_RAW)" && python3 -c 'import hashlib,sys; print(hashlib.sha1(open(sys.argv[1],"rb").read()).hexdigest())' "$(ROMFILE_RAW)")
 ROM_ENTRIES := entries/entries.$(ROM_SIGNATURE).txt
 ROM_ENTRIES_ESC := $(call escape,$(ROM_ENTRIES))
 OUT_ENTRIES := $(shell test -f "$(ROM_ENTRIES)" && printf '%s' "$(ROM_ENTRIES_ESC)")
@@ -44,6 +44,10 @@ FRAMES ?= 210
 PROFILE_SECS ?= 40
 
 all: $(OUT_ESC)/$(ROM_NAME).rom
+
+.PHONY: jit
+jit:
+	python3 tools/nes2msxtr.py "$(ROMFILE_RAW)" "$(OUT)/jit" --splash "$(SPLASH)" --jit
 
 $(OUT_ESC)/$(ROM_NAME).rom: Makefile $(ROMFILE) tools/*.py runtime/*.asm $(OUT_ENTRIES)
 	python3 tools/nes2msxtr.py "$(ROMFILE_RAW)" "$(OUT)" --splash "$(SPLASH)"
@@ -63,7 +67,15 @@ samples:
 # test cartridges boot straight into the game: the RAM checks run for a fixed time
 NOSPLASH := --splash ''
 
-test: test-testrom test-stacktest test-uxtest test-mmc3 test-ramext test-fallbacks
+test: test-testrom test-stacktest test-uxtest test-mmc3 test-ramext test-fallbacks test-jit
+
+.PHONY: test-jit
+test-jit:
+	mkdir -p build/jit-test
+	python3 tools/test_jit.py write build/jit-test.nes
+	python3 tools/nes2msxtr.py $(NOSPLASH) --jit build/jit-test.nes build/jit-test
+	tools/omsx/run.sh build/jit-test/jit-test.rom build/jit-test 10
+	python3 tools/test_jit.py verify build/jit-test
 
 .PHONY: test-fallbacks
 test-fallbacks:
@@ -147,8 +159,13 @@ OPENMSX ?= $(firstword $(wildcard /Applications/openMSX.app/Contents/MacOS/openm
 itch:
 	python3 tools/package_tool.py $(VERSION)
 
+.PHONY: portable
+portable:
+	dotnet publish app/Nes2MsxTr.App -c Release -r win-x64 -p:Version=$(VERSION) -o dist/app-win-x64
+	python3 tools/package_tool.py --win-portable $(VERSION) dist/app-win-x64
+
 # macOS disk image (RID=osx-x64 for Intel); the Windows setup is installer/windows.ps1
-VERSION ?= 1.5
+VERSION ?= 1.6
 RID ?= osx-arm64
 installer:
 	installer/macos.sh $(VERSION) $(RID)

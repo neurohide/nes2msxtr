@@ -2,13 +2,13 @@
 # and builds dist\nes2msxtr-<version>-win-x64-setup.exe with Inno Setup 6.
 # Needs the .NET 8 SDK, Python 3 and Inno Setup (winget install JRSoftware.InnoSetup).
 # usage: powershell -ExecutionPolicy Bypass -File installer\windows.ps1 [version]
-param([string]$Version = "1.5")
+param([string]$Version = "1.6")
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..")
 $stage = "dist\win-x64"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 
-dotnet publish app/Nes2MsxTr.App -c Release -r win-x64 -o $stage
+dotnet publish app/Nes2MsxTr.App -c Release -r win-x64 -p:Version=$Version -o $stage
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 python tools/package_tool.py --dir $stage
 if ($LASTEXITCODE) { exit $LASTEXITCODE }

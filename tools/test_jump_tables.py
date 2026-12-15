@@ -113,6 +113,28 @@ class JumpTables(unittest.TestCase):
         self.assertNotIn(p.stack_conflicts[0xc003], tr.warn)
         self.assertTrue(any("pull via page 1" in w for w in tr.recovered))
 
+    def test_stack_reanalysis_reports_only_final_conflicts(self):
+        switch = {0xc200: "a2 f0 9a 60"}
+        # A conditional push before a pull needs page-1 recovery, even
+        # when a later call forces a second traversal.
+        p = self.trace("f0 01 48 68 20 00 c2 60", switch)
+        self.assertIn(0xc200, p.yielders)
+        self.assertEqual(p.warnings, [p.stack_conflicts[0xc003]])
+        tr = Translator(p, False)
+        self.assertFalse(tr.warn)
+        self.assertTrue(any("pull via page 1" in w for w in tr.recovered))
+
+        # A real conflict at TXS remains visible exactly once.
+        p = self.trace("f0 01 48 9a 20 00 c2 60", switch)
+        self.assertEqual(Translator(p, False).warn, [p.stack_conflicts[0xc003]])
+
+    def test_switched_return_discards_provisional_conflict(self):
+        p = self.trace("ba 20 00 c2 f0 01 48 60", {0xc200: "a2 f0 9a 60"})
+        self.assertIn(0xc007, p.stack_switch_rts)
+        self.assertNotIn(0xc007, p.stack_conflicts)
+        self.assertFalse(p.warnings)
+        self.assertEqual(Translator(p, False).ret_lines(0xc007, "RTS", 0), ["jp rts_sw"])
+
     def test_brk_inline_callback(self):
         data = {
             0xfffa: "00 85 00 c0 00 83",

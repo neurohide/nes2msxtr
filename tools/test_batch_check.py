@@ -16,7 +16,9 @@ class BatchCheck(unittest.TestCase):
             readme = root / "README.md"
             readme.write_text(f"before\n{batch.START}\nold\n{batch.END}\nafter\n")
             rows = [
-                dict(name="A,B/Test [!].NES", sha="a", mapper=1, warnings=["$C001: BRK"], err=""),
+                dict(name="A,B/Test [!].NES", sha="a", mapper=1,
+                     warnings=["$C001: BRK", "invalid opcode $02", "invalid opcode $03"], err=""),
+                dict(name="second.nes", sha="c", mapper=1, warnings=["invalid opcode $04"], err=""),
                 dict(name="broken.nes", sha="b", mapper=79, warnings=[], err="mapper 79 not supported"),
             ]
             for row in rows:
@@ -33,6 +35,9 @@ class BatchCheck(unittest.TestCase):
                 self.assertEqual(record["A,B"], "0")
                 self.assertEqual(record["Top level"], "1")
             with (src / "batch-warnings.csv").open(encoding="utf-8-sig") as f:
-                record, = csv.DictReader(f)
-                self.assertEqual(record["ROM"], rows[0]["name"])
-                self.assertEqual(record["Warning"], "$C001: BRK")
+                details = list(csv.DictReader(f))
+                self.assertEqual([r["Category"] for r in details], ["Invalid opcode"] * 3 + ["BRK"])
+                self.assertEqual(details[-1]["ROM"], rows[0]["name"])
+                self.assertEqual(details[-1]["Warning"], "$C001: BRK")
+            with (src / "warnings-by-type.csv").open(encoding="utf-8-sig") as f:
+                self.assertEqual(list(csv.reader(f))[1:], [["Invalid opcode", "3", "2"], ["BRK", "1", "1"]])

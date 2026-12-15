@@ -58,7 +58,6 @@ Europe/Adventure Island Classic (E) [!].nes,3,Overlapping instructions,overlappi
 Europe/Adventure Island Classic (E) [!].nes,3,Overlapping instructions,overlapping instruction at $C175
 Europe/Adventures in the Magic Kingdom (E) [!].nes,1,Inconsistent stack depth,inconsistent stack depth at $18269 (0 vs 1)
 Europe/Adventures in the Magic Kingdom (E) [!].nes,1,Inconsistent stack depth,inconsistent stack depth at $182AC (0 vs 1)
-"Europe/Adventures of Bayou Billy, The (E).nes",1,Unknown call bank,$DED2: bank mapped at this call into $8000-$BFFF not known; not traced
 "Europe/Adventures of Bayou Billy, The (E).nes",1,Unmapped I/O,access to $4080 (no device there)
 "Europe/Adventures of Bayou Billy, The (E).nes",1,Inconsistent stack depth,inconsistent stack depth at $49786 (1 vs -3)
 "Europe/Adventures of Bayou Billy, The (E).nes",1,Invalid opcode,invalid opcode $02 at $1800A (path from $18005)
@@ -863,7 +862,6 @@ USA/AD&D Hillsfar (U) [!].nes,1,Overlapping instructions,overlapping instruction
 USA/Adventures in the Magic Kingdom (U).nes,1,Inconsistent stack depth,inconsistent stack depth at $18251 (0 vs 1)
 USA/Adventures in the Magic Kingdom (U).nes,1,Inconsistent stack depth,inconsistent stack depth at $18294 (0 vs 1)
 USA/Adventures in the Magic Kingdom (U).nes,1,Legacy header,"legacy header signature, assuming mapper 1 from byte 6"
-"USA/Adventures of Bayou Billy, The (U).nes",1,Unknown call bank,$DED2: bank mapped at this call into $8000-$BFFF not known; not traced
 "USA/Adventures of Bayou Billy, The (U).nes",1,Unmapped I/O,access to $4080 (no device there)
 "USA/Adventures of Bayou Billy, The (U).nes",1,Inconsistent stack depth,inconsistent stack depth at $49785 (1 vs -3)
 "USA/Adventures of Bayou Billy, The (U).nes",1,Invalid opcode,invalid opcode $02 at $18009 (path from $18004)
@@ -2764,8 +2762,6 @@ USA/Last Action Hero (U) [!].nes,4,Unsupported MMC3 mode,"MMC3 PRG mode 1 ($8000
 "USA/Last Ninja, The (U).nes",4,Untraced jump target,"jump to $B911C, which was not traced as code (no verified fallback)"
 "USA/Last Ninja, The (U).nes",4,Untraced jump target,"jump to $D8F65, which was not traced as code (no verified fallback)"
 "USA/Last Ninja, The (U).nes",4,Unsupported MMC3 mode,MMC3 PRG mode 1 ($8000 bit 6) selected at $E15F; only mode 0 is supported
-USA/Lee Trevino's Fighting Golf (U).nes,1,Unknown call bank,$C390: bank mapped at this call into $8000-$BFFF not known; not traced
-USA/Lee Trevino's Fighting Golf (U).nes,1,Unknown call bank,$CFD9: bank mapped at this call into $8000-$BFFF not known; not traced
 USA/Lee Trevino's Fighting Golf (U).nes,1,Unknown call bank,$D9F1: bank mapped at this call into $8000-$BFFF not known; not traced
 USA/Lee Trevino's Fighting Golf (U).nes,1,Unknown call bank,$DA05: bank mapped at this call into $8000-$BFFF not known; not traced
 USA/Lee Trevino's Fighting Golf (U).nes,1,Unknown call bank,$DBF4: bank mapped at this call into $8000-$BFFF not known; not traced
@@ -3054,10 +3050,7 @@ USA/Mission Impossible (U).nes,4,Unknown call bank,$EDAF: bank mapped at this ca
 USA/Mission Impossible (U).nes,4,Overlapping instructions,overlapping instruction at $C8539
 USA/Monster Party (U).nes,1,Legacy header,"legacy header signature, assuming mapper 1 from byte 6"
 USA/Motor City Patrol (U).nes,1,Unknown call bank,$C231: bank mapped at this call into $8000-$BFFF not known; not traced
-USA/Motor City Patrol (U).nes,1,Unknown call bank,$C39A: bank mapped at this call into $8000-$BFFF not known; not traced
-USA/Motor City Patrol (U).nes,1,Unknown call bank,$D927: bank mapped at this call into $8000-$BFFF not known; not traced
 USA/Motor City Patrol (U).nes,1,Unknown call bank,$DA7A: bank mapped at this call into $8000-$BFFF not known; not traced
-USA/Motor City Patrol (U).nes,1,Unknown call bank,$DA8A: bank mapped at this call into $8000-$BFFF not known; not traced
 USA/Motor City Patrol (U).nes,1,Unknown call bank,$F706: bank mapped at this call into $8000-$BFFF not known; not traced
 USA/Motor City Patrol (U).nes,1,Unknown call bank,$F716: bank mapped at this call into $8000-$BFFF not known; not traced
 USA/Ms Pac-Man (U).nes,0,Inconsistent stack depth,inconsistent stack depth at $FB8D (3 vs 8)
@@ -3559,18 +3552,12 @@ USA/Roundball - 2-on-2 Challenge (U).nes,4,Invalid opcode,invalid opcode $02 at 
 USA/Roundball - 2-on-2 Challenge (U).nes,4,Invalid opcode,invalid opcode $22 at $7A638 (path from $7A62C)
 USA/Roundball - 2-on-2 Challenge (U).nes,4,Untraced jump target,"jump to $7A1A8, which was not traced as code (no verified fallback)"
 USA/Roundball - 2-on-2 Challenge (U).nes,4,Untraced jump target,"jump to $7A638, which was not traced as code (no verified fallback)"
-USA/Rush'n Attack (U).nes,2,Unknown call bank,$FA54: bank mapped at this call into $8000-$BFFF not known; not traced
 USA/Rush'n Attack (U).nes,2,Legacy header,"legacy header signature, assuming mapper 2 from byte 6"
 USA/SCAT - Special Cybernetic Attack Team (U).nes,1,Overlapping instructions,overlapping instruction at $5B1D6
 USA/SCAT - Special Cybernetic Attack Team (U).nes,1,Overlapping instructions,overlapping instruction at $5B2CB
 USA/Section Z (U).nes,2,Invalid opcode,invalid opcode $D2 at $D0D2 (path from $D0CA)
 USA/Section Z (U).nes,2,Untraced jump target,"jump to $D0D2, which was not traced as code (no verified fallback)"
-USA/Sesame Street 123 (U).nes,1,Unknown call bank,$D41A: bank mapped at this call into $8000-$BFFF not known; not traced
 USA/Sesame Street 123 (U).nes,1,Unknown call bank,$FA39: bank mapped at this call into $8000-$BFFF not known; not traced
-USA/Sesame Street 123 (U).nes,1,Unknown call bank,$FABC: bank mapped at this call into $8000-$BFFF not known; not traced
-USA/Sesame Street 123 (U).nes,1,Unknown call bank,$FACF: bank mapped at this call into $8000-$BFFF not known; not traced
-USA/Sesame Street 123 (U).nes,1,Unknown call bank,$FAE2: bank mapped at this call into $8000-$BFFF not known; not traced
-USA/Sesame Street 123 (U).nes,1,Unknown call bank,$FB8A: bank mapped at this call into $8000-$BFFF not known; not traced
 USA/Sesame Street 123 (U).nes,1,Inconsistent stack depth,inconsistent stack depth at $ECAD (2 vs 0)
 USA/Sesame Street 123 (U).nes,1,Overlapping instructions,overlapping instruction at $1A90E
 USA/Sesame Street ABC (U) [a1].nes,1,Legacy header,"legacy header signature, assuming mapper 1 from byte 6"
@@ -4423,7 +4410,6 @@ USA/Vice - Project Doom (U).nes,4,Unknown call bank,$C353: bank mapped at this c
 USA/Vice - Project Doom (U).nes,4,Unknown call bank,$ECB4: bank mapped at this call into $8000-$BFFF not known; not traced
 USA/Vindicators (U).nes,4,Unknown call bank,$E8F3: bank mapped at this call into $8000-$BFFF not known; not traced
 USA/Vindicators (U).nes,4,Unknown call bank,$EECA: bank mapped at this call into $8000-$BFFF not known; not traced
-USA/Vindicators (U).nes,4,Unknown call bank,$F006: bank mapped at this call into $8000-$BFFF not known; not traced
 USA/Vindicators (U).nes,4,Unknown call bank,$FB25: bank mapped at this call into $8000-$BFFF not known; not traced
 USA/Vindicators (U).nes,4,Unknown call bank,$FDD1: bank mapped at this call into $8000-$BFFF not known; not traced
 USA/Vindicators (U).nes,4,Overlapping instructions,overlapping instruction at $5A875

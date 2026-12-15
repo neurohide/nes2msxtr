@@ -29,7 +29,7 @@ Each successful conversion produced a nonempty ASCII16 cartridge and a complete 
 
 ## Warnings
 
-4,730 diagnostics. Each file can appear in multiple categories.
+4,716 diagnostics. Each file can appear in multiple categories.
 
 | Category | Warnings | Files |
 |---|---:|---:|
@@ -37,8 +37,8 @@ Each successful conversion produced a nonempty ASCII16 cartridge and a complete 
 | Untraced jump target | 845 | 296 |
 | Invalid opcode | 749 | 290 |
 | Overlapping instructions | 544 | 206 |
-| Unknown call bank | 310 | 103 |
 | Unmapped I/O | 302 | 155 |
+| Unknown call bank | 296 | 100 |
 | BRK | 205 | 55 |
 | Stack change inside routine | 175 | 93 |
 | Indirect jump through I/O | 64 | 32 |

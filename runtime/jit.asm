@@ -1,0 +1,159 @@
+; Interpreter bank only. 128 direct-mapped slots, each with a four-byte
+; PC and mapper tag, up to five native instructions and an exit to il.
+; Nothing in a generated block can change the mapper or call another block.
+jit_enter:
+        push af
+        ld a,(in_nmi)
+        or a
+        jr nz,jit_skip
+        push iy
+        pop hl
+        bit 7,h
+        jr z,jit_skip           ; RAM can change between executions
+        ld a,h
+        and $1f
+        cp $1f
+        jr nz,jit_lookup
+        ld a,l
+        cp $f6
+        jr nc,jit_skip          ; even five two-byte ops cannot cross a slot
+jit_lookup:
+        di
+        push bc
+        push de
+        ld b,h
+        ld c,l
+        ld a,h
+        xor l
+        and $7f
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,jit_cache
+        add hl,de
+        push hl
+        ld a,(hl)
+        cp b
+        jr nz,jit_build
+        inc hl
+        ld a,(hl)
+        cp c
+        jr nz,jit_build
+        inc hl
+        ld a,(nes_bank)
+        cp (hl)
+        jr nz,jit_build
+        inc hl
+        ld a,(nes_bank1)
+        cp (hl)
+        jr nz,jit_build
+jit_hit:
+        pop hl
+        ld de,4
+        add hl,de
+        pop de
+        pop bc
+        pop af
+        jp (hl)
+jit_skip:
+        pop af
+        jp il
+
+jit_build:
+        pop hl
+        push hl
+        ld (hl),b
+        inc hl
+        ld (hl),c
+        inc hl
+        ld a,(nes_bank)
+        ld (hl),a
+        inc hl
+        ld a,(nes_bank1)
+        ld (hl),a
+        inc hl
+        ex de,hl
+        ld b,5
+jit_next:
+        push iy
+        pop hl
+        call rom_rd
+        ld h,0
+        add hl,hl
+        ld a,h
+        add a,jit_ops >> 8
+        ld h,a
+        ld a,(hl)
+        or a
+        jr z,jit_end
+        ld (de),a
+        inc de
+        inc hl
+        ld c,(hl)
+        inc iy
+        cp $32                  ; STA zp
+        jr z,jit_zp
+        cp $3a                  ; LDA zp
+        jr z,jit_zp
+        and $0f
+        cp $0e                  ; LD A/C/E, immediate
+        jr nz,jit_tail
+        call jit_arg
+        jr jit_tail
+jit_zp:
+        call jit_arg
+        ld a,NES_RAM >> 8
+        ld (de),a
+        inc de
+jit_tail:
+        ld a,c                  ; update D, or NOP for STA
+        ld (de),a
+        inc de
+        djnz jit_next
+jit_end:
+        ld a,$fd                ; LD IY,next NES PC
+        ld (de),a
+        inc de
+        ld a,$21
+        ld (de),a
+        inc de
+        push iy
+        pop hl
+        ld a,l
+        ld (de),a
+        inc de
+        ld a,h
+        ld (de),a
+        inc de
+        ld a,$fb                ; EI just before leaving the cache
+        ld (de),a
+        inc de
+        ld a,$c3                ; JP il (unsupported opcode still unconsumed)
+        ld (de),a
+        inc de
+        ld hl,il
+        ld a,l
+        ld (de),a
+        inc de
+        ld a,h
+        ld (de),a
+        jp jit_hit
+jit_arg:
+        push iy
+        pop hl
+        inc iy
+        call rom_rd
+        ld a,l
+        ld (de),a
+        inc de
+        ret
+
+        defs $6e00 - $, 0
+jit_ops:
+;@JIT_OPS@
+jit_cache:
+        defs $1000, 0

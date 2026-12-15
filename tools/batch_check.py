@@ -170,6 +170,12 @@ def reports(results):
     table("mapper-builds", "ROM,Mapper ID,Build result,Warnings,SHA1,Fallback diagnostics", results)
     table("batch-fallbacks", "ROM,Mapper ID,Diagnostic", fallbacks)
     table("batch-errors", "ROM,Raw mapper,Translator mapper,Category,Error,SHA1", failures)
+    counts = Counter(w[2] for w in warnings)
+    affected = Counter(label for _, label in {(w[0], w[2]) for w in warnings})
+    categories = sorted(counts, key=lambda label: (-counts[label], label))
+    summary = [(label, counts[label], affected[label]) for label in categories]
+    table("warnings-by-type", "Category,Warnings,ROM files", summary)
+    warnings.sort(key=lambda w: (-counts[w[2]], w[2]))
     table("batch-warnings", "ROM,Mapper ID,Category,Warning", warnings)
     table("marked-headers", "ROM,Signature,Raw mapper,Estimated mapper,Build result", marked)
     folders = sorted(set(map(folder, rows)), key=lambda s: (s != "Top level", s))
@@ -186,9 +192,10 @@ def reports(results):
     for reason, count in Counter(r[3] for r in failures).most_common():
         lines.append(f"| {reason} | {count} |")
     lines += ["", "## Warnings", "", f"{len(warnings):,} diagnostics. Each file can appear in multiple categories.",
+              "", "[Counts by type](warnings-by-type.csv) · [Details grouped by type](batch-warnings.csv)",
               "", "| Category | Warnings | Files |", "|---|---:|---:|"]
-    for label, count in Counter(w[2] for w in warnings).most_common():
-        lines.append(f"| {label} | {count} | {len({w[0] for w in warnings if w[2] == label})} |")
+    for label, count, files in summary:
+        lines.append(f"| {label} | {count} | {files} |")
     lines += ["", "## Runtime fallbacks", "",
               f"{len(fallbacks):,} diagnostics across {len({r[0] for r in fallbacks}):,} builds. "
               "The translator records the original addresses in `fallbacks.txt` alongside each build report. "

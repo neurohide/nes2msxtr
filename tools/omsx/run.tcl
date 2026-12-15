@@ -22,6 +22,34 @@ if {[info exists env(NES2MSX_LEARN)]} {
     }
     debug set_bp $miss {} {learn_miss}
     debug set_bp $crash {} {set ::learn_crash 1}
+    set ::edges {}
+    if {[info exists env(NES2MSX_SITES)]} {
+        set sites [open $env(NES2MSX_SITES) r]
+        lassign [gets $sites] ::cur ::bank0 ::bank1 ::full ::mmc3 ::switched
+        proc edge_bank {pc} {
+            if {$pc < 0x8000 || !$::switched || (!$::full && $pc >= 0xc000)} { return -1 }
+            if {$::mmc3 && $pc >= 0xa000} { return [debug read memory $::bank1] }
+            return [debug read memory $::bank0]
+        }
+        proc record_edge {bank site} {
+            if {[debug read memory $::cur] != $bank} { return }
+            if {$site < 0} {
+                if {[debug read memory [reg PC]] != 0xe5} { return }
+                set site [expr {([reg IY] - 3) & 65535}]
+                set src [edge_bank $site]
+            } else {
+                if {[debug read memory [reg PC]] ni {195 205}} { return }
+                set src [expr {($site >> 16) - 1}]
+            }
+            set dest [reg HL]
+            dict incr ::edges [list $src [expr {$site & 65535}] [edge_bank $dest] $dest]
+        }
+        while {[gets $sites line] >= 0} {
+            lassign $line pc bank site
+            debug set_bp $pc {} [list record_edge $bank $site]
+        }
+        close $sites
+    }
     set ::learn_counts {}
 }
 if {[info exists env(NES2MSX_POKE)] && $env(NES2MSX_POKE) ne ""} {
@@ -96,6 +124,9 @@ after time $secs {
         set log [open [file join $out misses.txt] w]
         dict for {key count} $::learn_counts { puts $log "$key $count" }
         puts $log "done $::learn_crash"
+        close $log
+        set log [open [file join $out edges.txt] w]
+        dict for {key count} $::edges { puts $log "$key $count" }
         close $log
     }
     dumpblk memory 0xC000 0x800 "$out/msx_ram.bin"
