@@ -21,7 +21,7 @@ make profile ROM=path/to/game.nes  # play it headless, rebuild with hot routines
                                # copied into the banks that call them (2-3 runs)
 make discover ROM=path/to/game.nes # run it headless (attract mode, then scripted
                                # play) and add computed-jump targets the tracer
-                               # missed to build/game/entries.txt
+                               # missed to entries/entries.<sha1>.txt
 make discover ROM=contra DISCOVER_POKES="32=09,30=00;32=09,30=01;..."
                                # ... plus one play run per set of NES RAM bytes
                                # held fixed (here Contra: $32 lives, $30 level),
@@ -96,7 +96,7 @@ the game ever branches on it. NES RAM sits at `$C000`. ROM data is read through 
   where they hold code are kept.
 - What the tracer still misses (say, a table pointer kept in RAM per level)
   stops the game with the address and bank. `make run` (on a stop) and
-  `make discover` add it to `build/<game>/entries.txt`, which the next build
+  `make discover` add it to `entries/entries.<sha1>.txt`, which the next build
   reads as extra entry points.
 
 **MMC3:**

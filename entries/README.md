@@ -1,7 +1,7 @@
-# Sample jump entries
+# Jump targets
 
 Each file is named `entries.<sha1>.txt`, where `<sha1>` is the SHA-1 of the
-matching ROM image in `sourcerom/`.
+entire NES image. Builds, discovery and interactive play share this folder even when you move or rename a ROM. Each line contains a hexadecimal bank and address. A dash denotes fixed memory. The release ZIP and installers include every generated list.
 
 | Game | ROM image in `sourcerom/` | Entry file |
 |---|---|---|
@@ -16,6 +16,7 @@ matching ROM image in `sourcerom/`.
 | Felix the Cat | `Felix the Cat (USA) (Hudson).nes` | `entries.37fa1b70e63eca4f81681ffa7538e381d41020e4.txt` |
 | Guardian Legend | `Guardian Legend, The (USA).nes` | `entries.9b763c36f0fcfb983083ca7b2fad4550dacd8dcb.txt` |
 | Gun.Smoke | `Gun.Smoke (USA).nes` | `entries.57daceeb93cb53c27661a02d8f8e8345b708b632.txt` |
+| Super Off Road | `Ivan 'Ironman' Stewart's Super Off Road (USA).nes` | `entries.fd7d5561a88f69c900c3fd71a95bcdba4296a11a.txt` |
 | Jackal | `Jackal (USA).nes` | `entries.c0067eb00e9f1f82561e9a96a5c2b7e22cee806c.txt` |
 | Kung Fu | `Kung Fu (Japan, USA) (En).nes` | `entries.b36ece8fc8330c36716a7eb19874c31fc5f14287.txt` |
 | Maniac Mansion | `Maniac Mansion (USA).nes` | `entries.a421c563742f5f33bcf922b065ad5ed3d969977a.txt` |

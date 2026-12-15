@@ -110,9 +110,24 @@ _SLOT = 0x4000      # switchable slot size: 16K (UxROM) or 8K (MMC3); set by tra
 WTAG = 0x100        # bank tag of code in PRG RAM: WTAG << 16 | address
 
 
+MAPPERS = {0: "nrom", 1: "mmc1", 2: "uxrom", 3: "cnrom", 4: "mmc3", 7: "axrom", 11: "colordreams"}
+
+
+def mapper_id(rom):
+    # Old dump tools wrote their signature over the upper mapper bits.
+    if rom[7:16] in (b"DiskDude!", b"DisNi0330"): return rom[6] >> 4
+    extended = (rom[8] & 15) << 8 if rom[7] & 12 == 8 else 0
+    return extended | (rom[7] & 0xF0) | (rom[6] >> 4)
+
+
+def jmp_high(ptr):
+    """NMOS 6502 JMP (ptr) increments only the low byte."""
+    return (ptr & ~0xFF) | ((ptr + 1) & 0xFF)
+
+
 def canon(a):
     """A banked address that ran past $BFFF is in the fixed bank."""
-    return a & 0xFFFF if (a & 0xFFFF) >= 0xC000 else a
+    return a & 0xFFFF if _SLOT != 0x8000 and (a & 0xFFFF) >= 0xC000 else a
 
 
 def nxt(a, n):
@@ -138,10 +153,11 @@ class Mem:
     fixed). kind: "nrom", "uxrom", "mmc1" or "mmc3"."""
     def __init__(self, prg, kind):
         self.prg, self.kind = prg, kind
-        self.ux = kind != "nrom"        # has a switchable half
+        self.full = kind in ("axrom", "colordreams")
+        self.ux = kind in ("uxrom", "mmc1", "mmc3")  # has a fixed upper half
         self.mmc3 = kind == "mmc3"
         self.mmc1 = kind == "mmc1"
-        self.unit = 0x2000 if self.mmc3 else 0x4000
+        self.unit = 0x8000 if self.full else 0x2000 if self.mmc3 else 0x4000
         self.nslots = 2 if self.mmc3 else 1
         self.nbanks = len(prg) // self.unit
         # code the game copies from PRG into PRG RAM and runs there:
@@ -150,6 +166,7 @@ class Mem:
 
     def slot(self, t):
         """switchable slot of 16-bit address t, or None"""
+        if self.full and 0x8000 <= t <= 0xFFFF: return 0
         if not self.ux or not 0x8000 <= t < 0xC000: return None
         return (t - 0x8000) // self.unit
 
@@ -161,6 +178,9 @@ class Mem:
             dst, src, ln = self.wram_code
             return self.off(src + n - dst) if dst <= n < dst + ln else None
         if n < 0x8000: return None
+        if self.full:
+            b = self.bank(a)
+            return b * 0x8000 + n - 0x8000 if 0 <= b < self.nbanks else None
         if not self.ux: return (n - 0x8000) & (len(self.prg) - 1)
         if n >= 0xC000: return len(self.prg) - 0x10000 + n
         b = (a >> 16) - 1
@@ -169,6 +189,7 @@ class Mem:
     def inrom(self, a): return self.off(a) is not None
     def rd(self, a): return self.prg[self.off(a)]
     def rw(self, a): return self.rd(a) | self.rd(canon(a + 1)) << 8
+    def jmp_word(self, a): return self.rd(a) | self.rd(jmp_high(a)) << 8
 
     def at(self, site, t):
         """16-bit address t as code at site sees it, or None when it is in
@@ -183,6 +204,17 @@ class Mem:
 
     @staticmethod
     def banked(t, b): return (b + 1) << 16 | t
+
+
+def _unofficial_fallthrough(a, previous, decode, mem):
+    """Can a speculative linear walk enter this unofficial opcode?"""
+    if previous is None or mem.rd(a) not in UNOFFICIAL: return True
+    if mem.rd(previous) in UNOFFICIAL + UNOFFICIAL_FLOW: return True
+    if decode(previous)[2:] == ("rel", 1): return True
+    if OPS[mem.rd(a)][0] != "NOP": return False
+    end = nxt(a, decode(a)[0])
+    following = decode(end) if mem.inrom(end) else None
+    return following is not None and following[1] in ("RTI", "RTS")
 
 
 def trace(prg, kind="nrom", extra=()):
@@ -205,20 +237,23 @@ def trace(prg, kind="nrom", extra=()):
 
     def call_candidate(start):
         """A conservative linear check for code at an unknown banked call."""
-        a, seen = start, set()
+        a, seen, previous = start, set(), None
         for _ in range(48):
             if a in seen or not inrom(a): return False
             seen.add(a)
             d = decode(a)
             if d is None or d[1] == "BRK": return False
+            if not _unofficial_fallthrough(a, previous, decode, mem): return False
             n, m, mode, arg = d
             if m in ("RTS", "RTI") or (m == "JMP" and mode == "ind"): return True
             # a dispatcher call: an inline table follows, not code
             if m == "JSR" and mem.at(a, arg) in P.engines: return True
             if m == "JMP":
+                previous = None
                 a = mem.at(a, arg)
                 if a is None: return False
             else:
+                previous = a
                 a = nxt(a, n)
         return False
 
@@ -244,7 +279,30 @@ def trace(prg, kind="nrom", extra=()):
                 if call_candidate(v): out.append(v)
             return out
         return [mem.banked(t, b) for b in sorted(bk)]
-    P.vectors = {"NMI": rw(0xFFFA), "RESET": rw(0xFFFC), "IRQ": rw(0xFFFE)}
+    P.nmis = []
+    if mem.full:
+        # Power up in bank zero. Every window has its own interrupt vectors.
+        def vector(b, addr): return mem.banked(rw(mem.banked(addr, b)), b)
+        P.vectors = {"NMI": vector(0, 0xFFFA), "RESET": vector(0, 0xFFFC), "IRQ": vector(0, 0xFFFE)}
+        P.nmis = [vector(b, 0xFFFA) for b in range(mem.nbanks)]
+        if not inrom(P.vectors["RESET"]): raise SystemExit("invalid RESET vector in PRG bank 0")
+    else:
+        P.vectors = {"NMI": rw(0xFFFA), "RESET": rw(0xFFFC), "IRQ": rw(0xFFFE)}
+        if mem.mmc1 or kind == "uxrom":
+            # mapper.asm initializes the switchable window to PRG bank 0.
+            # An NMI can arrive later. For larger carts only bind that
+            # vector if every bank has the same fixed-window trampoline.
+            reset = P.vectors["RESET"]
+            if mem.slot(reset) is not None:
+                P.vectors["RESET"] = mem.banked(reset, 0)
+            pc = P.vectors["NMI"]
+            if mem.slot(pc) is not None:
+                first = mem.banked(pc, 0)
+                if (mem.mmc1 and mem.nbanks == 2) or (
+                        pc <= 0xBFFD and rd(first) == 0x4C and rw(first + 1) >= 0xC000 and
+                        all(rd(mem.banked(pc, b)) == 0x4C and rw(mem.banked(pc, b) + 1) == rw(first + 1)
+                            for b in range(1, mem.nbanks))):
+                    P.vectors["NMI"] = first
 
     # Recover zeroed vectors: scan for the SEI; CLD reset prologue
     if P.vectors["RESET"] == 0 or not inrom(P.vectors["RESET"]):
@@ -257,28 +315,145 @@ def trace(prg, kind="nrom", extra=()):
 
     P.engines, P.tables = set(), {}
     P.inline, P.inline_fixed, P.inline_cont = set(), {}, {}
+    streams = {}
 
     def data_end(site):
-        """the address after the zero byte that ends the data after JSR site"""
-        n = P.inline_fixed.get(mem.at(site, rw(site + 1)))
+        """Return the continuation past fixed data or an inline command stream."""
+        target = mem.at(site, rw(site + 1))
+        n = P.inline_fixed.get(target)
         if n is not None: return canon(site + 3 + n)
+        end, operands = streams.get(target, (0, ()))
+        skip = False
         for k in range(3, 259):
             b = canon(site + k)
             if not inrom(b): return None
-            if rd(b) == 0: return canon(b + 1)
+            if skip:
+                skip = False
+                continue
+            if rd(b) == end: return canon(b + 1)
+            skip = rd(b) in operands
         return None
+
+    # Some 32K MMC1 programs use BRK as an inline command dispatcher.
+    # The IRQ prologue tests B, restores P and consumes PC+2 as a pointer.
+    # Each service returns its argument length in A. Only infer the
+    # continuation when every traced exit returns the same length.
+    def brk_table():
+        irq = P.vectors["IRQ"]
+        if not (mem.mmc1 and 0x8000 <= irq <= 0xBFBF): return None
+        start = mem.banked(irq, 0)
+        def block(i, size):
+            return bytes(rd(start + j) for j in range(i, i + size))
+        # Match the stacked PC adjustment, indexed JSR trampoline and
+        # final JMP through the advanced pointer. Zero-page slots vary.
+        ptr, dest = rd(start + 13), rd(start + 29)
+        if max(ptr, dest) == 255 or abs(ptr - dest) < 2: return None
+        table = rw(start + 26)
+        if not 0xC000 <= table <= 0xFFFD: return None
+        if block(0, 13) != bytes.fromhex("68 48 29 10 d0 01 40 28 68 38 e9 01 85"): return None
+        if block(13, 13) != bytes([ptr, 0x68, 0xe9, 0, 0x85, ptr+1, 0xa0, 0,
+                                    0xb1, ptr, 0x0a, 0xaa, 0xbd]): return None
+        if block(28, 3) != bytes([0x85, dest, 0xbd]) or rw(start + 31) != table + 1: return None
+        if block(33, 4) != bytes([0x85, dest+1, 0xc8, 0x20]) or rw(start + 37) != irq + 62: return None
+        carry = bytes([0x85, ptr, 0x90, 2, 0xe6, ptr+1])
+        if block(39, 26) != (bytes([0x18, 0x65, ptr]) + carry +
+                             bytes([0xa5, ptr, 0x18, 0x69, 1]) + carry +
+                             bytes([0x6c, ptr, 0, 0x6c, dest, 0])): return None
+        if any(prg[i:i + 0x8000] != prg[:0x8000] for i in range(0x8000, len(prg), 0x8000)):
+            return None
+        # A repeated 32K image also has the same bank-zero NMI.
+        nmi = rw(0xFFFA)
+        if mem.slot(nmi) is not None: P.vectors["NMI"] = mem.banked(nmi, 0)
+        return start + 8, table, ptr
+
+    command = brk_table()
+
+    def brk_service(a):
+        if not command or (a & 0xFFFF) > 0xFFFB: return None
+        entry, table, ptr = command
+        word = table + (rd(canon(a + 1)) * 2 & 255)
+        if word > 0xFFFE: return None
+        pc = rw(word)
+        if not 0x8000 <= pc <= 0xBFF4: return None
+        service = mem.banked(pc, 0)
+        # Follow bounded control flow until all exits agree on A.
+        # Calls may clobber A. Reject indirect exits and unsupported code.
+        pending, seen, lengths = [(service, None)], set(), set()
+        while pending:
+            site, length = pending.pop()
+            if (site, length) in seen: continue
+            if len(seen) >= 256 or not inrom(site): return None
+            seen.add((site, length))
+            d = decode(site)
+            if not d: return None
+            n, op, mode, arg = d
+            if op == "RTS":
+                if length is None: return None
+                lengths.add(length)
+                continue
+            if op in ENDS_FLOW: return None
+            if op == "LDA" and mode == "imm": length = arg
+            elif op in ("LDA", "ADC", "SBC", "AND", "ORA", "EOR", "PLA", "TXA", "TYA",
+                        "JSR", "RRA", "SLO") or mode == "acc": length = None
+            if mode == "rel": pending.append((branch_target(site, arg), length))
+            pending.append((nxt(site, n), length))
+        if len(lengths) != 1: return None
+        size = lengths.pop()
+        if (a & 0xFFFF) + 2 + size > 0xFFFF: return None
+        resume = canon(a + 2 + size)
+        if not inrom(resume): return None
+        targets = (entry, service, resume)
+        # A service can install the inline word as the NMI callback.
+        # Require both its stores and the handler's indirect call.
+        nmi = P.vectors["NMI"]
+        if size == 2 and inrom(nmi) and (nmi & 0xffff) <= 0xbff2:
+            slot = rd(service + 3)
+            install = bytes([0xb1, ptr, 0x85, slot, 0xc8, 0xb1, ptr, 0x85, (slot+1)&255])
+            if slot < 255 and bytes(rd(service+i) for i in range(9)) == install and (
+                    rd(nmi + 11) == 0x6c and rw(nmi + 12) == slot):
+                callback = rd(canon(a + 2)) | rd(canon(a + 3)) << 8
+                if callback >= 0x8000:
+                    targets += (mem.banked(callback, 0) if callback < 0xc000 else callback,)
+        return targets
 
     def run(entries):
         code, labels, calls, warns = {}, set(), set(), []
         P.inline_cont = {}
+        P.brk_services = {}
         P.ind_call = set()  # JMP (ind) used as JSR: see below
+        P.resume = {}
         soft = set()     # reached by falling through a skip's operand
         unoff = set()    # where an unofficial opcode may be decoded
         nofall = set()   # branches that are always taken
         skips = set()    # BIT instructions that hide the next instruction
         tbl = set()      # ROM addresses read as data (LDA table,Y ...)
         work = list(entries)
-        spec, spec_starts = [], set()    # unknown-bank candidates: traced last, silently dropped on overlap
+        entries = set(entries)
+        spec, spec_starts = [], set()    # unknown-bank candidates are checked after known paths
+
+        def inside_routine(t):
+            # A guessed JSR into the middle of a push/pop sequence would
+            # turn a data pull into a pull of the caller's return address.
+            if not any(b in code and b + code[b][0] == t and code[b][1] not in ENDS_FLOW
+                       and b not in nofall for b in range(t - 3, t)): return False
+            for _ in range(16):
+                if t not in code: break
+                n, m, mode, _ = code[t]
+                if m in ("PLA", "PLP"): return True
+                if m in ENDS_FLOW or mode == "rel" or m in ("PHA", "PHP", "TXS", "TSX"): break
+                t = nxt(t, n)
+            return False
+
+        def operand(t):
+            return any(b in code and b + code[b][0] > t and code[b][1] not in SKIPS
+                       for b in (t - 1, t - 2))
+
+        def weak_entry(t, call):
+            # MMC3 can map the same physical bytes into either 8K slot.
+            # An alias or padding NOP alone is weak evidence of a routine.
+            if t not in code:
+                return (t ^ 0x2000) in code or (rd(t) in UNOFFICIAL and OPS[rd(t)][0] == "NOP")
+            return call and t not in calls and inside_routine(t)
 
         def nop_lands(a):
             # an unofficial NOP ending where traced code starts (padding run
@@ -295,7 +470,20 @@ def trace(prg, kind="nrom", extra=()):
             following = decode(end) if inrom(end) else None
             return following is not None and following[1] in ("RTI", "RTS")
         while work or spec:
-            a = start = work.pop() if work else spec.pop()
+            if not work:
+                candidates, call = spec.pop()
+                valid = [t for t in candidates if not operand(t)]
+                if mem.mmc3:
+                    strong = [t for t in valid if not weak_entry(t, call)]
+                    valid = strong or valid
+                for t in valid:
+                    if t in entries: continue
+                    labels.add(t)
+                    if call: calls.add(t)
+                    spec_starts.add(t)
+                    work.append(t)
+                continue
+            a = start = work.pop()
             imm = None
             prev = ()
             after_skip = False
@@ -314,6 +502,22 @@ def trace(prg, kind="nrom", extra=()):
                     if a != start or start not in spec_starts: warns.append(f"overlapping instruction at ${a:04X}")
                     break
                 code[a] = d
+                if mem.full and m in ("STA", "STX", "STY", "INC", "DEC", "ASL", "LSR", "ROL", "ROR") \
+                        and mode in ("abs", "abx", "aby") and arg >= 0x8000:
+                    # The next fetch can come from another window. Mirrored
+                    # switch stubs often end right at the write instruction.
+                    load = code.get(a - 2)
+                    selected = None
+                    if load and m in ("STA", "STX", "STY") and load[1:3] == ("LD" + m[-1], "imm"):
+                        selected = load[3] & (mem.nbanks - 1)
+                    P.resume[a] = []
+                    for bank in range(mem.nbanks):
+                        t = mem.banked((a + n) & 0xFFFF, bank)
+                        if inrom(t) and (bank in (selected, mem.bank(a)) or rd(t - n) == rd(a) or
+                                         rd(t) in (0x4C, 0x20, 0x60, 0x6C)):
+                            P.resume[a].append(t)
+                            labels.add(t)
+                            work.append(t)
                 if after_skip: soft.add(a)
                 after_skip = m in SKIPS
                 if rd(a) in UNOFFICIAL or rd(a) in UNOFFICIAL_FLOW: unoff.add(nxt(a, n))
@@ -321,13 +525,27 @@ def trace(prg, kind="nrom", extra=()):
                 if mode == "rel":
                     t = branch_target(a, arg); labels.add(t); work.append(t)
                 elif m in ("JMP", "JSR") and mode == "abs":
-                    guess = mem.ux and not mem.mmc3 and mem.at(a, arg) is None and P.xbank.get(a) is None
-                    for t in targets(a, arg):
+                    guess = mem.ux and mem.at(a, arg) is None and P.xbank.get(a) is None
+                    candidates = targets(a, arg)
+                    if guess and candidates: spec.append((candidates, m == "JSR"))
+                    for t in candidates:
+                        if guess and t not in entries: continue
                         labels.add(t)
-                        if guess and t not in entries: spec.append(t); spec_starts.add(t)
-                        else: work.append(t)
+                        work.append(t)
                         if m == "JSR": calls.add(t)
                 if m == "BRK" and mem.mmc1:
+                    service = brk_service(a)
+                    if service:
+                        P.brk_services[a] = service
+                        labels.update(service)
+                        work.extend(service)
+                        break
+                    # Do not generate a native interrupt and continuation
+                    # for every pair of bytes in a zero-filled PRG region.
+                    # Other explicit entry points still start their own walk.
+                    if (a & 0xFFFF) <= 0xFFF8 and all(
+                            inrom(canon(a + k)) and rd(canon(a + k)) == 0 for k in range(1, 8)):
+                        break
                     # The MMC1 IRQ handler advances the stacked PC past the
                     # BRK signature byte before RTI, so continue after it.
                     t = canon(a + 2)
@@ -335,13 +553,14 @@ def trace(prg, kind="nrom", extra=()):
                     break
                 # LDA #>ret / PHA / LDA #<ret / PHA / JMP (ptr) with ret + 1 the
                 # next instruction: an indirect JSR. The code after it runs.
-                if m == "JMP" and mode == "ind" and [rd(a - k) for k in (6, 4, 3, 1)] == [0xA9, 0x48, 0xA9, 0x48] \
+                if m == "JMP" and mode == "ind" and inrom(a - 6) \
+                        and [rd(a - k) for k in (6, 4, 3, 1)] == [0xA9, 0x48, 0xA9, 0x48] \
                         and (rd(a - 5) << 8 | rd(a - 2)) + 1 == (a + 3) & 0xFFFF:
                     P.ind_call.add(a)
                     c = nxt(a, n); labels.add(c); work.append(c)
                 if m in ENDS_FLOW: break
                 # LDx #imm followed by a branch on Z/N is unconditional
-                if mode == "rel" and imm is not None and (
+                if mode == "rel" and imm is not None and a not in labels and a not in entries and (
                         (m == "BNE" and imm) or (m == "BEQ" and not imm) or
                         (m == "BPL" and imm < 0x80) or (m == "BMI" and imm >= 0x80)):
                     nofall.add(a); break
@@ -355,7 +574,12 @@ def trace(prg, kind="nrom", extra=()):
                     t = mem.at(a, arg)
                     if t is not None and inrom(t): tbl.add(t)
                 prev = prev + (m,) if mode == "rel" else ()
-                imm = arg if (mode == "imm" and m in ("LDA", "LDX", "LDY")) else None
+                # Stores leave the load's N and Z flags intact. Do not
+                # propagate through a join with a different incoming value.
+                if mode == "imm" and m in ("LDA", "LDX", "LDY"):
+                    imm = arg
+                elif m not in ("STA", "STX", "STY") or a in labels or a in entries:
+                    imm = None
                 if m == "JSR" and (mem.at(a, arg) in P.inline or mem.at(a, arg) in P.inline_fixed):
                     c = data_end(a)
                     if c is not None:
@@ -373,13 +597,45 @@ def trace(prg, kind="nrom", extra=()):
         P.nofall, P.skips = nofall, skips
         return code, labels, calls, warns
 
+    def command_stream(code, start, jump):
+        """A reader advances the inline pointer. CMP #end / BNE skips
+        the JMP (pointer) until the terminator is read. Command branches
+        that call the reader again consume a literal operand."""
+        ptr = code[jump][3]
+        reader, operands = None, set()
+        a = start
+        while a < jump and a in code:
+            n, m, mode, arg = code[a]
+            if m == "JSR":
+                r = mem.at(a, arg)
+                if r in code and code[r] == (2, "LDY", "imm", 0) and \
+                        code.get(r + 2) == (2, "LDA", "izy", ptr) and \
+                        code.get(r + 4) == (2, "INC", "zp", ptr):
+                    reader = code[a]
+            if reader and (m, mode) == ("CMP", "imm") and a + 2 in code:
+                _, branch, _, offset = code[a + 2]
+                if branch == "BEQ" and code.get(branch_target(a + 2, offset)) == reader:
+                    operands.add(arg)
+                if branch == "BNE" and branch_target(a + 2, offset) == jump + 3:
+                    return arg, operands
+            a = nxt(a, n)
+
     def is_engine(code, t):
-        a, pla = t, 0
-        for _ in range(24):
+        a, pla, balance = t, 0, 0
+        for i in range(36):
             if a not in code: return False
             n, m, mode, arg = code[a]
-            if m == "PLA": pla += 1
-            if m == "JMP" and mode == "ind": return pla >= 2
+            if m == "PLA": pla += 1; balance += 1
+            if m == "PHA": balance -= 1
+            # Longer dispatchers can save and restore X/Y while fetching
+            # the inline target. Require exactly one net return-address pull.
+            if i >= 24 and (mode == "rel" or m == "JSR"): return False
+            if m == "JMP" and mode == "ind" and pla >= 2:
+                if i >= 24 and (balance != 2 or pla < 4): return False
+                stream = command_stream(code, t, a)
+                if stream is None: return True
+                streams[t] = stream
+                return False
             if m in ENDS_FLOW: return False
             a = nxt(a, n)
         return False
@@ -401,6 +657,7 @@ def trace(prg, kind="nrom", extra=()):
             n, m, mode, arg = code[a]
             if m == "JMP" and mode == "ind" and arg == p: return True
             if mode == "rel": work.append(branch_target(a, arg))
+            work.extend(P.resume.get(a, ()))
             if m == "JMP" and mode == "abs" and mem.at(a, arg) is not None: work.append(mem.at(a, arg))
             if m not in ENDS_FLOW: work.append(nxt(a, n))
         return False
@@ -413,6 +670,18 @@ def trace(prg, kind="nrom", extra=()):
         for _ in range(64):
             if a not in code: return None
             n, m, mode, arg = code[a]
+            # Pull the return PC into a zero-page pair, add a fixed
+            # length with carry, and push the adjusted PC high byte first.
+            if m == "PLA" and back is None and a - t <= 8:
+                seq = [code.get(a + k, (0, "", "", None))[1:]
+                       for k in (1, 3, 4, 6, 8, 9, 11, 12, 14, 16, 17, 18)]
+                lo, skip = seq[0][2], seq[5][2]
+                if lo is not None and skip and seq == [
+                        ("STA", "zp", lo), ("PLA", "imp", None), ("STA", "zp", lo + 1),
+                        ("LDA", "zp", lo), ("CLC", "imp", None), ("ADC", "imm", skip),
+                        ("TAY", "imp", None), ("LDA", "zp", lo + 1), ("ADC", "imm", 0),
+                        ("PHA", "imp", None), ("TYA", "imp", None), ("PHA", "imp", None)]:
+                    return skip
             if m == "TSX": tsx = True
             elif m == "LDA" and mode == "imm": imm = arg
             elif m == "STA" and mode == "abx" and tsx and imm and arg == (0x0103 if back else 0x0101):
@@ -431,12 +700,14 @@ def trace(prg, kind="nrom", extra=()):
         return None
 
     roots = [P.vectors["NMI"], P.vectors["RESET"]]
+    roots.extend(t for t in P.nmis[1:] if inrom(t))
     if (mem.mmc3 or mem.mmc1) and inrom(P.vectors["IRQ"]): roots.append(P.vectors["IRQ"])   # scanline IRQ / BRK
     P.roots = roots
     entries = roots + [a for a in extra if inrom(a)]
     P.extra = set(entries[len(roots):])
     P.dispatch = {}
     P.pushed = set()
+    history = []
     while True:
         extra = [w for tg in P.tables.values() for w in tg]
         extra += [w for tg in P.dispatch.values() for w in tg]
@@ -454,7 +725,7 @@ def trace(prg, kind="nrom", extra=()):
                 if v is not None and inrom(v): pushed.add(v)
         ramcode = _ram_copies(code, mem)
         engines = P.engines | {t for t in calls if is_engine(code, t)}
-        inline = P.inline | {t for t in calls if t not in engines and is_inline(code, t)}
+        inline = P.inline | streams.keys() | {t for t in calls if t not in engines and is_inline(code, t)}
         inline_fixed = dict(P.inline_fixed)
         for t in calls:
             if t not in engines and t not in inline and t not in inline_fixed:
@@ -463,9 +734,33 @@ def trace(prg, kind="nrom", extra=()):
         tables = {}
         for c in sorted(a for a, d in code.items() if d[1] == "JSR" and mem.at(a, d[3]) in engines):
             t, tg = nxt(c, 3), []
+            # Some dispatchers push the continuation from a word immediately
+            # after their inline cases. That word holds return PC minus one.
+            stop = None
+            for b in range(c - 12, c - 7):
+                if b not in code or code[b][1:3] != ("LDA", "abs"): continue
+                hi = code[b][3]
+                if (hi >= 0x8001 and code.get(b + 3) == (1, "PHA", "imp", None) and
+                        code.get(b + 4) == (3, "LDA", "abs", hi - 1) and
+                        code.get(b + 7) == (1, "PHA", "imp", None)):
+                    stop = mem.at(c, hi - 1)
+            # A bounded table gives much stronger bank evidence than a
+            # single plausible opcode. Score the distinct cases together.
+            bank = None
+            if mem.kind == "uxrom" and c < 0x10000 and stop and t < stop <= min(t + 512, 0xFFFA) \
+                    and (stop - t) % 2 == 0:
+                cases = {rw(i) for i in range(t, stop, 2) if mem.slot(rw(i)) is not None}
+                if len(cases) >= 4:
+                    scores = [sum(call_candidate(mem.banked(w, b)) for w in cases)
+                              for b in range(mem.nbanks - 1)]
+                    best = max(scores, default=0)
+                    if best * 2 > len(cases) and scores.count(best) == 1:
+                        bank = scores.index(best)
             while (t & 0xFFFF) <= 0xFFF9 and inrom(t):
-                if tg and t in code: break
+                if tg and (t in code or t == stop): break
                 w = mem.at(c, rw(t))
+                if w is None and bank is not None:
+                    w = mem.banked(rw(t), bank)
                 if w is None and mem.ux and not mem.mmc3 and mem.slot(rw(t)) is not None:
                     # a case in the switchable half, called from the fixed bank:
                     # its bank is only known at run time, so trace every bank
@@ -508,6 +803,15 @@ def trace(prg, kind="nrom", extra=()):
                 and xbank == P.xbank and dbank == P.dbank and pushed <= P.pushed \
                 and ramcode == P.ramcode and inline == P.inline and inline_fixed == P.inline_fixed \
                 and (mem.wram_code or wram) == mem.wram_code: break
+        # A guessed bank or inline case can expose code that invalidates
+        # that very guess on the next pass. Stop on an exact cycle, keeping
+        # the inputs used to trace this code rather than the next guesses.
+        state = (engines, tables, dispatch, xbank, dbank, P.pushed | pushed,
+                 ramcode, inline, inline_fixed, mem.wram_code or wram)
+        if state in history:
+            warns.append("bank or jump-table analysis repeated a previous state; verify dynamic targets")
+            break
+        history.append(state)
         P.engines, P.tables, P.dispatch, P.xbank, P.dbank = engines, tables, dispatch, xbank, dbank
         P.pushed |= pushed
         P.ramcode, P.inline, P.inline_fixed = ramcode, inline, inline_fixed
@@ -520,24 +824,59 @@ def trace(prg, kind="nrom", extra=()):
     P.code, P.labels, P.calls, P.warnings = code, labels, calls, warns
     P.rd, P.rw = rd, rw
     traced = {a & 0xFFFF for a in code if a >> 16}
+    P.unresolved_calls = set()
     for site, bk in sorted(P.xbank.items()):
         # a target traced in some bank (entries.txt) is found at run time
         if bk is None and code[site][3] not in traced:
+            P.unresolved_calls.add(code[site][3])
             warns.append(f"${site:04X}: bank mapped at this call into $8000-$BFFF not known; not traced")
     # the NMI handler's own code: the translator treats its pulls below the
     # interrupt frame as leaving the interrupted routine (see nes2msxtr)
-    P.nmi_body, work = set(), [P.vectors["NMI"]]
+    P.nmi_body, work = set(), [t for t in P.nmis if inrom(t)] or [P.vectors["NMI"]]
+    P.nmi_waits = set()
+    restarted = set()
+    work = [(t, False) for t in work]
     while work:
-        a = work.pop()
-        while a in code and a not in P.nmi_body:
-            P.nmi_body.add(a)
+        a, fresh = work.pop()
+        seen = restarted if fresh else P.nmi_body
+        while a in code and a not in seen:
+            seen.add(a)
             n, m, mode, arg = code[a]
-            if mode == "rel": work.append(branch_target(a, arg))
-            if m == "JMP" and mode == "abs" and mem.at(a, arg) is not None: work.append(mem.at(a, arg))
+            # A fresh stack abandons the interrupt frame. Some handlers
+            # end in a busy wait for the next NMI instead of an RTI.
+            if m == "TXS" and code.get(a - 2, ())[1:3] == ("LDX", "imm"):
+                work.append((nxt(a, n), True))
+                break
+            if m == "JMP" and mode == "ind" and not fresh:
+                work.extend((t, False) for t in P.dispatch.get(a, ()))
+                work.extend((t, False) for t in _vector_handlers(P, a, arg))
+            if mode == "rel": work.append((branch_target(a, arg), fresh))
+            if m == "JMP" and mode == "abs" and mem.at(a, arg) is not None:
+                target = mem.at(a, arg)
+                if fresh and target == a: P.nmi_waits.add(a)
+                work.append((target, fresh))
             if m in ENDS_FLOW or a in P.nofall or (m == "JSR" and mem.at(a, arg) in P.engines): break
-            a = nxt(a, n)
+            a = P.inline_cont.get(a, nxt(a, n))
     _stack_depth(P)
     return P
+
+
+def _vector_handlers(P, site, ptr):
+    """Follow an interrupt vector installed by a separate indexed word
+    loader. Only use already traced targets visible in the handler bank."""
+    code, mem = P.code, P.mem
+    if ptr >= 0xFF: return
+    for a, (_, m, mode, table) in code.items():
+        if m != "LDA" or mode not in ("abx", "aby") or a >> 16 != site >> 16: continue
+        if code.get(a + 3) != (2, "STA", "zp", ptr) or \
+                code.get(a + 5) != (3, "LDA", mode, table + 1) or \
+                code.get(a + 8) != (2, "STA", "zp", ptr + 1): continue
+        for i in range(table, min(table + 256, 0xFFFF), 2):
+            v = mem.at(a, i)
+            if v is None or not mem.inrom(v) or not mem.inrom(canon(v + 1)): break
+            target = mem.at(site, mem.rw(v))
+            if target not in code: break
+            yield target
 
 
 def _ram_copies(code, mem):
@@ -614,6 +953,8 @@ def _find_dispatch(code, engines, tables, decode, mem, dbank={}):
     Scans the straight-line code before each RTS / JMP (ind) and tracks where
     A came from (LDA table,X/Y or LDA #imm) through PHA and STA. The table is
     then walked entry by entry while each target looks like code.
+    Follow bytes through X/Y transfers and direct RAM stores and reloads.
+    ROM vectors are read directly, with the 6502 page-wrap rule.
     Two-level tables are found too: a pointer loaded from a table into zp,
     then LDA (zp),Y / INY / LDA (zp),Y into the jump pointer. Every table
     the first level points to is walked.
@@ -685,8 +1026,16 @@ def _find_dispatch(code, engines, tables, decode, mem, dbank={}):
     def entries(lo, hi, plus, site):
         return per_bank(site, lambda view: entries1(lo, hi, plus, site, view))
 
+    def table_byte(src, offset, view):
+        if src[0] == "imm": return src[1]
+        addr = src[1] + offset
+        if addr > 0xFFFF: return None
+        a = view(addr)
+        if a is not None and inrom(a) and a not in covered: return rd(a)
+
     def entries1(lo, hi, plus, site, view):
         if lo is None or hi is None: return []
+        if lo[0] not in ("imm", "tbl") or hi[0] not in ("imm", "tbl"): return []
         if lo[0] == "imm" and hi[0] == "imm":
             t = view(((hi[1] << 8 | lo[1]) + plus) & 0xFFFF)
             return [t] if plausible(t) else []
@@ -698,12 +1047,11 @@ def _find_dispatch(code, engines, tables, decode, mem, dbank={}):
             elif hi[1] != lo[1]: limit = min(256, abs(hi[1] - lo[1]))
         out = []
         for i in range(limit):
-            la = lo[1] + i * stride if lo[0] == "tbl" else None
-            ha = hi[1] + i * stride if hi[0] == "tbl" else None
-            locs = [x for x in (la, ha) if x is not None]
-            if not all(inrom(x) for x in locs) or any(x in covered for x in locs): break
-            t = ((rd(ha) if ha is not None else hi[1]) << 8 | (rd(la) if la is not None else lo[1]))
-            t = view((t + plus) & 0xFFFF)
+            low, high = table_byte(lo, i * stride, view), table_byte(hi, i * stride, view)
+            if low is None or high is None: break
+            addr = ((high << 8 | low) + plus) & 0xFFFF
+            if i == 0 and addr == 0: continue    # unused first case
+            t = view(addr)
             if not plausible(t): break
             out.append(t)
         return out
@@ -720,8 +1068,9 @@ def _find_dispatch(code, engines, tables, decode, mem, dbank={}):
         if bound: limit = min(limit, bound)
         subs = []
         for i in range(limit):
-            la, ha = L + i * stride, H + i * stride
-            if not (inrom(la) and inrom(ha)): break
+            if max(L, H) + i * stride > 0xFFFF: break
+            la, ha = view(L + i * stride), view(H + i * stride)
+            if la is None or ha is None or not (inrom(la) and inrom(ha)): break
             if la in covered or ha in covered:
                 if i == 0: continue     # entry 0 may share bytes with code
                 break
@@ -766,12 +1115,36 @@ def _find_dispatch(code, engines, tables, decode, mem, dbank={}):
                 todo.append((p, seq + [p], seen | {p}))
         return out
 
+    def loaded(mode, arg, stores, site):
+        if mode == "imm": return ("imm", arg)
+        if mode in ("abx", "aby") and arg >= 0x8000:
+            # Resolve the CPU address in each candidate bank at the jump.
+            return ("tbl", arg)
+        if mode in ("zp", "abs"):
+            if arg < 0x2000: return stores.get(arg & 0x7FF)
+            v = mem.at(site, arg)
+            if v is not None and inrom(v): return ("imm", rd(v))
+
     found = {}
     for site, (n, m, mode, arg) in code.items():
-        if not (m == "RTS" or (m == "JMP" and mode == "ind" and arg < 0x800)): continue
+        if m == "JMP" and mode == "ind" and arg >= 0x8000:
+            targets = []
+            for view, _ in banks(site):
+                p = view(arg)
+                if p is None: continue
+                t = view(mem.jmp_word(p))
+                # Only a vector and destination both visible at the site
+                # are certain. Validate candidates from unknown banks.
+                known = mem.at(site, arg) is not None and t is not None and mem.at(site, t & 0xFFFF) == t
+                if t is not None and inrom(t) and t not in targets and (known or plausible(t)):
+                    targets.append(t)
+            if targets: found[site] = targets
+            continue
+        if not (m == "RTS" or (m == "JMP" and mode == "ind" and arg < 0x2000)): continue
         targets = []
         for seq in paths(site):
             A, stack, stores, yoff = None, [], {}, None
+            X = Y = None
             bound, doubled = None, False    # CMP #n / BCS: index range of the table
             ordered = list(reversed(seq))
             for i2, a in enumerate(ordered):
@@ -785,29 +1158,32 @@ def _find_dispatch(code, engines, tables, decode, mem, dbank={}):
                     lo, hi = stores.get(arg2), stores.get((arg2 + 1) & 0xFF)
                     A = ("ptr", lo[1], hi[1], yoff) if lo and hi and lo[0] == hi[0] == "tbl" \
                         and yoff is not None else None
-                elif m2 == "LDA":
-                    tb = mem.at(a, arg2) if mode2 in ("abx", "aby") else None
-                    A = ("tbl", tb) if tb is not None and inrom(tb) else \
-                        ("imm", arg2) if mode2 == "imm" else None
-                    if mode2 == "abs":
-                        v = mem.at(a, arg2)
-                        if v is not None and inrom(v): A = ("imm", rd(v))
-                elif m2 in ("TAY", "LDY"): yoff = 0
-                elif m2 == "INY": yoff = None if yoff is None else yoff + 1
-                elif m2 == "DEY": yoff = None
-                if m2 == "STA" and mode2 in ("zp", "abs"): stores[arg2] = A
+                elif m2 == "LDA": A = loaded(mode2, arg2, stores, a)
+                elif m2 == "LDX": X = loaded(mode2, arg2, stores, a)
+                elif m2 == "LDY": Y, yoff = loaded(mode2, arg2, stores, a), 0
+                elif m2 == "TAX": X = A
+                elif m2 == "TAY": Y, yoff = A, 0
+                elif m2 == "TXA": A = X
+                elif m2 == "TYA": A = Y
+                elif m2 in ("INX", "DEX", "TSX"): X = None
+                elif m2 == "INY": Y, yoff = None, None if yoff is None else yoff + 1
+                elif m2 == "DEY": Y = yoff = None
+                if m2 in ("STA", "STX", "STY") and mode2 in ("zp", "abs") and arg2 < 0x2000:
+                    stores[arg2 & 0x7FF] = {"STA": A, "STX": X, "STY": Y}[m2]
+                elif m2 in ("INC", "DEC", "ASL", "LSR", "ROL", "ROR") and mode2 in ("zp", "abs"):
+                    if arg2 < 0x2000: stores.pop(arg2 & 0x7FF, None)
                 elif m2 in ("PHA", "PHP"): stack.append(A if m2 == "PHA" else None)
-                elif m2 in ("LDA", "TAY", "LDY", "INY", "DEY", "STA"): pass
+                elif m2 in ("LDA", "TXA", "TYA", "STA"): pass
                 elif m2 in ("PLA", "PLP"):
                     v = stack.pop() if stack else None
                     if m2 == "PLA": A = v
-                elif m2 == "JSR": A = None      # a called routine leaves the stack as it was
+                elif m2 == "JSR": A = X = Y = yoff = None      # a called routine leaves the stack as it was
                 elif m2 not in _KEEPS_A and mode2 != "rel": A = None
             if m == "RTS":
                 if len(stack) < 2: continue
                 tg = entries(stack[-1], stack[-2], 1, site)
             else:
-                lo, hi = stores.get(arg), stores.get(arg + 1)
+                lo, hi = stores.get(arg & 0x7FF), stores.get(jmp_high(arg) & 0x7FF)
                 if lo and hi and lo[0] == hi[0] == "ptr": tg = entries2(lo, hi, site, bound)
                 else: tg = entries(lo, hi, 0, site)
             targets.extend(t for t in tg if t not in targets)
@@ -1194,7 +1570,7 @@ def _bank_flow(P, code, engines, tables, dispatch):
             if mode == "ind":
                 p = mem.at(a, arg) if arg >= 0x8000 else None
                 if p is None or not mem.inrom(p): return [], havoc(s)
-                t = mem.rw(p)
+                t = mem.jmp_word(p)
             v = mem.at(a, t)
             if v is not None: return [(v, s)], None
             return [], call(a, t, s)         # tail call into another slot
@@ -1229,6 +1605,81 @@ def pushed_before(code, a):
     return n
 
 
+def _conditional_saves(P):
+    """Conditional or nested data saves need not have a fixed depth at
+    loop joins. Match contiguous LDA/PHA groups with reverse PLA/STA
+    groups guarded by a branch. Keep these bytes on the real data stack
+    but count neither group towards the static return-frame depth."""
+    code = P.code
+    data = set()
+    # Bulk transfers push X bytes, then consume two per iteration of
+    # a second loop. Neither loop has a fixed depth at its back edge.
+    for a, (_, op, mode, count) in code.items():
+        if op != "LDX" or mode != "imm" or not count or count % 2: continue
+        if code.get(a + 2, ())[1:3] != ("LDA", "aby"): continue
+        if [code.get(a + k, (0, ""))[1] for k in (5, 6, 7)] != ["PHA", "DEY", "DEX"]: continue
+        if code.get(a + 8) != (2, "BNE", "rel", 0xF8): continue
+        b = a + 10
+        while b in code and code[b][1] in ("LDA", "STA") and b < a + 40:
+            b += code[b][0]
+        if code.get(b - 4) != (2, "LDA", "imm", count // 2): continue
+        counter = code[b - 2][3] if code.get(b - 2, ())[1:3] == ("STA", "zp") else None
+        if counter is None or code.get(b, (0, ""))[1] != "PLA": continue
+        if code.get(b + 1, ())[1:3] != ("STA", "zp") or code[b + 1][3] == counter: continue
+        if code.get(b + 3, (0, ""))[1] != "PLA": continue
+        c = b + 4
+        while c in code and c < b + 48:
+            n, m, mode, arg = code[c]
+            if (m, mode, arg) == ("DEC", "zp", counter):
+                end = code.get(c + n)
+                if end and end[1] == "BNE" and branch_target(c + n, end[3]) == b:
+                    data.update((a + 5, b, b + 3))
+                break
+            if m not in ("JSR", "LDY", "LDA", "STA", "INY", "BNE"): break
+            if m == "BNE" and not b + 4 <= branch_target(c, arg) < c: break
+            if m == "STA" and arg == counter: break
+            c += n
+    for branch, (_, op, mode, offset) in code.items():
+        if op != "BEQ": continue
+        start = branch + 2
+        if code.get(start, (0, ""))[1] != "PLA": continue
+        restores, a = [], start
+        while code.get(a, (0, ""))[1] == "PLA" and a + 1 in code:
+            n, m, mode, dst = code[a + 1]
+            if m != "STA" or mode not in ("abs", "zp") or dst >= 0x800: break
+            restores.append((a, n, mode, dst))
+            a += n + 1
+        if len(restores) < 2 or branch_target(branch, offset) < a: continue
+        # Both ends must test the same flag, or increment/decrement
+        # the same nesting counter. Proximity alone is not enough.
+        candidates = set()
+        for size in (2, 3):
+            guard = code.get(branch - size)
+            if not guard or guard[0] != size or guard[2] not in ("abs", "zp"): continue
+            for site in range(branch - 128, branch + 129):
+                if site >> 16 != branch >> 16: continue
+                if guard[1] == "DEC" and code.get(site) == (size, "INC", *guard[2:]):
+                    candidates.add(site + size)
+                if guard[1] == "LDA" and code.get(site) == guard:
+                    check = code.get(site + size)
+                    if check and check[1] == "BNE":
+                        candidates.add(branch_target(site + size, check[3]))
+                    if check and check[1] == "BEQ" and branch_target(site + size, check[3]) == branch - size:
+                        candidates.add(site + size + 2)
+        for b in sorted(candidates):
+            pushes = []
+            for _, n, mode, dst in reversed(restores):
+                if code.get(b) != (n, "LDA", mode, dst) or code.get(b + n) != (1, "PHA", "imp", None):
+                    break
+                pushes.append(b + n)
+                b += n + 1
+            else:
+                data.update(pushes)
+                data.update(r[0] for r in restores)
+                break
+    return data
+
+
 def _stack_depth(P):
     """Depth (bytes pushed since the current routine was entered) per address.
 
@@ -1239,6 +1690,10 @@ def _stack_depth(P):
     code = P.code
     depth, P.txs_restore, P.stack_switch_rts = {}, set(), set()
     P.neg_rts = set()       # RTS walked at a negative depth on some path (see rts_pop)
+    P.shared_pulls = set()
+    P.shared_returns = set()
+    P.data_stack = _conditional_saves(P)
+    marked = any(pushed_before(code, site) >= 2 for site in P.tables)
     P.stack_switch_code = set()
     yielders = getattr(P, "yielders", set())
     tsx = any(c[1] == "TSX" for c in code.values())
@@ -1262,11 +1717,13 @@ def _stack_depth(P):
     alt = {}        # address -> other depths it was walked at
     zs = {}         # address -> z states it was walked with
     warned = set()
+    P.stack_conflicts = {}
 
     def conflict(a, d):
         if a not in warned:
             warned.add(a)
-            P.warnings.append(f"inconsistent stack depth at ${a:04X} ({depth[a]} vs {d})")
+            P.stack_conflicts[a] = f"inconsistent stack depth at ${a:04X} ({depth[a]} vs {d})"
+            P.warnings.append(P.stack_conflicts[a])
     while work:
         a, d, sx, switched, (zk, pz) = work.pop()
         while a in code:
@@ -1302,8 +1759,17 @@ def _stack_depth(P):
             # where the depth changes the translation: returns, TXS, pulls of
             # the return address
             if other and (m in ("RTS", "RTI", "TXS") or m in ("PLA", "PLP") and min(depth[a], d) <= 0):
+                # The same pair can discard either a dispatcher mark or
+                # a normal JSR frame. drop_frame distinguishes them at run time.
+                if m == "RTS" and marked and {depth[a], d} == {0, 2} and not tsx and mem.ux:
+                    P.shared_returns.add(a)
+                    break
+                if m == "PLA" and {depth[a], d} == {0, 2} and code.get(a + 1, (0, ""))[1] == "PLA" and marked:
+                    P.shared_pulls.add(a)
+                    break
                 conflict(a, d); break
-            if m in ("PHA", "PHP"): d += 1
+            if a in P.data_stack: pass
+            elif m in ("PHA", "PHP"): d += 1
             elif m in ("PLA", "PLP"): d -= 1
             elif m == "TSX": sx = d
             elif m == "TXS":
@@ -1329,6 +1795,12 @@ def _stack_depth(P):
             elif m not in ("STA", "STX", "STY", "PHA", "CLC", "SEC", "CLI", "SEI", "CLD", "SED",
                            "CLV", "NOP", "TXS") and mode != "rel": zk = None
             if mode == "rel":
+                # A normal branch can borrow the final RTS of an NMI
+                # unwind. rts_edge emits its return at the branch site.
+                target = branch_target(a, arg)
+                if a not in P.nmi_body and target in P.nmi_body and code[target][1] == "RTS" and d == 0:
+                    a = nxt(a, n)
+                    continue
                 if m in ("BNE", "BEQ"):
                     zt = int(m == "BEQ")        # Z when taken
                     if zk is None or zk == zt:
@@ -1344,10 +1816,18 @@ def _stack_depth(P):
             if a in P.dispatch:
                 # RTS-trick: the two pushed bytes are consumed by the jump
                 work += [(t, d - 2 if m == "RTS" or a in P.ind_call else d, None, False, Z0) for t in P.dispatch[a]]
+            if a in P.resume:
+                work += [(t, d, sx, switched, (zk, pz)) for t in P.resume[a] if t != nxt(a, n)]
             if a in P.ind_call:     # the targets' RTS pops the pushed return
                 work.append((nxt(a, n), d - 2, sx, switched, Z0))
             if m == "BRK" and mem.mmc1:
-                work.append((canon(a + 2), d, sx, switched, Z0))
+                if a in P.brk_services:
+                    entry, service, resume, *callbacks = P.brk_services[a]
+                    work.extend((t, 0, None, False, Z0) for t in callbacks)
+                    work.extend([(entry, 2, None, False, Z0), (service, 0, None, False, Z0)])
+                else:
+                    resume = canon(a + 2)
+                work.append((resume, d, sx, switched, Z0))
                 break
             if m in ENDS_FLOW or a in P.nofall: break
             if m == "JSR" and mem.at(a, arg) in P.engines:
@@ -1436,28 +1916,46 @@ def ptr_tables(P, dbg=None):
         arg = rd(canon(a + 1)) if n == 2 else rw(canon(a + 1)) if n == 3 else None
         return n, m, mode, arg
 
-    def plausible(t):
+    def plausible(t, *, complete=False):
         """t decodes as code: 64 instructions along its branches without an
         invalid opcode, a BRK, a jump out of ROM or running into the middle
         of a traced instruction"""
         if t is None or not inrom(t) or covered.get(t, t) != t: return False
-        seen, work = set(), [t]
-        while work and len(seen) < 64:
-            a = work.pop()
-            if a in seen or a in code: continue
+        seen, work = set(), [(t, None)]
+        occupied, exit_found = set(), False
+        while work and len(seen) < (256 if complete else 64):
+            a, previous = work.pop()
+            if a in seen: continue
+            if a in code:
+                exit_found = True
+                continue
+            if complete and (a >> 16 != t >> 16 or mem.slot(a & 0xffff) != mem.slot(t & 0xffff)):
+                return False
             if not inrom(a): return False
             d = decode(a)
             if d is None or d[1] == "BRK": return False
+            if not _unofficial_fallthrough(a, previous, decode, mem): return False
             if any(canon(a + i) in covered for i in range(d[0])): return False
             seen.add(a)
             n, m, mode, arg = d
+            if complete:
+                if rd(a) in UNOFFICIAL or m in ("RTI", "TXS") or (m == "JMP" and mode == "ind"):
+                    return False
+                for i in range(n):
+                    if a + i in occupied or mem.slot((a+i) & 0xffff) != mem.slot(t & 0xffff):
+                        return False
+                    occupied.add(a + i)
+                if m == "RTS": exit_found = True
             if m in ("JMP", "JSR") and mode == "abs":
                 v = mem.at(a, arg)
+                if complete:
+                    if v is None or v in P.engines or v in P.inline or v in P.inline_fixed: return False
+                    if m == "JSR": work.append((v, None))
                 if v is not None and not inrom(v): return False
-                if m == "JMP" and v is not None: work.append(v)
-            if mode == "rel": work.append(branch_target(a, arg))
-            if m not in ENDS_FLOW: work.append(nxt(a, n))
-        return True
+                if m == "JMP" and v is not None: work.append((v, None))
+            if mode == "rel": work.append((branch_target(a, arg), None))
+            if m not in ENDS_FLOW: work.append((nxt(a, n), a))
+        return not complete or (not work and exit_found)
 
     nsw = mem.nbanks - 0x4000 // mem.unit          # switchable banks
 
@@ -1534,6 +2032,21 @@ def ptr_tables(P, dbg=None):
 
     out = set()
     done = set()
+    # Full-window bank gateways: JMP (zp) at $8000 selects one of the
+    # consecutive absolute JMP stubs in the same page. Include each stub
+    # itself in dynamic lookup, not just its destination.
+    if mem.full:
+        for bank in range(mem.nbanks):
+            base = mem.banked(0x8000, bank)
+            if rd(base) != 0x6C or rw(base + 1) >= 0x100: continue
+            stubs = []
+            for a in range(base + 3, base + 256, 3):
+                if rd(a) != 0x4C or rw(a + 1) < 0x8000: break
+                stubs.append(a)
+            if len(stubs) >= 3 and base in code:
+                # The stub is executable evidence. Its destination may
+                # itself call an inline reader not yet known to plausible().
+                out.update(a for a in stubs if covered.get(a, a) == a)
     for tab in sorted(refs):
         sites = refs[tab]
         # read as a word: tab and tab + 1, or tab twice close by (INY between)
@@ -1554,15 +2067,57 @@ def ptr_tables(P, dbg=None):
         l2, s2 = code.get(b), code.get(nxt(b, 2))
         if not l2 or l2[1:3] != ("LDA", "imm") or not s2 or s2[1] != "STA" or s2[2] != "zp": continue
         z1, z2 = s1[3], s2[3]
-        if z2 == z1 + 1 and z1 in ind: t = l2[3] << 8 | arg
-        elif z1 == z2 + 1 and z2 in ind: t = arg << 8 | l2[3]
+        if z2 == jmp_high(z1) and z1 in ind: t = l2[3] << 8 | arg
+        elif z1 == jmp_high(z2) and z2 in ind: t = arg << 8 | l2[3]
         else: continue
         t = mem.at(a, t)
         if t is not None and (t in code or plausible(t)): out.add(t)
     # calls into a switchable slot from code that doesn't know the bank
+    guesses = set()
     traced = {a & 0xFFFF for a in code if a >> 16}
+    # A long routine may branch to a shared return before the entry
+    # instead of ending in a linear RTS. Require an unambiguous bank
+    # across the slot and a nearby call into that same bank. Keep the
+    # dynamic dispatch: the actual mapper register still selects the key.
+    if P.unresolved_calls:
+        banks = {}
+        for t in P.calls | P.extra:
+            if t >> 16 and t in code:
+                banks.setdefault(t & 0xffff, set()).add(mem.bank(t))
+        for site, bk in P.xbank.items():
+            pc = code[site][3]
+            if bk is not None or pc not in P.unresolved_calls: continue
+            anchors = set()
+            for delta in (-6, -3, 3, 6):
+                other = code.get(site + delta)
+                if not other or other[1:3] != ("JSR", "abs"): continue
+                if abs(delta) == 6 and code.get(site + delta // 2, (0, ""))[1] != "JSR": continue
+                if mem.slot(other[3]) == mem.slot(pc) and len(banks.get(other[3], ())) == 1:
+                    anchors.update(banks[other[3]])
+            if len(anchors) != 1: continue
+            bank = anchors.pop()
+            candidate = mem.banked(pc, bank)
+            if bank >= nsw or not plausible(candidate, complete=True): continue
+            if any(plausible(mem.banked(pc, b)) for b in range(nsw) if b != bank): continue
+            guesses.add(candidate)
     for a, (n, m, mode, arg) in code.items():
         if m in ("JSR", "JMP") and mode == "abs" and mem.at(a, arg) is None \
                 and arg & 0x1FFF < 0x40 and (P.xbank.get(a) is None or arg not in traced):
-            out.update(w for w in (mem.banked(arg, b) for b in range(nsw)) if plausible(w))
+            guesses.update(w for w in (mem.banked(arg, b) for b in range(nsw)) if plausible(w))
+    # Different banks can expose JMP slots at the same three-byte stride.
+    # In a bank with ordinary code there instead, a later speculative
+    # slot can land inside the preceding slot's straight-line instructions.
+    # Never discard explicit entries or targets backed by a pointer table.
+    operands = set()
+    for start in sorted(guesses):
+        if start in operands: continue
+        out.add(start)
+        a = start
+        while a < start + 0x40 and a not in code and inrom(a):
+            d = decode(a)
+            if not d: break
+            n, m, mode, arg = d
+            if m not in SKIPS: operands.update(range(a + 1, a + n))
+            if m in ENDS_FLOW or m == "JSR" or mode == "rel": break
+            a += n
     return out

@@ -37,13 +37,22 @@ class Deps
 
     // macOS .app: the project ships read-only in Contents/Resources/project; the
     // first start copies it to ~/nes2msxtr, where build/ and published/ can be written.
-    // shortcut: an existing ~/nes2msxtr is kept as is, so a newer installer does not update it.
+    // Keep an existing project and its discoveries, adding missing bundled lists.
     public static string? FromBundle()
     {
         var src = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Resources", "project"));
         if (!File.Exists(Path.Combine(src, "tools", "nes2msxtr.py"))) return null;
         var dst = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "nes2msxtr");
-        if (FindProject(dst) == dst) return dst;
+        if (FindProject(dst) == dst)
+        {
+            var entries = Directory.CreateDirectory(Path.Combine(dst, "entries"));
+            foreach (var file in Directory.EnumerateFiles(Path.Combine(src, "entries"), "entries.*.txt"))
+            {
+                var target = Path.Combine(entries.FullName, Path.GetFileName(file));
+                if (!File.Exists(target)) File.Copy(file, target);
+            }
+            return dst;
+        }
         foreach (var f in Directory.EnumerateFiles(src, "*", SearchOption.AllDirectories))
         {
             var to = Path.Combine(dst, Path.GetRelativePath(src, f));

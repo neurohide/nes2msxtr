@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""nes2msxtr: statically recompile an NROM, UxROM, MMC1 or MMC3 NES game into an MSX
+"""nes2msxtr: statically recompile a supported NES game into an MSX
 turboR cartridge (ASCII16 megaROM) that renders on a V9990 (GFX9000).
 
 usage: nes2msxtr.py game.nes out_dir [--crop N] [--bank-kb N] [--pad-kb N] [--splash PNG]
 
 Only use this on games you have the rights to port.
 """
-import argparse, hashlib, math, os, subprocess, sys
+import argparse, hashlib, math, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUNTIME = os.path.join(os.path.dirname(HERE), "runtime")
 FORCE_FAITHFUL = False
 sys.path.insert(0, HERE)
 import nestrace
+from entry_store import entry_path
 
 RAMB = 0xC000
 SEG_BASE = 4                    # first mapper segment we use (0-3: system)
@@ -59,6 +60,8 @@ def flag_liveness(P):
             s = [nestrace.branch_target(a, arg)] + ([] if a in P.nofall else [nestrace.nxt(a, n)])
         elif m not in nestrace.ENDS_FLOW and not (m == "JSR" and P.mem.at(a, arg) in P.engines):
             s = [P.inline_cont.get(a, nestrace.nxt(a, n))]
+        if a in P.resume or (P.mem.full and mode in ("izy", "izx") and m == "STA"):
+            opaque.add(a)
         if any(t not in code for t in s): opaque.add(a)
         succ[a] = [t for t in s if t in code]
 
@@ -81,12 +84,14 @@ def flag_liveness(P):
 
 
 class Translator:
-    def __init__(self, P, multibank, wram=False):
+    def __init__(self, P, multibank, wram=False, interp=True):
+        self.interp = interp
         self.P = P
         self.mem = P.mem
         self.multi = multibank
         self.wram = wram                # PRG RAM at $6000-$7FFF
         self.warn = list(P.warnings)
+        self.recovered = set()
         self.v_used = any(d[1] in ("BVC", "BVS") for d in P.code.values())
         self.engine_body = set()
         for e in P.engines | P.inline:
@@ -100,7 +105,40 @@ class Translator:
         self.entries = set(P.labels)
         # TSX reads the real stack: JSR/RTS then also keep 6502 return
         # addresses in the page-1 stack, not just on the Z80 stack
-        self.faithful = FORCE_FAITHFUL or any(d[1] == "TSX" for d in P.code.values())
+        self.faithful = FORCE_FAITHFUL or bool(P.inline_fixed) or any(d[1] == "TSX" for d in P.code.values())
+        # Pulls from JSR frames require real bytes even without TSX.
+        # Return through the emulated PC at ambiguous or unbalanced RTS
+        # sites. rts_sw still consumes the native frame on a matching PC.
+        self.dynamic_returns = set()
+        for a, (_, op, _, _) in P.code.items():
+            depth = P.depth.get(a, 0)
+            if op == "RTS" and not (a in P.nmi_body and depth <= -3) and (a in P.stack_conflicts or
+                    (depth not in (0, 2) and (depth > 0 or depth % 2))):
+                self.dynamic_returns.add(a)
+            if op == "PLA" and depth <= 0 and a not in self.engine_body and a not in P.data_stack \
+                    and a not in P.nmi_body and a not in P.shared_pulls \
+                    and not (depth % 2 == 0 and P.code.get(a + 1, (0, ""))[1] == "PLA") \
+                    and not (depth % 2 and P.code.get(a - 1, (0, ""))[1] == "PLA"):
+                self.faithful = True
+        # A join can reach the same pull with either a data byte or a
+        # JSR byte on top. Both live in page 1 in faithful mode. Leave
+        # paired frame drops alone: these also change the Z80 call stack.
+        self.dynamic_pulls = set()
+        for a in P.stack_conflicts:
+            op = P.code[a][1]
+            if op not in ("PLA", "PLP") or a in P.nmi_body or a in self.engine_body: continue
+            if op == "PLA" and any(P.code.get(t, (0, ""))[1] == "PLA" for t in (a - 1, a + 1)):
+                continue
+            self.dynamic_pulls.add(a)
+        if self.dynamic_returns or self.dynamic_pulls: self.faithful = True
+        for a in self.dynamic_pulls:
+            self.warn.remove(P.stack_conflicts[a])
+            self.recovered.add(P.stack_conflicts[a] + " (pull via page 1)")
+        for a in self.dynamic_returns:
+            if a in P.stack_conflicts:
+                self.warn.remove(P.stack_conflicts[a])
+                self.recovered.add(P.stack_conflicts[a] + " (return via page 1)")
+        self.bit_zero = set()
         self.nz_dead, self.c_dead, self.nz_live, self.succ = flag_liveness(P)
         # an NMI handler that pulls its interrupt frame and the bytes below
         # it, then RTS, returns from the routine it interrupted (a wait
@@ -262,6 +300,12 @@ class Translator:
     def jump(self, t):
         """JMP to NES address t from the current instruction"""
         v = self.mem.at(self.cur, t)
+        if v == self.cur and v in self.P.nmi_waits:
+            # TXS discarded the interrupt frame. Finish the video update
+            # and release the ISR guard so the next NMI can take over.
+            return ["di", "ld sp,STACK_TOP", "ld hl,BSTK_TOP", "ld (bstk),hl",
+                    "call ppu_apply", "xor a", "ld (in_nmi),a", "ld (unw_pend),a",
+                    "ei", "jp spin_wait"]
         if v == self.cur and self.unwind: return ["jp spin_wait"]
         if t < 0x2000 and (t & 0x7FF) in self.P.ramcode: return [("JP", self.P.ramcode[t & 0x7FF])]
         if t < 0x2000: return [f"ld hl,{t & 0x7FF}", "jp ram_jump"]      # code built in RAM
@@ -312,23 +356,38 @@ class Translator:
 
     # -- BIT: which of N / Z do later branches look at? ------------------------
     def bit_needs(self, a):
-        need = set()
+        need, zero = set(), set()
+        local = True
         n = self.P.code[a][0]
         a += n
         for _ in range(16):
             if a not in self.P.code: break
             n, m, mode, arg = self.P.code[a]
+            # A and the saved BIT operand in D survive these stores.
+            if a in self.entries or (mode != "rel" and m not in ("STA", "STX", "STY")):
+                local = False
             if m in ("BMI", "BPL"): need.add("N")
-            elif m in ("BEQ", "BNE"): need.add("Z")
+            elif m in ("BEQ", "BNE"):
+                need.add("Z")
+                zero.add(a if local else None)
             if m in NZ_OPS or m in ("JMP", "JSR", "RTS", "RTI"): break
             a += n
+        # BIT takes N from the operand and Z from A & operand. In a
+        # straight branch chain A is intact, so keep the operand in D
+        # and reconstruct Z at each BEQ/BNE without disturbing carry.
+        if need == {"N", "Z"} and None not in zero:
+            self.bit_zero.update(zero)
+            return {"N"}
         return need
 
     def ret_lines(self, a, m, d):
         """RTS / RTI at a, reached at stack depth d"""
-        if a in self.unwind:
+        if a in self.unwind and d <= -3:
             return ["; leaves the routine the NMI interrupted"] + \
                 ((["ld hl,s6_ptr", "inc (hl)", "inc (hl)"]) if self.faithful else []) + ["jp nmi_rts"]
+        if m == "RTS" and a in self.dynamic_returns:
+            self.recovered.add(f"${a:04X}: RTS via page 1 at static depth {d}")
+            return ["jp rts_sw"]
         if m == "RTS" and a in self.P.stack_switch_rts:
             # TXS selected a different 6502 stack, so Z80 RET would return
             # through the caller's frame instead of this stack's return PC.
@@ -336,7 +395,10 @@ class Translator:
         if m == "RTS" and d == 2:
             # PHA/PHA/RTS: jump to the pushed address + 1
             if a not in self.P.dispatch:
-                self.warn.append(f"${a:04X}: RTS dispatch with unknown targets (resolved at run time)")
+                if self.interp:
+                    self.recovered.add(f"${a:04X}: RTS dispatch resolved at run time")
+                else:
+                    self.warn.append(f"${a:04X}: RTS dispatch with unknown targets (interpreter disabled)")
             # rts_sw: a path that reaches this RTS without the two pushes (a
             # range check skipping the table) returns through its own frame
             if self.multi and not self.faithful and self.eng_marked() \
@@ -347,8 +409,7 @@ class Translator:
             return ["jp rts_sw"]
         if m == "RTS" and (d > 0 or d % 2):     # -2k: k return frames dropped
             self.warn.append(f"${a:04X}: RTS at stack depth {d} not supported")
-        if m == "RTI" and self.mem.mmc1: return ["jp rti_rt"]
-        if m == "RTI": return ["jp rti_go"]
+        if m == "RTI": return ["jp rti_rt"]
         if m == "RTS" and (a in self.P.neg_rts or d < 0 and d % 2 == 0) and self.multi and not self.faithful and self.eng_marked():
             # this RTS pops the pair a dispatcher's caller pushed (eng_mark):
             # the Z80 RET returns for it, rts_pop discards the bytes
@@ -360,14 +421,14 @@ class Translator:
     def rts_depth(self, a):
         """Stack depth the RTS at a is translated for: 2 when it dispatches
         (PHA/PHA/RTS), even if a plain return also jumps to it."""
-        return 2 if a in self.P.dispatch else self.P.depth.get(a, 0)
+        return 2 if a in self.P.dispatch or a in self.P.shared_returns else self.P.depth.get(a, 0)
 
     def rts_edge(self, a, t):
         """A branch at a to the RTS at t reaching it at another stack depth
         than the one t is translated for (one RTS shared by a return and a
         PHA/PHA/RTS dispatch): its own return code, else None."""
         d = self.P.depth.get(a)
-        if d is None or self.P.code.get(t, (0, ""))[1] != "RTS" or t in self.unwind \
+        if d is None or self.P.code.get(t, (0, ""))[1] != "RTS" or t in self.P.shared_returns \
                 or self.rts_depth(t) == d:
             return None
         return self.ret_lines(t, "RTS", d)
@@ -470,7 +531,7 @@ class Translator:
                 else:
                     L += (["ld (wr_val),a"] if reg == "a" else ["push af", f"ld a,{reg}", "ld (wr_val),a", "pop af"]) \
                          + lines + ["call mapper_wa"]
-            elif kind == "rom_hl" and self.mem.ux: L += [f"ld l,{reg}", "call mapper_w"]
+            elif kind == "rom_hl" and self.mem.kind != "nrom": L += [f"ld l,{reg}", "call mapper_w"]
             elif kind == "rom_hl": L += [f"; write to ROM ${arg:04X} ignored"]
             elif reg == "a": L += lines + ["call mem_wr_a"]
             else:
@@ -517,7 +578,8 @@ class Translator:
         elif m == "PLP": L += ["call plp_rt"]
         elif m == "PLA":
             d = self.P.depth.get(a, 0)
-            if a not in self.engine_body and d <= 0 and a not in self.P.nmi_body:
+            if a not in self.engine_body and (d <= 0 or a in self.P.shared_pulls) \
+                    and a not in self.P.nmi_body and a not in self.P.data_stack:
                 nxt = nestrace.nxt(a, 1)
                 if self.P.code.get(nxt, (0, ""))[1] == "PLA" and d % 2 == 0:
                     L += ["; PLA/PLA: drop the return frame"]
@@ -527,6 +589,8 @@ class Translator:
                     return L, True
                 if not self.faithful:
                     self.warn.append(f"${a:04X}: PLA pops a return address byte; not supported")
+                else:
+                    self.recovered.add(f"${a:04X}: PLA reads page 1")
             L += self.pull_a()
         elif mode == "rel":
             t = nestrace.branch_target(a, arg)
@@ -535,7 +599,9 @@ class Translator:
                       ("JPCC", "z" if m == "BVC" else "nz", t)]
             else:
                 cc = {"BCC": "nc", "BCS": "c", "BEQ": "z", "BNE": "nz", "BMI": "m", "BPL": "p"}[m]
-                if cc not in ("c", "nc"):
+                if a in self.bit_zero:
+                    L += ["push af", "and d", "ld h,a", "pop af", "inc h", "dec h"]
+                elif cc not in ("c", "nc"):
                     if not zs: L += ["inc d", "dec d"]
                     self.zs = True
                 elif zs:
@@ -556,17 +622,23 @@ class Translator:
                     L += ["ex af,af'", f"ld a,({p})", "ld l,a", f"ld a,({p - 0xFF})", "ld h,a", "ex af,af'"]
                 else:
                     L += [f"ld hl,({p})"]
-                if a in self.P.ind_call:    # PHA/PHA/JMP (ptr): a call, its RTS pops the pushed bytes
-                    return L + ["call dyn_call"] + ([] if self.faithful else ["ld hl,s6_ptr", "inc (hl)", "inc (hl)"]), True
-                L += ["jp dyn_jump"]
             elif arg >= 0x8000 and self.mem.at(a, arg) is not None:
-                L += self.jump(self.mem.rw(self.mem.at(a, arg)))
-            elif 0x6000 <= arg < 0x8000 and self.wram:        # pointer in PRG RAM
-                L += [f"ld hl,{arg + 1}", "call wram_rd", "ld b,l", f"ld hl,{arg}", "call wram_rd", "ld h,b", "ld b,0", "jp dyn_jump"]
+                target = self.mem.jmp_word(self.mem.at(a, arg))
+                if a not in self.P.ind_call: return self.jump(target), False
+                L += [f"ld hl,{target}"]
+            elif arg >= 0x8000 or (arg >= 0x6000 and self.wram):
+                read = "call rom_rd" if arg >= 0x8000 else "call wram_rd"
+                L += [f"ld hl,{nestrace.jmp_high(arg)}", read, "ld b,l",
+                      f"ld hl,{arg}", read, "ld h,b", "ld b,0"]
             else:
-                self.warn.append(f"${a:04X}: JMP (${arg:04X}) through I/O space")
-                L += ["call crash"]
-            return L, False
+                # Read low first: mapped registers may have side effects.
+                L += [f"ld hl,{arg}", "call mem_rd", "ld b,l",
+                      f"ld hl,{nestrace.jmp_high(arg)}", "call mem_rd", "ld h,l", "ld l,b", "ld b,0"]
+                if arg >= 0x4018:
+                    self.warn.append(f"${a:04X}: JMP (${arg:04X}) through unmapped I/O")
+            if a in self.P.ind_call:    # PHA/PHA/JMP (ptr): a call, its RTS pops the pushed bytes
+                return L + ["call dyn_call"] + ([] if self.faithful else ["ld hl,s6_ptr", "inc (hl)", "inc (hl)"]), True
+            return L + ["jp dyn_jump"], False
         elif m == "JSR":
             ret = (a + 2) & 0xFFFF
             t = self.mem.at(a, arg)
@@ -586,16 +658,17 @@ class Translator:
         elif m in ("RTS", "RTI"):
             L += self.ret_lines(a, m, self.rts_depth(a) if m == "RTS" else self.P.depth.get(a, 0))
             return L, False
-        elif m == "BRK" and self.mem.mmc1:
-            # software interrupt: PCH PCL P frame (PC+2), through the IRQ vector. Its RTI (rti_rt)
-            # jumps to the PC it pulls: the handler steps it over the data after the BRK.
-            ret = (a + 2) & 0xFFFF
-            L += self.push_bytes([ret >> 8, ret & 0xFF]) + ["call php_rt", "call brk_mark"]
-            t = self.mem.at(a, self.P.vectors["IRQ"])
-            L += [("JP", t)] if t is not None else [f"ld hl,{self.P.vectors['IRQ']}", "jp dyn_jump"]
-            return L, False
         elif m == "BRK":
-            self.warn.append(f"${a:04X}: BRK"); L += ["call crash"]; return L, False
+            if a in self.P.brk_services:
+                # The matched prologue restores flags and immediately
+                # overwrites A with the low PC byte. Enter after PLP.
+                ret = (a + 2) & 0xFFFF
+                return self.push_bytes([ret >> 8, ret & 255]) + [("JP", self.P.brk_services[a][0])], False
+            irq = self.mem.at(a, self.mem.rw(self.mem.banked(0xFFFE, self.mem.bank(a))
+                                              if self.mem.full else 0xFFFE))
+            if irq is None or irq not in self.P.code or self.P.code[irq][1] == "BRK":
+                self.warn.append(f"${a:04X}: BRK with unverified interrupt vector")
+            return [f"ld hl,{(a + 2) & 0xFFFF}", "jp brk_go"], False
         else:
             raise RuntimeError(f"unhandled {m}")
         return L, True
@@ -618,6 +691,13 @@ class Translator:
             if a in self.polls: lines = ["call idle_poll"] + lines
             elif a in self.poll_exits: lines = ["call idle_end"] + lines
             n = self.P.code[a][0]
+            if self.mem.full and ft and ("call mapper_w" in lines or "call mem_wr_v" in lines
+                                         or "call mem_wr_a" in lines or self.P.code[a][1] == "JSR"):
+                # A callee can return in a different 32K window. Check the
+                # active bank before executing the translated continuation.
+                pc = self.P.inline_cont.get(a, nestrace.nxt(a, n))
+                lines += [f"ld hl,{pc & 0xFFFF}", f"ld b,{self.mem.bank(a)}", "call window_resume"]
+                self.zs = False
             if a in self.P.skips:       # BIT skip trick: continue past its operand
                 lines, ft = lines + [("JP", nestrace.nxt(a, n))], False
             elif ft and a not in self.P.nofall and self.P.inline_cont.get(a, nestrace.nxt(a, n)) != after[a]:
@@ -968,7 +1048,9 @@ def read_entries(path, mem):
     by make run / make discover when a lookup misses."""
     out = []
     if path and os.path.exists(path):
-        for line in open(path):
+        with open(path) as source:
+            lines = source.readlines()
+        for line in lines:
             f = line.split()
             if len(f) != 2 or line.startswith("#"): continue
             a = int(f[1], 16)
@@ -978,15 +1060,28 @@ def read_entries(path, mem):
             out.append(a)
     return out
 
+# Keep unofficial instructions out of speculative decoding. When a real
+# jump reaches one, the interpreter can execute the original bytes.
+INTERP_OPS = {op: pair for op, pair in nestrace.OPS.items() if pair[0] not in ("AHX", "SHY")}
+INTERP_OPS.update({0x0B: ("ANC", "imm"), 0x2B: ("ANC", "imm"), 0x4B: ("ALR", "imm"),
+                   0x6B: ("ARR", "imm"), 0xCB: ("AXS", "imm"), 0xBB: ("LAS", "aby")})
+for _base, _mn in ((0x00, "SLO"), (0x20, "RLA"), (0x40, "SRE"), (0x60, "RRA"),
+                   (0xC0, "DCP"), (0xE0, "ISC")):
+    for _off, _mode in zip((3, 7, 15, 19, 23, 27, 31), ("izx", "zp", "abs", "izy", "zpx", "aby", "abx")):
+        INTERP_OPS[_base + _off] = (_mn, _mode)
+for _op, _mode in zip((0xA3, 0xA7, 0xAF, 0xB3, 0xB7, 0xBF), ("izx", "zp", "abs", "izy", "zpy", "aby")):
+    INTERP_OPS[_op] = ("LAX", _mode)
+for _op, _mode in zip((0x83, 0x87, 0x8F, 0x97), ("izx", "zp", "abs", "zpy")):
+    INTERP_OPS[_op] = ("SAX", _mode)
+
+
 def interp_bank(T):
     """Source of the interpreter bank (runtime/interp.asm): preamble, opcode table, stubs,
     and the dispatchers its JSR must enter as translated code does (see x_jsr)."""
-    mem = {"LDA", "LDX", "LDY", "AND", "ORA", "EOR", "ADC", "SBC", "CMP", "CPX", "CPY", "BIT",
-           "STA", "STX", "STY", "ASL", "LSR", "ROL", "ROR", "INC", "DEC"}
     tab, stubs = [], []
     for op in range(256):
-        m = nestrace.OPS.get(op)
-        if m is None or m[0] in ("BRK", "RTI", "SLO", "RRA", "AHX", "SHY"):
+        m = INTERP_OPS.get(op)
+        if m is None:
             tab.append("x_bad")
             continue
         mn, mode = m
@@ -998,7 +1093,7 @@ def interp_bank(T):
         else:
             tab.append(f"s_{op:02x}")
             stubs += [f"s_{op:02x}:", f"        call am_{mode}",
-                      f"        jp {'x_' + x if mn in mem else 'x_nop_m'}"]
+                      f"        jp {'x_' + x if mn != 'NOP' else 'x_nop_m'}"]
     t = ["        dw " + ", ".join(tab[i:i + 8]) for i in range(0, 256, 8)]
     src = open(os.path.join(RUNTIME, "interp.asm")).read()
     pre = ["        org $0000", "        jp crash", "        defs $0038 - $, 0",
@@ -1014,17 +1109,22 @@ def interp_bank(T):
     return "\n".join(pre) + "\n" + body + "\n        defs $8000 - $, $ff\n"
 
 
-def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True):
+def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True, *,
+          candidates=(), unresolved=None):
     rom = open(rom_path, "rb").read()
     signature = hashlib.sha1(rom).hexdigest()
-    entries_path = os.path.join(out_dir, f"entries.{signature}.txt")
-    if rom[:4] != b"NES\x1a": sys.exit("not an iNES file")
-    mapper = (rom[6] >> 4) | (rom[7] & 0xF0)
-    kind = {0: "nrom", 1: "mmc1", 2: "uxrom", 4: "mmc3"}.get(mapper)
-    if kind is None: sys.exit(f"mapper {mapper} not supported (NROM, UxROM, MMC1 and MMC3 only)")
-    ux, mmc3 = kind != "nrom", kind == "mmc3"
+    entries_path = entry_path(signature, out_dir)
+    if len(rom) < 16 or rom[:4] != b"NES\x1a": sys.exit("not an iNES file")
+    mapper = nestrace.mapper_id(rom)
+    kind = nestrace.MAPPERS.get(mapper)
+    if kind is None: sys.exit(f"mapper {mapper} not supported")
+    full = mapper in (7, 11)
+    ux, mmc3 = mapper in (1, 2, 4, 7, 11), mapper == 4
     prg_n, chr_n = rom[4], rom[5]
-    if kind not in ("mmc1", "mmc3") and chr_n > 1: sys.exit("multiple CHR banks not supported")
+    if mapper in (0, 2, 7) and chr_n > 1: sys.exit(f"mapper {mapper} does not switch CHR banks")
+    if mapper == 3 and chr_n > 32: sys.exit("CNROM supports up to 256K CHR")
+    if mapper == 7 and prg_n > 16: sys.exit("AxROM supports up to 256K PRG")
+    if mapper == 11 and (prg_n > 8 or chr_n > 16): sys.exit("Color Dreams supports up to 128K PRG and 128K CHR")
     if kind == "mmc1" and chr_n > 16: sys.exit("MMC1 with more than 128K CHR is not supported")
     if kind == "mmc1" and prg_n > 16: sys.exit("MMC1 with more than 256K PRG (SUROM) not supported")
     if ux and (prg_n < 2 or prg_n & (prg_n - 1)): sys.exit(f"{kind} with {prg_n} PRG banks not supported")
@@ -1033,17 +1133,20 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True):
     chr_ram = chr_n == 0
     mmc3_chr = mmc3 and not chr_ram         # CHR ROM switched in 1K / 2K pieces
     mmc1_chr = kind == "mmc1" and chr_n > 1  # CHR ROM switched in 4K / 8K pieces
-    chr_rom_switched = mmc3_chr or mmc1_chr
+    chr8 = mapper in (3, 11) and chr_n > 1
+    chr_rom_switched = mmc3_chr or mmc1_chr or chr8
     trainer = 512 if rom[6] & 4 else 0
     prg_off = 16 + trainer
     prg = rom[prg_off: prg_off + prg_n * 0x4000]
     chr_off = prg_off + prg_n * 0x4000
     chr_rom = rom[chr_off: chr_off + chr_n * 0x2000]
+    if mapper in (3, 7, 11) and (len(prg) != prg_n * 0x4000 or len(chr_rom) != chr_n * 0x2000):
+        sys.exit("truncated PRG or CHR data")
     chr_ = bytes(0x2000) if chr_ram or chr_rom_switched else chr_rom[:0x2000]
     if len(chr_) < 0x2000:
         chr_ = chr_ + bytes(0x2000 - len(chr_))
         print(f"warning: CHR data is only {len(chr_)} bytes; padded with zeros", file=sys.stderr)
-    mirror_v = rom[6] & 1
+    mirror_v = 0 if mapper == 7 else rom[6] & 1
     # PRG RAM at $6000-$7FFF: NES 2.0 gives its size; otherwise 8K on
     # MMC1 / MMC3 boards and with a battery. MMC1 (SOROM / SXROM) selects
     # 8K banks with CHR register 0 bits 3 / 3-2.
@@ -1054,6 +1157,7 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True):
     wram_banks = min(4 if kind == "mmc1" else 1, max(1, wram // 0x2000)) if wram else 0
 
     extra = read_entries(entries_path, nestrace.Mem(prg, kind))
+    extra.extend(candidates)
     P = nestrace.trace(prg, kind, extra)
     # code only reached through pointers the tracer can't follow, found in
     # the tables and pointer stores of the code traced so far (see
@@ -1066,17 +1170,35 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True):
         extra = extra + sorted(found)
         P = nestrace.trace(prg, kind, extra)
     P.static = static
+    if unresolved is not None:
+        unresolved.update(P.unresolved_calls)
     cap = bank_kb * 1024 - 0x100
     items = None
     for multi in ((True,) if bank_kb < 32 or ux else (False, True)):
-        T = Translator(P, multi, wram_banks > 0)
+        T = Translator(P, multi, wram_banks > 0, interp)
+        if rom[7:16] in (b"DiskDude!", b"DisNi0330"):
+            T.warn.append(f"legacy header signature, assuming mapper {mapper} from byte 6")
         items = T.translate()
         # multi-bank: leave room in each bank for copies of hot routines
         banks = pack(items, cap - cap // 10 if multi else 0x7F00, multi)
         if len(banks) == 1 or multi: break
     profile = read_profile(os.path.join(out_dir, "profile.txt"))
     files, bank_of, missing = emit_banks(banks, multi, cap, profile)
-    T.warn += [f"jump to ${t:04X}, which was not traced as code (stops there at run time)" for t in missing]
+    # Only route diagnostics to the fallback report when the jump really
+    # has an interpreter stub and its first opcode can actually execute.
+    handled = set()
+    for t in missing:
+        op = INTERP_OPS.get(P.rd(t)) if interp and P.mem.inrom(t) and P.mem.off(t) < len(prg) else None
+        if op and op[0] != "BRK":
+            handled.add(t)
+            T.recovered.add(f"jump to ${t:04X} via interpreter ({op[0]})")
+        else:
+            T.warn.append(f"jump to ${t:04X}, which was not traced as code (no verified fallback)")
+    for warning in list(T.warn):
+        match = re.match(r"(?:invalid opcode \$..|overlapping instruction) at \$([0-9A-F]+)", warning)
+        if match and int(match[1], 16) in handled:
+            T.warn.remove(warning)
+            T.recovered.add(warning + " (interpreter entry)")
 
     # logical segments: code banks (2 each), then data
     segs = []
@@ -1086,7 +1208,7 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True):
     # PRG: one segment per 16K bank; DSEG_PRG1 is the one at $C000
     d_prg0 = add("prg0")
     for i in range(1, prg_n): add(f"prg{i}")
-    d_prg1 = d_prg0 + prg_n - 1
+    d_prg1 = d_prg0 + (1 if full else prg_n - 1)
     d_spr0 = add("spr0"); add("spr1")
     d_misc = add("misc")
     for i in range((pad_kb + 15) // 16): add("pad")     # testing: more RAM
@@ -1105,6 +1227,19 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True):
             if m == "JSR" and P.mem.at(a, arg) not in P.engines}
     for site, bk in P.xbank.items():
         dyn |= {P.mem.banked(P.code[site][3], b) for b in bk or ()}
+    for targets in P.resume.values(): dyn.update(targets)
+    dyn.update(P.nmis)
+    for targets in P.brk_services.values(): dyn.update(targets)
+    dyn.add(P.vectors["IRQ"])
+    for site, (_, op, _, _) in P.code.items():
+        if op != "BRK": continue
+        vector = P.mem.banked(0xFFFE, P.mem.bank(site)) if full else 0xFFFE
+        dyn.add(P.mem.at(site, P.mem.rw(vector)))
+        continuation = nestrace.nxt(site, 2)
+        # A run of zero padding can decode as thousands of BRKs. The
+        # interpreter can execute another BRK without a native entry.
+        if not interp or P.code.get(continuation, (0, ""))[1] != "BRK":
+            dyn.add(continuation)
     dyn = [t for t in dyn if t in bank_of]
     key = lambda a: (a & 0xFF, (a >> 8) & 0xFF, max(0, P.mem.bank(a)) if a & 0xFFFF >= 0x8000 else 0)
     dyn.sort(key=key)
@@ -1162,6 +1297,8 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True):
         f"DSEG_PRG1: equ {d_prg1}", f"DSEG_SPR0: equ {d_spr0}", f"DSEG_MISC: equ {d_misc}",
         f"DSEG_DYN: equ {d_dyn}", f"DYN_SPLIT: equ {int(len(dyn_parts) > 1)}", f"UXROM: equ {int(kind == 'uxrom')}", f"MMC3: equ {int(mmc3)}",
         f"MMC1: equ {int(kind == 'mmc1')}", f"WRAM: equ {int(wram_banks > 0)}",
+        f"PRG32: equ {int(full)}", f"AXROM: equ {int(mapper == 7)}",
+        f"COLOR_DREAMS: equ {int(mapper == 11)}", f"CHR8: equ {int(chr8)}",
         f"DSEG_WRAM: equ {d_wram}", f"WRAM_MASK: equ {max(1, wram_banks) - 1}",
         f"WRAM_SHIFT: equ {3 if wram_banks == 2 else 2}",
         f"PRG_MASK: equ {len(prg) // P.mem.unit - 1}",
@@ -1189,6 +1326,10 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True):
     irq = P.vectors["IRQ"] if mmc3 and P.vectors["IRQ"] in bank_of else None
     for name, v in (("call_nmi", nmi), ("call_irq", irq)):
         if v is None: t += [f"{name}:", "        ret"]
+        elif full:
+            t += [f"{name}:", "        ld hl,$FFFB", "        call rom_rd", "        ld b,l",
+                  "        ld hl,$FFFA", "        call rom_rd", "        ld h,b", "        ld b,0",
+                  "        jp dyn_call"]
         elif multi:
             # a cross-bank call; keeps the interrupted A/F/DE for the handler
             t += [f"{name}:", "        ex af,af'", f"        ld a,{bank_of[v]}", f"        ld hl,{lbl(v)}",
@@ -1203,7 +1344,6 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True):
     t += ["msg_no_ram:", f'        db "This cartridge needs {ram_k}K of", 13, 10',
           '        db "RAM in one memory mapper.", 13, 10, 0']
     t += ["s0row:"] + db_lines(s0)
-    t += ["spr_lut_src:"] + db_lines(lut)
     w("tables.asm", "\n".join(t) + "\n")
     if interp: w("interp.asm", interp_bank(T))
 
@@ -1211,8 +1351,11 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True):
             "        org $4000", f'        include "{RUNTIME}/boot.asm"', "blob_src:",
             "        org RUNTIME", "blob_start:"]
     main += [f'        include "{RUNTIME}/{f}"' for f in ("core.asm", "mapper.asm", "ppu.asm", "apu.asm", "input.asm")]
+    # Keep the boot-only source in cartridge bank 0, outside the resident
+    # runtime. SPR_LUT already reserves its own 1K in page 3.
     main += ['        include "tables.asm"', "blob_end:",
-             "        org blob_src + (blob_end - blob_start)", "        defs $8000 - $, $ff"]
+             "        org blob_src + (blob_end - blob_start)", "spr_lut_src:"]
+    main += db_lines(lut) + ["        defs $8000 - $, $ff"]
     main += [f'        include "bank{i}.asm"' for i in range(len(banks))]
     if interp: main.append('        include "interp.asm"')
     for s in segs[2 * nbk:]:
@@ -1250,21 +1393,27 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True):
     if getattr(P, "m1mode", None):
         T.warn.append("MMC1 PRG mode other than 3 selected at " + ", ".join(f"${a:04X}" for a in sorted(P.m1mode))
                       + "; only mode 3 (16K at $8000, last bank fixed) is supported")
-    report = [f"input: {rom_path}", f"{ {'nrom': 'NROM', 'uxrom': 'UxROM', 'mmc1': 'MMC1', 'mmc3': 'MMC3'}[kind]}, PRG {len(prg) // 1024}K, "
-              f"{'CHR RAM' if chr_ram else f'CHR ROM {len(chr_rom) // 1024}K'}, mirroring {'vertical' if mirror_v else 'horizontal'}"
+    title = {"uxrom": "UxROM", "axrom": "AxROM", "colordreams": "Color Dreams"}.get(kind, kind.upper())
+    mirroring = "single-screen" if mapper == 7 else "vertical" if mirror_v else "horizontal"
+    report = [f"input: {rom_path}", f"{title}, PRG {len(prg) // 1024}K, "
+              f"{'CHR RAM' if chr_ram else f'CHR ROM {len(chr_rom) // 1024}K'}, mirroring {mirroring}"
               + (f", PRG RAM {wram_banks * 8}K" if wram_banks else ""),
               f"6502 instructions: {len(P.code)}, jump tables: {len(P.tables)}, dispatchers: {len(P.engines)}, "
               f"computed-jump sites: {len(P.dispatch)}, lookup entries: {len(dyn)}",
-              f"stack: {'faithful (TSX used: JSR return addresses kept in page 1)' if T.faithful else 'data only in page 1'}",
+              f"stack: {'faithful (JSR return addresses kept in page 1)' if T.faithful else 'data only in page 1'}",
               f"code banks: {len(banks)} ({'multi-bank' if multi else 'single bank'})"
               + (f", hot copies from profile.txt ({len(profile)} edges)" if multi and profile else ""),
-              f"entry points from entries.txt: {len(P.extra) - len(P.static)}, found in pointer tables: {len(P.static)}",
+              f"entry points from entries.txt: {len(P.extra) - len(P.static)}, found by static analysis: {len(P.static)}",
               f"mapper segments used: {SEG_BASE}..{SEG_BASE + nsegs - 1} ({ram_k}K RAM needed"
               + (", more than the turboR's 512K: runs from a RAM expansion (memory mapper)" if ram_k > 512 else "") + ")",
               f"runtime blob: ${0xD700:04X}-${blob_end:04X}", f"cartridge: {name}, {size // 1024}K ASCII16",
               f"warnings ({len(T.warn)}):"] + ["  " + x for x in T.warn]
+    w("fallbacks.txt", "".join(line + "\n" for line in sorted(T.recovered)))
+    if T.recovered:
+        report.insert(-len(T.warn) - 1, f"runtime fallbacks: {len(T.recovered)} diagnostics (see fallbacks.txt)")
     w("report.txt", "\n".join(report) + "\n")
     print("\n".join(report))
+    return P.mem, set(dyn), set(T.warn)
 
 
 if __name__ == "__main__":

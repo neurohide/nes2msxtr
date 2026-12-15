@@ -4,7 +4,7 @@
 ; (build\, published\, sourcerom\ are created there).
 
 #ifndef Version
-  #define Version "1.3"
+  #define Version "1.5"
 #endif
 
 [Setup]
@@ -26,7 +26,8 @@ ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
 
 [Files]
-Source: "..\dist\win-x64\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "..\dist\win-x64\*"; DestDir: "{app}"; Excludes: "entries\entries.*.txt"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "..\dist\win-x64\entries\entries.*.txt"; DestDir: "{app}\entries"; Flags: onlyifdoesntexist uninsneveruninstall
 
 [Dirs]
 Name: "{app}\sourcerom"

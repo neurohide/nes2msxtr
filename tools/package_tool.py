@@ -7,14 +7,16 @@ usage: package_tool.py [version]
        package_tool.py --dir DEST     copy the same files into DEST (installers)
 """
 import os, shutil, sys, zipfile
+from entry_store import migrate_all
 
-PATHS = ["tools", "runtime", "testrom", "docs", "samples", "assets", "app", "installer",
+PATHS = ["tools", "runtime", "testrom", "docs", "entries", "assets", "app", "installer",
          "Makefile", "README.md", "LICENSE"]
 SKIP_EXT = (".pyc", ".nes", ".rom")
 SKIP_DIR = {"__pycache__", "bin", "obj"}
 EMPTY_DIRS = ["sourcerom", "published"]     # for the user's ROMs and the converted cartridges
 
 def files():
+    migrate_all()
     for base in PATHS:
         if os.path.isfile(base):
             yield base
@@ -33,7 +35,7 @@ def to_dir(dest):
         shutil.copy2(p, os.path.join(dest, p))
     print(f"copied the project into {dest}")
 
-def main(version="dev"):
+def main(version="1.5"):
     os.makedirs("dist", exist_ok=True)
     zpath = os.path.join("dist", f"nes2msxtr-{version}.zip")
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:

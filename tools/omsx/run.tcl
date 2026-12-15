@@ -10,6 +10,20 @@
 set out $env(NES2MSX_OUT)
 set secs $env(NES2MSX_SECS)
 set throttle off
+if {[info exists env(NES2MSX_LEARN)]} {
+    # Observe the lookup key before dj_miss restores the mapper. Leave
+    # registers and PC untouched so the interpreter runs the real code.
+    lassign $env(NES2MSX_LEARN) miss ::learn_key crash
+    set ::learn_crash 0
+    proc learn_miss {} {
+        set pc [expr {[debug read memory $::learn_key] |
+                      ([debug read memory [expr {$::learn_key + 1}]] << 8)}]
+        dict incr ::learn_counts [list [reg E] $pc]
+    }
+    debug set_bp $miss {} {learn_miss}
+    debug set_bp $crash {} {set ::learn_crash 1}
+    set ::learn_counts {}
+}
 if {[info exists env(NES2MSX_POKE)] && $env(NES2MSX_POKE) ne ""} {
     set ::nes2msx_pokes {}
     foreach p [split $env(NES2MSX_POKE) ","] {
@@ -78,6 +92,12 @@ proc dumpblk {debuggable addr len file} {
     close $f
 }
 after time $secs {
+    if {[info exists ::learn_counts]} {
+        set log [open [file join $out misses.txt] w]
+        dict for {key count} $::learn_counts { puts $log "$key $count" }
+        puts $log "done $::learn_crash"
+        close $log
+    }
     dumpblk memory 0xC000 0x800 "$out/msx_ram.bin"
     dumpblk memory 0xD100 0x100 "$out/msx_vars.bin"
     dumpblk {PSG regs} 0 16 "$out/psg_regs.bin"

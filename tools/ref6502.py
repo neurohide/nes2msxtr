@@ -12,28 +12,33 @@ lines 0-239 the way the MSX runtime does, while rendering is on and I clear).
 usage: ref6502.py game.nes frames out_ram.bin [out_chr.bin]
 """
 import sys
+from nestrace import mapper_id
 
 class NES:
     def __init__(self, rom):
         assert rom[:4] == b"NES\x1a"
         prg_banks = rom[4]
-        self.prg = rom[16:16 + prg_banks * 0x4000]
+        start = 16 + (512 if rom[6] & 4 else 0)
+        self.prg = rom[start:start + prg_banks * 0x4000]
         self.prg_mask = len(self.prg) - 1
-        mapper = rom[6] >> 4 | rom[7] & 0xF0
+        self.mapper = mapper = mapper_id(rom)
+        self.chr8 = self.page = 0
         self.ux, self.mmc3 = mapper == 2, mapper == 4
         self.bank = 0
         self.sel, self.regs = 0, [0, 2, 4, 5, 6, 7, 0, 1]
         self.latch = self.cnt = self.reload = self.irq_en = self.mask = 0
-        self.chr_rom = rom[16 + prg_banks * 0x4000:][:rom[5] * 0x2000] if self.mmc3 else b""
+        chr_data = rom[start + len(self.prg):][:rom[5] * 0x2000]
+        self.chr_rom = chr_data if mapper in (3, 4, 11) else b""
         self.ram = bytearray(0x800)
         self.s0 = 0
         self.ppu_writes = 0
-        chr_ = rom[16 + len(self.prg): 16 + len(self.prg) + 0x2000] if rom[5] else b""
+        chr_ = chr_data[:0x2000]
         self.vram = bytearray(chr_.ljust(0x4000, b"\0"))
         self.vmirror = rom[6] & 1
         self.ctrl = self.w = self.vaddr = self.buf = 0
 
     def prg_rd(self, a):
+        if self.mapper in (7, 11): return self.prg[self.bank * 0x8000 + (a & 0x7FFF)]
         if self.mmc3:
             n, sl = len(self.prg) // 0x2000, (a >> 13) & 3
             b = [self.regs[6], self.regs[7], n - 2, n - 1][sl] % n
@@ -43,7 +48,8 @@ class NES:
         return self.prg[self.bank * 0x4000 + a - 0x8000]
 
     def chr_bank(self, a):
-        """MMC3: 1K CHR ROM bank at PPU address a < $2000"""
+        """1K CHR ROM bank at PPU address a < $2000"""
+        if self.mapper in (3, 11): return self.chr8 * 8 + (a >> 10)
         k = (a >> 10) ^ (4 if self.sel & 0x80 else 0)
         b = (self.regs[k >> 1] & 0xFE) | (k & 1) if k < 4 else self.regs[k - 2]
         return b % (len(self.chr_rom) // 0x400)
@@ -57,6 +63,7 @@ class NES:
         if 0x2000 <= a < 0x3F00:
             k = (a >> 10) & 3
             k = k & 1 if self.vmirror else k >> 1
+            if self.mapper == 7: k = self.page
             return 0x2000 + k * 0x400 + (a & 0x3FF)
         if a >= 0x3F00:
             a &= 0x1F
@@ -95,6 +102,10 @@ class NES:
             elif r == 0xE001: self.irq_en = 1
         elif a >= 0x8000:
             if self.ux: self.bank = (v & self.prg_rd(a)) & (len(self.prg) // 0x4000 - 1)
+            if self.mapper in (7, 11): self.bank = v & (len(self.prg) // 0x8000 - 1)
+            if self.mapper == 7: self.page = (v >> 4) & 1
+            if self.mapper in (3, 11) and self.chr_rom:
+                self.chr8 = (v if self.mapper == 3 else v >> 4) & (len(self.chr_rom) // 0x2000 - 1)
         elif a == 0x4014:
             page = v << 8
             self.oam = bytes(self.rd(page + i) for i in range(256))

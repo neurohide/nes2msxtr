@@ -67,10 +67,22 @@ proc nes2msx_save {why} {
     }
 }
 
+proc nes2msx_entry_line {addr bank} {
+    global env
+    set full 0
+    if {[info exists env(NES2MSX_OUT)] && [file exists "$env(NES2MSX_OUT)/config.asm"]} {
+        set f [open "$env(NES2MSX_OUT)/config.asm" r]
+        set full [regexp -line {^PRG32: equ 1} [read $f]]
+        close $f
+    }
+    if {$addr >= 0x8000 && ($full || $addr < 0xC000)} {return [format "%x %04x" $bank $addr]}
+    return [format "- %04x" $addr]
+}
+
 # An unknown computed-jump target: signature-specific entries make the next build trace it.
 proc nes2msx_entry {addr bank} {
     global env
-    set line [format "%s %04x" [expr {$addr >= 0x8000 && $addr < 0xC000 ? [format %x $bank] : "-"}] $addr]
+    set line [nes2msx_entry_line $addr $bank]
     if {[info exists env(NES2MSX_ENTRIES)]} {
         set file $env(NES2MSX_ENTRIES)
     } else {

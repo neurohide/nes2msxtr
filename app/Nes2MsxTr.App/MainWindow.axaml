@@ -59,16 +59,19 @@
           </LayoutTransformControl>
         </Button>
       <Panel Margin="10">
-      <Grid Name="SettingsPane" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="6">
+      <Grid Name="SettingsPane" ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="6">
         <TextBlock Text="Project" VerticalAlignment="Center" Width="90"/>
         <TextBox Grid.Column="1" Name="RootBox"/>
         <Button Grid.Column="2" Name="RootBtn" Content="Browse…"/>
+        <Button Grid.Column="3" Name="OpenRootBtn" Content="Open" ToolTip.Tip="Open project folder"/>
         <TextBlock Grid.Row="1" Text="ROMs" VerticalAlignment="Center"/>
         <TextBox Grid.Row="1" Grid.Column="1" Name="RomsBox"/>
         <Button Grid.Row="1" Grid.Column="2" Name="RomsBtn" Content="Browse…"/>
+        <Button Grid.Row="1" Grid.Column="3" Name="OpenRomsBtn" Content="Open" ToolTip.Tip="Open source ROM folder"/>
         <TextBlock Grid.Row="2" Text="Output" VerticalAlignment="Center"/>
         <TextBox Grid.Row="2" Grid.Column="1" Name="DestBox"/>
         <Button Grid.Row="2" Grid.Column="2" Name="DestBtn" Content="Browse…"/>
+        <Button Grid.Row="2" Grid.Column="3" Name="OpenDestBtn" Content="Open" ToolTip.Tip="Open output folder"/>
       </Grid>
         <Grid Name="DepsPane" IsVisible="False" RowDefinitions="Auto,*" RowSpacing="10">
           <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" Margin="6,0,0,0">
@@ -116,6 +119,11 @@
             </ComboBox>
           </StackPanel>
         </DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,5">
+          <Button Name="UpBtn" Content="↑ Up" Padding="8,3" Margin="0,0,8,0"
+                  ToolTip.Tip="Go to parent folder"/>
+          <TextBlock Name="CurrentFolder" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
         <ListBox Name="RomList" SelectionMode="Single">
           <ListBox.Styles>
             <!-- status: gray-white pulse while queued / discovering / building, white when done -->
@@ -131,9 +139,18 @@
           </ListBox.Styles>
           <ListBox.ItemTemplate>
             <DataTemplate>
-              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                <CheckBox IsChecked="{Binding Selected}"/>
-                <StackPanel Grid.Column="1" ClipToBounds="True">
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                <Button Grid.ColumnSpan="4" Tag="browse" IsVisible="{Binding IsFolder}"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                        Background="Transparent" BorderThickness="0" Padding="4,6" ToolTip.Tip="{Binding Path}">
+                  <StackPanel Orientation="Horizontal" Spacing="12">
+                    <PathIcon Width="19" Height="16" Foreground="#F6C65B"
+                              Data="M0,2 L8,2 11,5 24,5 24,21 0,21 Z"/>
+                    <TextBlock Text="{Binding Name}"/>
+                  </StackPanel>
+                </Button>
+                <CheckBox IsVisible="{Binding !IsFolder}" IsChecked="{Binding Selected}"/>
+                <StackPanel Grid.Column="1" ClipToBounds="True" IsVisible="{Binding !IsFolder}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
                     <Button Tag="play" IsVisible="{Binding Published}" Background="Transparent"
@@ -151,7 +168,10 @@
                     <Run Text="{Binding Sha1}"/><Run Text="  "/><Run Text="{Binding Info}"/>
                   </TextBlock>
                 </StackPanel>
-                <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button Grid.Column="2" Tag="buildFolder" Content="Build folder" FontSize="12"
+                        Padding="7,3" VerticalAlignment="Center" IsVisible="{Binding HasBuildFolder}"
+                        ToolTip.Tip="{Binding BuildFolder}"/>
+                <StackPanel Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center">
                   <TextBlock Text="{Binding FixMark}" Foreground="#FF3030" HorizontalAlignment="Right" IsVisible="{Binding FixMark, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                   <TextBlock Text="{Binding Status}" HorizontalAlignment="Right" Classes="status"
                              Classes.busy="{Binding Busy}" Classes.done="{Binding Done}"/>

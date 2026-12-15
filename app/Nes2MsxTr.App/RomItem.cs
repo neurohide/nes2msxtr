@@ -10,7 +10,8 @@ public class RomItem : INotifyPropertyChanged
     string _status = "";
     bool _published;
     public string Path { get; init; } = "";
-    public string Name => System.IO.Path.GetFileNameWithoutExtension(Path);
+    public bool IsFolder { get; init; }
+    public string Name => IsFolder ? System.IO.Path.GetFileName(Path) : System.IO.Path.GetFileNameWithoutExtension(Path);
     public string Sha1 { get; init; } = "";
     public string Info { get; init; } = "";
     public bool Supported { get; init; }
@@ -20,6 +21,8 @@ public class RomItem : INotifyPropertyChanged
     public bool Done => Status == "done";
     public bool Published { get => _published; set { _published = value; Raise(); Raise(nameof(PublishedMark)); } }
     public string PublishedMark => Published ? "published" : "";
+    public string? BuildFolder { get; private set; }
+    public bool HasBuildFolder => BuildFolder != null;
 
     int _crashes;
     /// <summary>crash-N.txt / .omr traces saved in build/&lt;game&gt;/ by a run that stopped</summary>
@@ -29,8 +32,10 @@ public class RomItem : INotifyPropertyChanged
     public void RefreshCrashes(string? root)
     {
         var dir = root == null ? null : System.IO.Path.Combine(root, "build", Name);
-        Crashes = dir != null && Directory.Exists(dir)
-            ? Directory.EnumerateFiles(dir, "crash-*.txt").Count() : 0;
+        BuildFolder = Directory.Exists(dir) ? dir : null;
+        Raise(nameof(BuildFolder));
+        Raise(nameof(HasBuildFolder));
+        Crashes = BuildFolder == null ? 0 : Directory.EnumerateFiles(BuildFolder, "crash-*.txt").Count();
     }
 
     /// <summary>File name in published/: "Bubble Bobble (USA).nes" -> bubblebobble.rom</summary>
@@ -54,14 +59,19 @@ public class RomItem : INotifyPropertyChanged
         {
             var d = File.ReadAllBytes(path);
             if (d.Length < 16 || d[0] != 'N' || d[1] != 'E' || d[2] != 'S' || d[3] != 0x1A) return null;
-            int mapper = (d[6] >> 4) | (d[7] & 0xF0);
-            string kind = mapper switch { 0 => "NROM", 1 => "MMC1", 2 => "UxROM", 4 => "MMC3", _ => $"mapper {mapper}" };
+            bool legacy = System.Text.Encoding.ASCII.GetString(d, 7, 9) is "DiskDude!" or "DisNi0330";
+            int mapper = (d[6] >> 4) | (legacy ? 0 : d[7] & 0xF0);
+            if ((d[7] & 12) == 8) mapper |= (d[8] & 15) << 8;
+            string kind = mapper switch {
+                0 => "NROM", 1 => "MMC1", 2 => "UxROM", 3 => "CNROM", 4 => "MMC3",
+                7 => "AxROM", 11 => "Color Dreams", _ => $"mapper {mapper}"
+            };
             return new RomItem
             {
                 Path = path,
                 Sha1 = Convert.ToHexString(SHA1.HashData(d)).ToLowerInvariant(),
                 Info = $"{kind}, PRG {d[4] * 16}K, CHR {(d[5] == 0 ? "RAM" : d[5] * 8 + "K")}",
-                Supported = mapper is 0 or 1 or 2 or 4,
+                Supported = mapper is 0 or 1 or 2 or 3 or 4 or 7 or 11,
             };
         }
         catch { return null; }

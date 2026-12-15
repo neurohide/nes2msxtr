@@ -556,7 +556,134 @@ xr_eng: pop af
         jp rts_eng
 endif
 
-; BRK, RTI and the unofficial opcodes: stop. bad_addr = the opcode's address.
+x_brk:  push iy
+        pop hl
+        inc hl
+        jp brk_go
+x_rti:  jp rti_rt
+
+; Stable NMOS compound instructions. Keep the modified byte in D
+; through the write, avoiding a second read of a mapped register.
+x_slo:  push hl
+        call mem_rd
+        sla l
+        jr compound_or
+x_rla:  push hl
+        call mem_rd
+        rl l
+        call compound_write
+        push af
+        and d
+        jr compound_nz
+x_sre:  push hl
+        call mem_rd
+        srl l
+        call compound_write
+        push af
+        xor d
+        jr compound_nz
+compound_or:
+        call compound_write
+        push af
+        or d
+compound_nz:
+        ld d, a
+        pop af
+        ld a, d
+        jp il
+x_rra:  push hl
+        call mem_rd
+        rr l
+        call compound_write
+        adc a, d
+        jp adc_v
+x_isc:  push hl
+        call mem_rd
+        inc l
+        call compound_write
+        ccf
+        sbc a, d
+        ccf
+        jp adc_v
+x_dcp:  push hl
+        call mem_rd
+        dec l
+        call compound_write
+        ld l, d
+        ld d, a
+        sub l
+        jp cmp_e
+compound_write:
+        ld d, l
+        push af
+        ld a, l
+        ld (wr_val), a
+        pop af
+        pop hl                  ; return PC
+        ex (sp), hl             ; restore effective address
+        jp mem_wr_v
+x_lax:  call mem_rd
+        ld a, l
+        ld c, l
+        ld d, l
+        jp il
+x_sax:  push af
+        and c
+        ld (wr_val), a
+        pop af
+        call mem_wr_v
+        jp il
+x_anc:  call mem_rd
+        and l
+        ld d, a
+        rlca                    ; carry = sign of the result
+        ld a, d
+        jp il
+x_alr:  call mem_rd
+        and l
+        srl a
+        ld d, a
+        jp il
+x_axs:  call mem_rd
+        ld d, a
+        and c
+        sub l
+        ccf
+        ld c, a
+        ld a, d
+        ld d, c
+        jp il
+x_arr:  call mem_rd
+        push af
+        and l
+        ld d, a
+        pop af
+        rr d                    ; NES has no decimal adjustment
+        ld a, d
+        add a, a
+        xor d
+        and $40                 ; V = result bit 6 XOR bit 5
+        ld (vflag), a
+        ld a, d
+        rlca
+        rlca                    ; carry = result bit 6
+        ld a, d
+        jp il
+x_las:  call mem_rd
+        push hl
+        ld hl, (s6_ptr)
+        ld a, l
+        pop hl
+        push af
+        and l
+        ld d, a
+        ld c, a
+        ld (s6_ptr), a
+        pop af
+        ld a, d
+        jp il
+
+; Unsupported or jam opcode. bad_addr = the opcode's address.
 x_bad:  push iy
         pop hl
         dec hl

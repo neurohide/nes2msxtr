@@ -1,5 +1,5 @@
 # Game ROMs are never part of this project: put your own dumps here.
-sourcerom/*.nes
+sourcerom/**/*.[nN][eE][sS]
 !sourcerom/bananadashdemo.nes
 # Build output and caches
 build/*

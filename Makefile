@@ -11,7 +11,7 @@
 #   make replay ROM=... REPLAY=...   play a saved replay back and report the crash
 #   make discover ROM=...            play the attract mode headless and add the
 #                                    computed-jump targets the tracer missed to
-#                                    build/<game>/entries.<rom-sha1>.txt (make run adds the
+#                                    entries/entries.<rom-sha1>.txt (make run adds the
 #                                    ones real play reaches when it stops on them;
 #                                    DISCOVER_POKES="32=09,30=00;..." adds play runs
 #                                    with NES RAM bytes held, e.g. lives / level;
@@ -19,8 +19,8 @@
 #                                    40 s first, for games with an intro and menus)
 #   make test                        end-to-end check with the bundled test ROM
 #   make deps                        install the tools needed (tools/deps.sh)
-#   make itch VERSION=1.3            zip the tool (no ROMs) into dist/ for itch.io
-#   make installer VERSION=1.3       macOS .dmg into dist/ (Windows: installer/windows.ps1)
+#   make itch VERSION=1.5            zip the tool (no ROMs) into dist/ for itch.io
+#   make installer VERSION=1.5       macOS .dmg into dist/ (Windows: installer/windows.ps1)
 #   make icon                        regenerate the app icons from assets/
 
 ROM ?= testrom/testrom.nes
@@ -36,7 +36,7 @@ OUT ?= build/$(ROM_NAME_RAW)
 OUT_ESC := $(call escape,$(OUT))
 SPLASH ?= assets/0-nes-to-msx-turbor.png
 ROM_SIGNATURE := $(shell python3 -c 'import hashlib,sys; print(hashlib.sha1(open(sys.argv[1],"rb").read()).hexdigest())' "$(ROMFILE_RAW)")
-ROM_ENTRIES := $(OUT)/entries.$(ROM_SIGNATURE).txt
+ROM_ENTRIES := entries/entries.$(ROM_SIGNATURE).txt
 ROM_ENTRIES_ESC := $(call escape,$(ROM_ENTRIES))
 OUT_ENTRIES := $(shell test -f "$(ROM_ENTRIES)" && printf '%s' "$(ROM_ENTRIES_ESC)")
 SAMPLES := nova
@@ -46,11 +46,6 @@ PROFILE_SECS ?= 40
 all: $(OUT_ESC)/$(ROM_NAME).rom
 
 $(OUT_ESC)/$(ROM_NAME).rom: Makefile $(ROMFILE) tools/*.py runtime/*.asm $(OUT_ENTRIES)
-	@if [ ! -f "$(ROM_ENTRIES)" ]; then \
-	    sample="samples/entries.$(ROM_SIGNATURE).txt"; \
-	    if [ ! -f "$$sample" ]; then sample="samples/$(ROM_NAME_RAW).entries.txt"; fi; \
-	    if [ -f "$$sample" ]; then mkdir -p "$(OUT)"; cp "$$sample" "$(ROM_ENTRIES)"; \
-	        echo "using $$sample (jump targets found by playing)"; fi; fi
 	python3 tools/nes2msxtr.py "$(ROMFILE_RAW)" "$(OUT)" --splash "$(SPLASH)"
 
 testrom/testrom.nes testrom/stacktest.nes testrom/uxtest.nes testrom/mmc3test.nes: testrom/*.s testrom/*.cfg testrom/mkchr.py
@@ -68,7 +63,15 @@ samples:
 # test cartridges boot straight into the game: the RAM checks run for a fixed time
 NOSPLASH := --splash ''
 
-test: test-testrom test-stacktest test-uxtest test-mmc3 test-ramext
+test: test-testrom test-stacktest test-uxtest test-mmc3 test-ramext test-fallbacks
+
+.PHONY: test-fallbacks
+test-fallbacks:
+	mkdir -p build/fallbacks
+	python3 tools/test_fallbacks.py write build/fallbacks.nes
+	python3 tools/nes2msxtr.py $(NOSPLASH) build/fallbacks.nes build/fallbacks
+	tools/omsx/run.sh build/fallbacks/fallbacks.rom build/fallbacks 12
+	python3 tools/test_fallbacks.py verify build/fallbacks/msx_ram.bin
 
 test-testrom: testrom/testrom.nes
 	python3 tools/ref6502.py testrom/testrom.nes $(FRAMES) build/ref_ram.bin
@@ -122,6 +125,10 @@ profile: all
 DISCOVER_SECS ?= 90
 DISCOVER_POKES ?=
 DISCOVER_PLAY ?= 1
+.PHONY: learn
+learn:
+	DISCOVER_SPLASH="$(SPLASH)" DISCOVER_POKES="$(DISCOVER_POKES)" DISCOVER_PLAY="$(DISCOVER_PLAY)" python3 tools/learn_jumps.py "$(ROMFILE_RAW)" "$(OUT)" $(DISCOVER_SECS)
+
 discover:
 	DISCOVER_SPLASH="$(SPLASH)" DISCOVER_POKES="$(DISCOVER_POKES)" DISCOVER_PLAY="$(DISCOVER_PLAY)" python3 tools/discover.py "$(ROMFILE_RAW)" "$(OUT)" $(DISCOVER_SECS) 60
 
@@ -141,7 +148,7 @@ itch:
 	python3 tools/package_tool.py $(VERSION)
 
 # macOS disk image (RID=osx-x64 for Intel); the Windows setup is installer/windows.ps1
-VERSION ?= 1.3
+VERSION ?= 1.5
 RID ?= osx-arm64
 installer:
 	installer/macos.sh $(VERSION) $(RID)
@@ -150,6 +157,7 @@ icon:
 	python3 tools/make_icon.py
 
 clean:
+	python3 tools/entry_store.py
 	rm -rf build
 
 # install python3, z80asm, cc65 and openMSX (Homebrew or apt), check the FS-A1GT ROMs

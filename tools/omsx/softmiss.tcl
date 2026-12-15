@@ -14,8 +14,7 @@ proc sm_miss {} {
     set k $env(NES2MSX_DJKEY)
     set a [expr {[debug read memory $k] | ([debug read memory [expr {$k + 1}]] << 8)}]
     set b [reg E]
-    set line [format "%x %04x" [expr {$a >= 0x8000 && $a < 0xC000 ? $b : 0}] $a]
-    if {$a < 0x8000 || $a >= 0xC000} {set line [format "- %04x" $a]}
+    set line [nes2msx_entry_line $a $b]
     if {[lsearch -exact $::sm_seen $line] < 0} {
         lappend ::sm_seen $line
         puts $::sm_log $line; flush $::sm_log

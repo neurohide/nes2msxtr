@@ -280,6 +280,10 @@ pal_index:
 
 ; A = nametable number (0-3) -> A = physical nametable (0-1)
 nt_mirror:
+if AXROM
+        ld a, (ax_page)
+        ret
+else
         push hl
         ld hl, mir_v
         bit 0, (hl)
@@ -288,6 +292,7 @@ nt_mirror:
         rrca
 ntm_v:  and 1
         ret
+endif
 
 ; HL = PPU address $0000-$3EFF -> L = byte
 ppu_peek:
@@ -564,6 +569,18 @@ cr_m1_hi:
         djnz cr_m1_hi
 cr_m1_ready:
 endif
+endif
+if CHR8
+        ld a, (chr8_bank)
+        add a, a
+        add a, a
+        add a, a
+        ld hl, cr_new
+        ld b, 8
+cr_8k:  ld (hl), a
+        inc a
+        inc hl
+        djnz cr_8k
 endif
         ld c, 0                 ; C = slot, B = 0
 cr_l:   ld hl, cr_new
@@ -1018,6 +1035,22 @@ nc_ns:  ld a, c
         ld a, (bg_shown)
         or b
         ld (nt_ehi), a          ; pattern bits 12-8: table*4 + palette
+if AXROM
+        ; Repeat the selected physical page in all four nametables.
+        ld a, (nt_c)
+        ld c, a
+        ld a, (nt_r)
+        ld b, a
+        call nt_emit
+        set 5, c
+        call nt_emit
+        ld a, b
+        add a, 30
+        ld b, a
+        call nt_emit
+        res 5, c
+        jp nt_emit
+endif
         ld a, (mir_v)
         or a
         jr z, nc_hor
@@ -1186,7 +1219,11 @@ nt_refresh_all:
         push bc
         push de
         push hl
+if AXROM
+        ld a, (ax_page)
+else
         xor a
+endif
 nra_k:  ld (nt_k), a
         ld hl, 0
 nra_l:  ld (nt_off), hl
@@ -1199,10 +1236,12 @@ nra_l:  ld (nt_off), hl
         ld a, l
         cp $C0
         jr nz, nra_l
+if 1 - AXROM
         ld a, (nt_k)
         inc a
         cp 2
         jr nz, nra_k
+endif
         pop hl
         pop de
         pop bc

@@ -110,6 +110,8 @@ boot_init_state:
         ld bc, $FF
         ld (hl), 0
         ldir
+        xor a                   ; page 1 still holds the cartridge
+        ld (ASCII16_P1), a      ; restore bank 0 after the BG upload
         ld hl, spr_lut_src      ; sprite palette expansion tables
         ld de, SPR_LUT
         ld bc, $400
@@ -964,7 +966,11 @@ dyn_find:
         ld (dj_key), hl
         ld e, 0                 ; E = bank key
         ld a, h
+if PRG32
+        and $80
+else
         and $C0
+endif
         cp $80
         jr nz, df_fixed
         ld a, (nes_bank)
@@ -1266,7 +1272,33 @@ php_nov:
         pop af
         ret
 
-if MMC1
+; BRK from translated code or the interpreter. HL = PC+2. Push
+; high then low, save status with B set, then set interrupt disable.
+brk_go:
+        push de
+        ex de, hl
+        ld hl, (s6_ptr)
+        dec l
+        dec l
+        ld (s6_ptr), hl
+        inc l
+        ld (hl), e
+        inc l
+        ld (hl), d
+        pop de
+        call php_rt
+        ld hl, p_id
+        set 2, (hl)
+        call brk_mark
+        ld hl, $FFFF
+        call rom_rd
+        ld b, l
+        ld hl, $FFFE
+        call rom_rd
+        ld h, b
+        ld b, 0
+        jp dyn_jump
+
 ; BRK: counts the software interrupt (HL clobbered, A and flags kept).
 brk_mark:
         ld hl, brk_n
@@ -1308,7 +1340,6 @@ rti_rt:
         jp dyn_jump
 rti_ret:
         pop af
-endif
 ; RTI that ends an interrupt handler: back to int_run. The Z80 stack, the
 ; code bank and the bank stack are restored to what they were at ir_call: a
 ; handler that switched 6502 stacks or returned through rts_jump leaves
@@ -1551,7 +1582,7 @@ endif
         ld (s0_state), a
         ld (split_on), a
         ld (isr_sp), sp         ; int_run finds the interrupted registers here
-if MMC3 + MMC1
+if MMC3 + MMC1 + AXROM
         ld a, (mir_dirty)       ; the mapper changed the mirroring: rebuild the map
         or a
         jr z, isr_mir

@@ -44,7 +44,7 @@ else
 rom_rd:
         ex af, af'
         bit 6, h
-        ld a, DSEG_PRG1         ; $C000-$FFFF
+rr_hi:  ld a, DSEG_PRG1         ; $C000-$FFFF
         jr nz, rr_cur
 rr_lo:  ld a, DSEG_PRG0         ; $8000-$BFFF: operand is prg_lo
 rr_cur: cp 0                    ; operand is win_seg
@@ -85,13 +85,13 @@ rr0_map:
 rom_rd1:
         ex af, af'
         ld a, (win_seg)
-        cp DSEG_PRG1
+rr1_cp: cp DSEG_PRG1
         jr nz, rr1_map
 rr1_ok: ld l, (hl)
         ex af, af'
         ret
 rr1_map:
-        ld a, DSEG_PRG1
+rr1_ld: ld a, DSEG_PRG1
         ld (win_seg), a
         out (MAP_P2), a
         jr rr1_ok
@@ -100,25 +100,88 @@ rr1_map:
 ; game avoids bus conflicts by writing the value the ROM holds there).
 ; Preserves AF, BC, DE.
 mapper_w:
-if UXROM + MMC1
+if UXROM + MMC1 + PRG32 + CHR8
         push af
         ld a, i                 ; atomic, as mm_8001
         jp pe, $+5              ; NMOS bug: an interrupt at LD A,I reads as DI
         ld a, i
         push af
         di
+if CHR8
+        ld a, l
+if COLOR_DREAMS
+        rrca
+        rrca
+        rrca
+        rrca
+endif
+        and (CHR_MASK + 1) / 8 - 1
+        ld (chr8_bank), a
+        ld a, 1
+        ld (chr_remap), a
+endif
+if AXROM
+        ld a, l
+        and $10
+        rrca
+        rrca
+        rrca
+        rrca
+        push hl
+        ld hl, ax_page
+        cp (hl)
+        jr z, ax_same
+        ld (hl), a
+        ld a, 1
+        ld (mir_dirty), a
+ax_same: pop hl
+endif
+if UXROM + MMC1 + PRG32
         ld a, l
         and PRG_MASK
         ld (nes_bank), a
+if PRG32
+        add a, a
+endif
         add a, DSEG_PRG0
         ld (prg_lo), a
         ld (rr0_cp + 1), a
+if PRG32
+        inc a
+        ld (rr_hi + 1), a
+        ld (rr1_cp + 1), a
+        ld (rr1_ld + 1), a
+endif
+endif
         pop af
         jp po, mw_di
         ei
 mw_di:  pop af
 endif
         ret
+
+if CHR8
+chr8_bank: db 0
+endif
+if AXROM
+ax_page: db 0
+endif
+if PRG32
+; B = translated window, HL = NES continuation.
+window_resume:
+        ex af, af'
+        ld a, (nes_bank)
+        cp b
+        ld b, 0
+        jr z, window_same
+        ex af, af'
+        inc sp
+        inc sp
+        jp dyn_jump
+window_same:
+        ex af, af'
+        ret
+endif
 
 if MMC1
 ; MMC1 serial port: H = NES address high byte, L = value. Bit 7 resets

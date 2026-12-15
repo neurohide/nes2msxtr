@@ -76,7 +76,7 @@ wsl make discover ROM=mygame
 ```
 
 Plays the attract mode / menus headless in openMSX and writes any missed
-computed-jump target it reaches to `build/mygame/entries.txt` (`bank
+computed-jump target it reaches to `entries/entries.<sha1>.txt` (`bank
 addr` in hex, or `- addr` for the fixed bank). Rebuild to pick them up:
 
 ```
@@ -111,7 +111,7 @@ screen rather than crashing silently.
    wsl cat build/mygame/crash-N.txt
    ```
 3. `make run` already added that bank/address line to
-   `build/mygame/entries.txt` for you (the whole point of stopping there
+   `entries/entries.<sha1>.txt` for you (the whole point of stopping there
    instead of corrupting the run). Confirm it's there, or add it by hand
    as `bank addr` (hex), or `- addr` if the crash was in the fixed bank.
 4. Rebuild:
@@ -130,9 +130,7 @@ and reports whether it still stops on a crash. Repeat for every
 `crash-N.omr` collected — a fix for one target can't be assumed to fix
 another.
 
-Once `build/mygame/entries.txt` is stable (`make run`/`replay` go through
-cleanly), copy it to `samples/mygame.entries.txt` so later builds of the
-same ROM start from it instead of rediscovering the same targets.
+The next build of the same ROM automatically uses the shared list in `entries/`.
 
 ### 4.4 Other warnings in `report.txt`, and what to do about them
 

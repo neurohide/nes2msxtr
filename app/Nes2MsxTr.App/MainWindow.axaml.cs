@@ -10,7 +10,10 @@ public partial class MainWindow : Window
 {
     readonly Deps _deps = new();
     readonly ObservableCollection<RomItem> _roms = new();
-    readonly ObservableCollection<RomItem> _shown = new();     // _roms through the status filter
+    readonly List<RomItem> _folders = new();
+    readonly ObservableCollection<RomItem> _shown = new();
+    string? _source, _current;
+    int _scan;
     readonly StringBuilder _log = new();
     readonly DispatcherTimer _flush = new() { Interval = TimeSpan.FromMilliseconds(120) };
     readonly object _logLock = new();
@@ -56,17 +59,23 @@ public partial class MainWindow : Window
         RomsBox.LostFocus += (_, _) => LoadRoms();
         DestBtn.Click += async (_, _) => { if (await PickFolder() is { } f) { DestBox.Text = f; LoadRoms(); } };
         DestBox.LostFocus += (_, _) => LoadRoms();
+        OpenRootBtn.Click += (_, _) => OpenFolder(RootBox.Text);
+        OpenRomsBtn.Click += (_, _) => OpenFolder(_current ?? RomsBox.Text);
+        UpBtn.Click += (_, _) => LoadRoms(Path.GetDirectoryName(_current));
+        OpenDestBtn.Click += (_, _) => OpenFolder(OutputFolder);
         CheckBtn.Click += async (_, _) => await RecheckAsync();
         InstallBtn.Click += async (_, _) => await InstallAsync();
-        AllBtn.Click += (_, _) => { foreach (var r in _shown) r.Selected = true; };
+        AllBtn.Click += (_, _) => { foreach (var r in _roms.Where(Match)) r.Selected = true; };
         FilterBox.SelectionChanged += (_, _) => Refilter();
         NoneBtn.Click += (_, _) => { foreach (var r in _roms) r.Selected = false; };
         RefreshBtn.Click += (_, _) => LoadRoms();
         CleanBuildBtn.Click += (_, _) => ClearBuild();
         RomList.AddHandler(Button.ClickEvent, (_, e) =>
         {
+            if (e.Source is Button { Tag: "browse", DataContext: RomItem folder }) LoadRoms(folder.Path);
             if (e.Source is Button { Tag: "play", DataContext: RomItem r }) Play(r);
             if (e.Source is Button { Tag: "record", DataContext: RomItem recordedRom }) RecordVideo(recordedRom);
+            if (e.Source is Button { Tag: "buildFolder", DataContext: RomItem game }) OpenFolder(game.BuildFolder);
         });
         ClearBtn.Click += (_, _) => { lock (_logLock) { _log.Clear(); _logDirty = true; } };
         CancelBtn.Click += (_, _) => _cts?.Cancel();
@@ -108,6 +117,20 @@ public partial class MainWindow : Window
 
     void Ui(Action a) => Dispatcher.UIThread.Post(a);
 
+    string? OutputFolder => !string.IsNullOrWhiteSpace(DestBox.Text) ? DestBox.Text
+        : Root is { } root ? Path.Combine(root, "published") : null;
+
+    void OpenFolder(string? folder)
+    {
+        if (!Directory.Exists(folder)) { Log($"Folder not found: {folder}"); return; }
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.GetFullPath(folder))
+                { UseShellExecute = true })?.Dispose();
+        }
+        catch (Exception ex) { Log($"Cannot open folder: {ex.Message}"); }
+    }
+
     async Task<string?> PickFolder()
     {
         var r = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false });
@@ -137,30 +160,65 @@ public partial class MainWindow : Window
     }
 
     // ----- games -----
-    void LoadRoms()
+    void LoadRoms(string? target = null)
     {
+        var scan = Interlocked.Increment(ref _scan);
+        _folders.Clear();
         _roms.Clear();
         _shown.Clear();
-        var dir = RomsBox.Text;
-        if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) return;
-        var root = Root;
-        var pub = string.IsNullOrWhiteSpace(DestBox.Text) ? null : DestBox.Text;
-        var files = Directory.EnumerateFiles(dir, "*.nes").OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
-        Task.Run(() =>
+        var source = RomsBox.Text;
+        if (!Directory.Exists(source))
         {
-            foreach (var f in files)
+            _source = _current = null;
+            CurrentFolder.Text = "Choose a ROM folder";
+            UpBtn.IsEnabled = false;
+            return;
+        }
+        source = Path.TrimEndingDirectorySeparator(Path.GetFullPath(source));
+        var dir = source == _source ? target ?? _current ?? source : source;
+        if (!Directory.Exists(dir)) dir = source;
+        _source = source;
+        _current = dir;
+        CurrentFolder.Text = dir == source ? source : Path.GetRelativePath(source, dir);
+        UpBtn.IsEnabled = dir != source;
+        var root = Root;
+        var pub = OutputFolder;
+        _ = Task.Run(() =>
+        {
+            try
             {
-                var r = RomItem.Load(f);
-                if (r == null) continue;
-                r.Published = pub != null && File.Exists(Path.Combine(pub, r.Slug));
-                r.RefreshCrashes(root);
-                if (!r.Supported) r.Status = "unsupported";
+                var folders = Directory.EnumerateDirectories(dir)
+                    .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                    .Select(f => new RomItem { Path = f, IsFolder = true }).ToList();
                 Ui(() =>
                 {
-                    r.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(RomItem.Published) or nameof(RomItem.Crashes)) Refilter(); };
-                    _roms.Add(r);
-                    if (Match(r)) _shown.Add(r);
+                    if (scan != _scan) return;
+                    _folders.AddRange(folders);
+                    foreach (var folder in folders) _shown.Add(folder);
                 });
+                var files = Directory.EnumerateFiles(dir)
+                    .Where(f => f.EndsWith(".nes", StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(f => f, StringComparer.OrdinalIgnoreCase);
+                foreach (var f in files)
+                {
+                    if (scan != Volatile.Read(ref _scan)) return;
+                    var r = RomItem.Load(f);
+                    if (r == null) continue;
+                    r.Published = pub != null && File.Exists(Path.Combine(pub, r.Slug));
+                    r.RefreshCrashes(root);
+                    if (!r.Supported) r.Status = "unsupported";
+                    Ui(() =>
+                    {
+                        if (scan != _scan) return;
+                        r.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(RomItem.Published) or nameof(RomItem.Crashes)) Refilter(); };
+                        _roms.Add(r);
+                        if (Match(r)) _shown.Add(r);
+                    });
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log($"Cannot read {dir}: {ex.Message}");
             }
         });
     }
@@ -168,7 +226,7 @@ public partial class MainWindow : Window
     // the status filter above the list (FilterBox: all, published, not published, ready to fix, unsupported)
     void Refilter()
     {
-        var want = _roms.Where(Match).ToList();
+        var want = _folders.Concat(_roms.Where(Match)).ToList();
         if (want.SequenceEqual(_shown)) return;
         _shown.Clear();
         foreach (var r in want) _shown.Add(r);
@@ -188,7 +246,7 @@ public partial class MainWindow : Window
     {
         var root = Root;
         if (root == null) return;
-        var dest = string.IsNullOrWhiteSpace(DestBox.Text) ? Path.Combine(root, "published") : DestBox.Text!;
+        var dest = OutputFolder!;
         var todo = _roms.Where(r => r.Selected).ToList();
         if (todo.Count == 0) { Log("select at least one ROM"); return; }
         _logArmed = true;
@@ -218,14 +276,6 @@ public partial class MainWindow : Window
     {
         var outDir = Path.Combine(root, "build", r.Name);
         Directory.CreateDirectory(outDir);
-        var entries = Path.Combine(outDir, $"entries.{r.Sha1}.txt");
-        if (!File.Exists(entries))
-        {
-            var sample = new[] { Path.Combine(root, "samples", $"entries.{r.Sha1}.txt"), Path.Combine(root, "samples", $"{r.Name}.entries.txt") }
-                .FirstOrDefault(File.Exists);
-            if (sample != null) { File.Copy(sample, entries); Log($"using {Path.GetRelativePath(root, sample)} (jump targets found by playing)"); }
-        }
-
         var py = _deps.PythonCmd;
         Task<int> Py(IEnumerable<string> a, IDictionary<string, string>? env = null) =>
             Proc.RunAsync(py[0], py.Skip(1).Concat(a), root, Log, ct, env);
