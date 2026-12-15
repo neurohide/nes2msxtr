@@ -15,6 +15,95 @@ class JumpTables(unittest.TestCase):
             prg[addr - 0x8000:addr - 0x8000 + len(raw)] = raw
         return nestrace.trace(prg, kind, extra)
 
+    def test_branch_dense_pointer_probe(self):
+        body = "bd 00 c2 85 10 bd 01 c2 85 11 60"
+        # The fallthrough uses the whole initial probe before it reaches
+        # the last byte. Each taken branch skips one instruction.
+        prefix = "d0 02 " * 16 + "a9 01 " * 48
+        for bias in (0, 1):
+            words = b"".join((t - bias).to_bytes(2, "little")
+                             for t in (0xd010, 0xd020, 0xd500))
+            for end, valid in (("02", False), ("60", True), ("d0 02 " * 200, False)):
+                with self.subTest(bias=bias, valid=valid, length=len(end)):
+                    data = {0xc200: words.hex(), 0xd500: prefix + end}
+                    p = self.trace(body, data)
+                    targets = nestrace.ptr_tables(p)
+                    self.assertTrue({0xd010, 0xd020} <= targets)
+                    self.assertEqual(0xd500 in targets, valid)
+                    explicit = nestrace.trace_with_pointers(p.mem.prg, "nrom", [0xd500])
+                    self.assertIn(0xd500, explicit.code)
+
+    def test_pending_branch_into_noncode(self):
+        body = "bd 00 c2 bd 01 c2 60"
+        for target, valid in (("20 20 20", False), ("02", False), ("60", True)):
+            with self.subTest(target=target):
+                p = self.trace(body, {0xc200: "10 d0 20 d0 00 d5",
+                                      0xd4c5: target, 0xd500: "20 10 d0 " + "d0 c0 b8 " * 64})
+                self.assertEqual(0xd500 in nestrace.ptr_tables(p), valid)
+
+    def test_dense_probe_preserves_switchable_target(self):
+        body = "bd 00 90 85 10 bd 01 90 85 11 60"
+        p = self.trace(body, {0x9000: "10 d0 20 d0 00 95",
+                              0x9500: "d0 02 " * 64 + "02"}, "uxrom")
+        self.assertIn(0x19500, nestrace.ptr_tables(p))
+
+    def test_overlapping_load_in_either_discovery_order(self):
+        for body in ("20 10 c0 20 11 c0 60", "20 11 c0 20 10 c0 60"):
+            with self.subTest(body=body):
+                p = self.trace(body, {0xc010: "cd a9 01 85 10 60"})
+                self.assertFalse(p.warnings)
+                self.assertEqual(p.skips, {0xc010})
+                self.assertIn(0xc013, p.labels)
+                native = {a: lines for a, lines, _ in Translator(p, False).translate()}
+                self.assertIn("sub (hl)", native[0xc010])
+                self.assertEqual(native[0xc010][-1], ("JP", 0xc013))
+                self.assertIn("ld a,1", native[0xc011])
+
+    def test_branch_to_load_in_operand(self):
+        p = self.trace("f0 03 a9 22 ae a9 11 85 10 60", {})
+        self.assertEqual(p.skips, {0xc004})
+        self.assertIn(0xc007, p.labels)
+        self.assertFalse(p.warnings)
+
+    def test_overlap_rechecks_branch_after_store(self):
+        # LDA #1 alone makes BNE unconditional. CMP can set Z, even
+        # when the tracer has already followed the load and the store.
+        for body in ("20 10 c0 20 11 c0 60", "20 11 c0 20 10 c0 60"):
+            with self.subTest(body=body):
+                p = self.trace(body, {0xc010: "cd a9 01 85 10 d0 02 a2 10 60"})
+                self.assertNotIn(0xc015, p.nofall)
+                self.assertIn(0xc017, p.code)
+                self.assertIn(0xc019, p.code)
+                self.assertFalse(p.warnings)
+
+    def test_overlap_from_rts_table(self):
+        p = self.trace("bc 00 e0 bd 01 e0 48 98 48 60",
+                       {0xe000: "0f d0 12 d0", 0xd010: "a9 05 cd a9 01 85 10 60"})
+        self.check_targets(p, 0xc009, (0xd010, 0xd013))
+        self.assertEqual(p.skips, {0xd012})
+        self.assertFalse(p.warnings)
+
+    def test_one_byte_entry_in_immediate(self):
+        p = self.trace("20 10 c0 20 11 c0 60", {0xc010: "a9 e8 85 10 60"})
+        self.assertEqual(p.skips, {0xc010})
+        self.assertEqual(p.code[0xc011][1], "INX")
+        self.assertFalse(p.warnings)
+
+    def test_overlap_with_stack_mapper_or_unmapped_access(self):
+        for data in ("a9 48 60", "8d a9 80 60", "0d a2 59 60", "9c a9 01 60"):
+            with self.subTest(data=data):
+                p = self.trace("20 10 c0 20 11 c0 60", {0xc010: data})
+                self.assertNotIn(0xc010, p.skips)
+                self.assertIn("overlapping instruction at $C010", p.warnings)
+
+    def test_ambiguous_overlaps_still_warn(self):
+        # A longer inner instruction crosses the join. A pair of
+        # speculative pointers supplies no independent entry evidence.
+        for p in (self.trace("20 10 c0 20 11 c0 60", {0xc010: "cd ad 01 85 10 60"}),
+                  self.trace("60", {0xc010: "cd a9 01 85 10 60"}, extra=[0xc010, 0xc011])):
+            self.assertNotIn(0xc010, p.skips)
+            self.assertIn("overlapping instruction at $C010", p.warnings)
+
     def test_reset_in_switchable_window(self):
         p = self.trace("60", {0x8000: "78 d8 4c 00 c0", 0xfffc: "00 80"}, "mmc1")
         self.assertEqual(p.vectors["RESET"], 0x18000)
@@ -34,6 +123,171 @@ class JumpTables(unittest.TestCase):
         observed = self.trace(body, data, "uxrom", [0x18123])
         self.assertFalse(observed.unresolved_calls)
         self.assertIn(0x18123, observed.code)
+
+    def pointer_fixture(self, table="10 d0 11 d0 20 d0"):
+        # Both $D010 (LDA #$20) and $D011 (JSR $C0C0) look like
+        # code in isolation. The latter blocks the former when traced.
+        return self.trace("bd 00 e0 bd 01 e0 60", {
+            0xe000: table, 0xd00f: "ea a9 20 c0 c0 60", 0xc0c0: "60"}).mem.prg
+
+    def test_revalidate_competing_static_pointers(self):
+        prg = self.pointer_fixture()
+        guesses = nestrace.ptr_tables(nestrace.trace(prg))
+        self.assertEqual(guesses, {0xd010, 0xd011, 0xd020})
+        original = nestrace.trace(prg, extra=sorted(guesses))
+        p = nestrace.trace_with_pointers(prg, "nrom", [])
+        self.assertEqual(p.rejected_pointers, {0xd010: 0xd011})
+        self.assertEqual(p.static, {0xd011, 0xd020})
+        self.assertEqual(p.extra, p.static)
+        self.assertEqual(p.code, original.code)
+        self.assertEqual(p.calls, original.calls)
+        self.assertIn(0xc0c0, p.calls)
+        self.assertFalse(p.warnings)
+
+    def test_pointer_conflict_with_explicit_or_fallthrough_entry(self):
+        for prg, extra in ((self.pointer_fixture(), [0xd010, 0xd011]),
+                           (self.pointer_fixture("0f d0 10 d0 11 d0 20 d0"), [])):
+            p = nestrace.trace_with_pointers(prg, "nrom", extra)
+            self.assertFalse(p.rejected_pointers)
+            self.assertIn(0xd010, p.extra)
+            self.assertIn("overlapping instruction at $D010", p.warnings)
+
+    def test_inline_word_reader_resumes_after_literal(self):
+        reader = ("8d 01 01 68 85 06 68 85 07 a0 01 b1 06 85 04 c8 b1 06 85 05 "
+                  "38 98 65 06 85 06 a5 07 69 00 85 07 ad 01 01 6c ")
+        for ptr in ("06", "04"):
+            p = self.trace("20 00 c2 10 d0 a9 01 60", {0xc200: reader + ptr + " 00"})
+            if ptr == "04":
+                self.assertIn(0xc200, p.engines)
+                self.assertIn(0xd010, p.code)
+                continue
+            self.assertNotIn(0xd010, p.code)
+            self.assertEqual(p.inline_cont, {0xc000: 0xc005})
+            self.assertIn(0xc005, p.code)
+            native = {a: lines for a, lines, _ in Translator(p, False).translate()}
+            self.assertEqual(native[0xc000][-1], ("JP", 0xc200))
+
+    def test_pointer_inside_leaf_call(self):
+        for leaf, safe in (("a6 02 10 02 4a 60 60", True), ("68 60", False),
+                           ("d0 fe 60", False), ("20 10 d0 60", False)):
+            with self.subTest(leaf=leaf):
+                prg = self.trace("bd 00 e0 bd 01 e0 60", {
+                    0xe000: "21 d0 30 d0", 0xd030: "f0 ee 60",
+                    0xd020: "20 84 f6 60", 0xf684: leaf}).mem.prg
+                p = nestrace.trace_with_pointers(prg, "nrom", [])
+                self.assertEqual(bool(p.alternates), safe)
+                if safe:
+                    native = {a: lines for a, lines, _ in Translator(p, False).translate()}
+                    self.assertEqual(native[0xd020][-1], ("JP", 0xd023))
+                    self.assertIn(0xd021, native)
+
+    def test_native_pointer_and_embedded_return(self):
+        prg = self.trace("bd 00 e0 bd 01 e0 60", {
+            0xe000: "10 d0 20 d0", 0xd010: "f0 0f 60", 0xd020: "a9 60 60"}).mem.prg
+        p = nestrace.trace_with_pointers(prg, "nrom", [])
+        self.assertEqual(p.alternates, {0xd020: 0xd021})
+        self.assertFalse(p.warnings)
+        self.assertIn(0xd022, p.labels)
+        for multi in (False, True):
+            native = {a: lines for a, lines, _ in Translator(p, multi).translate()}
+            self.assertEqual(native[0xd020][-1], ("JP", 0xd022))
+            self.assertEqual(native[0xd021][-1], "ret")
+        # With no proven pointer provenance, keep the diagnostic.
+        supplied = nestrace.trace_with_pointers(prg, "nrom", [0xd010, 0xd020])
+        self.assertFalse(supplied.alternates)
+        self.assertIn("overlapping instruction at $D020", supplied.warnings)
+
+    def test_conditional_entry_inside_store(self):
+        # A table names BCS within STX $04B0. The carry-set path must
+        # branch to $D027 and the carry-clear path joins at $D023.
+        prg = self.trace("bd 00 e0 bd 01 e0 60", {
+            0xe000: "21 d0 30 d0", 0xd030: "f0 ee 60",
+            0xd020: "8e b0 04 98 ea ea ea 60"}).mem.prg
+        p = nestrace.trace_with_pointers(prg, "nrom", [])
+        self.assertEqual(p.alternates, {0xd020: 0xd021})
+        native = {a: lines for a, lines, _ in Translator(p, False).translate()}
+        self.assertEqual(native[0xd020][-1], ("JP", 0xd023))
+        self.assertIn(("JPCC", "c", 0xd027), native[0xd021])
+
+    def test_native_pointer_store_and_sbc_alias(self):
+        for kind, data, handler in (("mmc3", "8d c9 fd", "call mm_e001"),
+                                    ("mmc3", "8e 01 80", "call mm_8001"),
+                                    ("mmc1", "8d d0 66", "call wram_wa"),
+                                    ("nrom", "ad eb 83", None)):
+            with self.subTest(data=data):
+                prg = self.trace("bd 00 e0 bd 01 e0 60", {
+                    0xe000: "10 d0 20 d0", 0xd010: "90 0f 60",
+                    0xd020: data + " 60", 0xd089: "60"}).mem.prg
+                ram = kind == "mmc1"
+                p = nestrace.trace_with_pointers(prg, kind, [], has_wram=ram)
+                self.assertEqual(p.alternates, {0xd020: 0xd021})
+                self.assertFalse(p.warnings)
+                native = {a: lines for a, lines, _ in Translator(p, True, ram).translate()}
+                self.assertEqual(native[0xd020][-1], ("JP", 0xd023))
+                if handler: self.assertIn(handler, native[0xd020])
+                else: self.assertIn("sbc a,131", native[0xd021])
+                if ram:
+                    self.assertIn(("JPCC", "nz", 0xd089), native[0xd021])
+                    unmapped = nestrace.trace_with_pointers(prg, kind, [])
+                    self.assertIn("overlapping instruction at $D020", unmapped.warnings)
+
+    def test_mmc3_branch_reads_flags_from_either_path(self):
+        prg = self.trace("bd 00 e0 bd 01 e0 60", {
+            0xe000: "10 d0 20 d0", 0xd010: "90 0f 60",
+            0xd020: "8d c9 fd d0 03 a9 01 60 a9 02 60"}).mem.prg
+        p = nestrace.trace_with_pointers(prg, "mmc3", [])
+        self.assertIn(0xd023, p.labels)
+        native = {a: lines for a, lines, _ in Translator(p, True).translate()}
+        self.assertIn("ld d,l", native[0xd021])
+        self.assertEqual(native[0xd023], ["inc d", "dec d", ("JPCC", "nz", 0xd028)])
+
+    def test_mmc3_alternate_in_switchable_slot(self):
+        for data, safe in (("8d c9 fd", True), ("8e 01 80", False), ("8d 01 a0", False)):
+            with self.subTest(data=data):
+                prg = self.trace("60", {0x8010: "f0 0f 60", 0x8020: data + " 60"}).mem.prg
+                p = nestrace.trace(prg, "mmc3", [0x18010, 0x18020], inferred={0x18020})
+                self.assertEqual(bool(p.alternates), safe)
+                self.assertEqual("overlapping instruction at $18020" in p.warnings, not safe)
+
+    def test_two_inferred_entries_need_independent_fallthrough(self):
+        for prefix, safe in (("ea c8", True), ("60 c8", False), ("ea 48", False)):
+            with self.subTest(prefix=prefix):
+                prg = self.trace("60", {0xd01e: prefix + " b9 15 07 60"}).mem.prg
+                guesses = [0xd021, 0xd020, 0xd01f]
+                p = nestrace.trace(prg, "nrom", guesses + [0xd01e], inferred=set(guesses))
+                self.assertEqual(bool(p.alternates), safe)
+                self.assertEqual("overlapping instruction at $D020" in p.warnings, not safe)
+
+    def test_unsafe_alternate_entries_still_warn(self):
+        for data in ("a9 68 60", "a9 40 60", "8d a9 80 60", "a9 60 d0 02 ea ea 60"):
+            with self.subTest(data=data):
+                prg = self.trace("bd 00 e0 bd 01 e0 60", {
+                    0xe000: "10 d0 20 d0", 0xd010: "f0 0f 60", 0xd020: data}).mem.prg
+                p = nestrace.trace_with_pointers(prg, "nrom", [])
+                self.assertFalse(p.alternates)
+                self.assertIn("overlapping instruction at $D020", p.warnings)
+
+    def test_retry_preserves_reconfirmed_pointer(self):
+        prg = self.trace("60", {0xd010: "a9 e8 60", 0xd020: "a9 e8 60"}).mem.prg
+        guesses = {0xd010, 0xd011, 0xd020, 0xd021}
+        # A bank change in the first retry exposes the second pointer again.
+        with patch.object(nestrace, "ptr_tables", side_effect=[guesses, set(), {0xd020}, set()]):
+            p = nestrace.trace_with_pointers(prg, "nrom", [])
+        self.assertEqual(p.rejected_pointers, {0xd010: 0xd011})
+        self.assertIn(0xd020, p.static)
+        self.assertIn("overlapping instruction at $D020", p.warnings)
+
+    def test_pointer_retry_cannot_lose_native_code(self):
+        prg = self.pointer_fixture()
+        baseline = nestrace.trace(prg)
+        conflict = nestrace.trace(prg, extra=[0xd010, 0xd011, 0xd020])
+        trial = nestrace.trace(prg, extra=[0xd011, 0xd020])
+        del trial.code[0xd020]
+        with patch.object(nestrace, "trace", side_effect=[baseline, conflict, trial]):
+            p = nestrace.trace_with_pointers(prg, "nrom", [])
+        self.assertFalse(p.rejected_pointers)
+        self.assertIn(0xd020, p.code)
+        self.assertIn("overlapping instruction at $D010", p.warnings)
 
     def test_bank_guess_inside_operand(self):
         # The second guessed entry at $8003 is the operand of LDA #$60.
@@ -88,6 +342,182 @@ class JumpTables(unittest.TestCase):
         self.assertEqual(p.inline_cont[0xc000], 0xc006)
         self.assertNotIn(0xc003, p.code)
         self.assertTrue(Translator(p, False).faithful)
+
+    def test_return_carry_across_page_and_independent_entry(self):
+        helper = ("85 26 84 25 68 85 21 68 85 22 85 27 a5 21 18 69 03 "
+                  "85 28 90 02 e6 27 a5 27 48 a5 28 48 60")
+        # JSR pushes $c2fe. The last argument is also an independent RTS.
+        p = self.trace("4c fc c2", {0xc2fc: "20 00 c4 02 12 60 60", 0xc400: helper},
+                       extra=[0xc301])
+        self.assertEqual(p.inline_cont, {0xc2fc: 0xc302})
+        self.assertIn(0xc301, p.code)
+        self.assertIn(0xc302, p.labels)
+        self.assertIn(0xc302, p.code)
+        self.assertNotIn(0xc2ff, p.code)
+        self.assertTrue(Translator(p, False).faithful)
+        for bad in (helper.replace("90 02", "90 01"), helper.replace("e6 27", "e6 22"),
+                    helper.replace("28", "27"), helper.replace("a5 28", "a5 21")):
+            with self.subTest(bad=bad):
+                p = self.trace("20 00 c2 ea ea ea 60", {0xc200: bad})
+                self.assertFalse(p.inline_cont)
+                self.assertIn(0xc003, p.code)
+
+    def test_register_adjusted_return(self):
+        for helper in ("68 85 16 68 85 17 a8 a5 16 18 69 02 aa 90 01 c8 98 48 8a 48 60",
+                       "68 85 12 18 69 02 a8 68 85 13 69 00 48 98 48 a0 01 b1 12 60",
+                       "68 85 12 18 69 02 a8 68 85 13 69 00 48 98 48 a5 16 48 20 00 c3 68 60"):
+            with self.subTest(helper=helper):
+                p = self.trace("20 00 c2 02 12 60", {0xc200: helper, 0xc300: "a0 02 b1 12 60"})
+                self.assertEqual(p.inline_cont, {0xc000: 0xc005})
+                self.assertNotIn(0xc003, p.code)
+                self.assertIn(0xc005, p.code)
+                self.assertFalse(p.warnings)
+
+    def test_mmc3_pair_selector_and_word_call(self):
+        write = "8c 00 04 8c 00 80 8e 01 80 8d 00 04 "
+        selector = ("8a 48 a2 10 8e 00 04 e6 20 a6 21 e6 21 ad 00 80 9d 00 01 "
+                    "98 09 08 0a aa a9 06 05 22 a8 a9 10 " + write + "c8 e8 " +
+                    write + "a9 00 85 20 68 aa 60")
+        reader = ("68 85 30 68 85 31 48 a5 30 48 a0 02 b1 30 85 32 c8 b1 30 85 33 "
+                  "a0 01 b1 30 a8 20 00 c3 20 00 c5 68 85 30 68 85 31 08 20 10 c5 "
+                  "a9 04 a2 30 20 20 c5 28 6c 30 00")
+        body = "01 00 a5 22 09 80 85 22 20 f0 c2 20 40 a0 20 00 c4 00 40 80 60"
+        data = {0xc2f0: "a0 01 d0 0c", 0xc300: selector, 0xc400: reader,
+                0xc500: "6c 32 00", 0xc510: "60", 0xc520: "18 75 00 95 00 90 02 f6 01 60",
+                0x8040: "60", 0xe040: "60"}
+        p = self.trace(body, data, "mmc3")
+        self.assertEqual(p.xbank[0xc00b], {3})
+        self.assertEqual(p.inline_cont[0xc00e], 0xc014)
+        self.assertIn(0x18040, p.dispatch[0xc500])
+        for bad in (selector.replace("c8 e8", "c8 ca"), selector.replace("05 22", "05 21")):
+            p = self.trace(body, {**data, 0xc300: bad}, "mmc3")
+            self.assertFalse(nestrace._mmc3_pair_setters(p.code, p.mem)[0])
+
+        # Lose the mapping across a call. A long leaf in the selected pair
+        # competes with a store operand in the wrong slot.
+        restore = "8a 48 a2 10 8e 00 04 e6 20 c6 21 a6 21 bc 00 01 4c 13 c3"
+        body = "01 00 a5 22 09 80 85 22 20 f0 c2 20 10 d0 20 40 a0 20 00 c6 60"
+        leaf = "60 a2 03 ca d0 fd " + "ea " * 48 + "60"
+        data = {**data, 0xc600: restore, 0x803f: "8d 20 03 60 60", 0xe03f: leaf}
+        p = self.trace(body, data, "mmc3")
+        self.assertIsNone(p.xbank[0xc00e])
+        self.assertIn(0x4a040, p.code)
+        self.assertNotIn(0x1a040, p.code)
+        explicit = self.trace(body, data, "mmc3", [0x1a040])
+        self.assertIn(0x1a040, explicit.code)
+        for change in ({0xc600: "60"}, {0xe03f: leaf.replace("d0 fd", "d0 fc")}):
+            p = self.trace(body, {**data, **change}, "mmc3")
+            self.assertNotIn(0x4a040, p.code)
+            self.assertIn(0x1a040, p.code)
+
+    def test_independent_mmc3_slots_with_cached_selector(self):
+        body = "a9 80 85 11 8d 00 80 20 00 c2 20 00 80 20 07 c2 4c 00 a0"
+        data = {
+            0xc200: "a9 00 a2 06 4c 00 c3 a9 01 a2 07 4c 00 c3",
+            0xc300: "86 10 95 20 8a 05 11 8d 00 80 b5 20 8d 01 80 60",
+            0x8000: "60", 0xa000: "60",
+        }
+        p = self.trace(body, data, "mmc3")
+        self.assertEqual(p.xbank[0xc00a], {0})
+        self.assertEqual(p.xbank[0xc010], {1})
+        self.assertTrue({0x18000, 0x2a000} <= p.code.keys())
+        # A second entry can bypass the selector. A changed reload
+        # address or a non-mode bit also invalidates the proof.
+        p = self.trace(body, data, "mmc3", extra=[0xc00a])
+        self.assertIsNone(p.xbank.get(0xc00a))
+        bad = {**data, 0xc300: data[0xc300].replace("b5 20", "b5 21")}
+        self.assertIsNone(self.trace(body, bad, "mmc3").xbank.get(0xc00a))
+        self.assertIsNone(self.trace(body.replace("a9 80", "a9 01"), data, "mmc3").xbank.get(0xc00a))
+
+    def test_inline_mmc3_pair_via_direct_jump(self):
+        body = "20 00 c2 00 00 80 20 00 c3 00 00 a0 60"
+        data = {
+            0xc200: "4c 00 c3",
+            0xc300: ("85 26 84 25 68 85 21 68 85 22 85 27 a5 21 18 69 03 "
+                     "85 28 90 02 e6 27 a5 27 48 a5 28 48 a0 01 b1 21 85 20 "
+                     "c8 b1 21 85 23 c8 b1 21 85 24 ad 00 80 48 a5 20 20 00 c4 "
+                     "a4 25 a5 26 20 00 c5 68 20 00 c4 60"),
+            0xc400: "a0 06 8c 00 80 0a 8d 01 80 09 01 c8 8c 00 80 8d 01 80 60",
+            0xc500: "6c 23 00", 0x8000: "60", 0xa000: "60",
+        }
+        p = self.trace(body, data, "mmc3")
+        self.assertEqual(p.inline_cont, {0xc000: 0xc006, 0xc006: 0xc00c})
+        self.assertEqual(set(p.dispatch[0xc500]), {0x18000, 0x2a000})
+        self.assertTrue({0x18000, 0x2a000} <= p.code.keys())
+        self.assertFalse(p.warnings)
+        for addr, bad in [(0xc400, data[0xc400].replace("09 01", "09 02")),
+                          (0xc500, "6c 24 00"), (0xc300, data[0xc300].replace("85 24", "85 20"))]:
+            with self.subTest(bad=bad):
+                p = self.trace(body, {**data, addr: bad}, "mmc3")
+                self.assertNotIn(0xc500, p.dispatch)
+                self.assertIn(0xc00c, p.code)
+
+        # A saved pair ID and matching restore allow the tracer to
+        # recover a lost slot. A known split mapping still takes priority.
+        data[0xc300] = data[0xc300].replace("68 20 00 c4 60", "85 20 68 20 00 c4 a5 20 60")
+        data.update({0x8000: "00", 0x8020: "60", 0xa020: "60"})
+        for load, expected in [("a5 77", {1}), ("a9 00", {0})]:
+            with self.subTest(load=load):
+                data[0x8010] = "a0 07 8c 00 80 " + load + " 8d 01 80 20 20 a0 60"
+                p = self.trace("20 00 c2 00 10 80 60", data, "mmc3")
+                self.assertEqual(p.xbank[0x1801a], expected)
+        data[0x8000] = "ff"
+        data[0x8010] = "a0 07 8c 00 80 a5 77 8d 01 80 20 20 a0 60"
+        p = self.trace("20 00 c2 00 10 80 60", data, "mmc3")
+        self.assertIsNone(p.xbank[0x1801a])
+
+    def test_mmc3_inline_table_through_jump_stub(self):
+        body = "20 00 c2 10 d0 20 d0 02"
+        data = {0xc200: "4c 00 c3",
+                0xc300: "0a a8 c8 68 85 10 68 85 11 b1 10 48 c8 b1 10 85 11 68 85 10 6c 10 00"}
+        p = self.trace(body, data, "mmc3")
+        self.assertEqual(p.tables[0xc000], [0xd010, 0xd020])
+        self.assertNotIn(0xc003, p.code)
+        tr = Translator(p, False)
+        self.assertIn(0xc303, tr.engine_body)
+        native = {a: lines for a, lines, _ in tr.translate()}
+        self.assertEqual(native[0xc000][-1], ("JP", 0xc200))
+        data[0xc300] = data[0xc300].replace("6c 10", "6c 20")
+        self.assertFalse(self.trace(body, data, "mmc3").engines)
+
+    def test_inline_ppu_records(self):
+        # Two-byte addresses may contain either delimiter. $FE starts
+        # another record and only a payload $FF returns to the caller.
+        direct = ("68 85 10 68 85 11 a0 01 ae 02 20 c8 b1 10 8d 06 20 "
+                  "88 b1 10 8d 06 20 c8 c8 b1 10 c8 c9 fe b0 05 8d 07 20 "
+                  "90 f4 c9 ff d0 e2 88 98 18 65 10 a8 a9 00 65 11 48 98 48 60")
+        body = "20 00 c2 ff 20 02 fe fe 21 12 ff 60"
+        p = self.trace(body, {0xc200: direct})
+        self.assertEqual(p.inline_cont, {0xc000: 0xc00b})
+        self.assertNotIn(0xc003, p.code)
+        self.assertIn(0xc00b, p.code)
+        self.assertTrue(Translator(p, False).faithful)
+        self.assertFalse(p.warnings)
+        # A mode switch may select a buffer writer with the same format.
+        queued = ("68 85 10 68 85 11 a0 01 a6 19 86 1a b1 10 c8 9d 01 04 "
+                  "b1 10 c8 9d 02 04 b1 10 c8 c9 fe b0 07 9d 03 04 e8 4c 1f c2 "
+                  "48 8a 38 e5 1a a6 1a 9d 00 04 18 65 1a 69 03 aa 68 c9 ff "
+                  "d0 cf 86 19 88 98 18 65 10 a8 a9 00 65 11 48 98 48 60")
+        switch = "a5 12 f0 03 4c 00 c3 " + queued
+        p = self.trace(body, {0xc200: switch, 0xc300: direct})
+        self.assertEqual(p.inline_cont, {0xc000: 0xc00b})
+        self.assertFalse(self.trace(body, {0xc200: switch, 0xc300: "60"}).inline_cont)
+        for bad in (direct.replace("65 11", "65 12"), direct.replace("90 f4", "90 f5")):
+            self.assertFalse(self.trace(body, {0xc200: bad}).inline_cont)
+        p = self.trace("20 00 c2 ea ea 60", {0xc200: direct})
+        self.assertFalse(p.inline_cont)
+        self.assertIn(0xc003, p.code)
+
+    def test_ppu_pointer_is_not_a_record(self):
+        direct = ("68 85 10 68 85 11 a0 01 b1 10 85 14 c8 b1 10 85 15 "
+                  "ae 02 20 a0 00 c8 b1 14 8d 06 20 88 b1 14 8d 06 20 "
+                  "c8 c8 b1 14 c8 c9 fe b0 05 8d 07 20 90 f4 c9 ff d0 e2 "
+                  "a5 10 18 69 02 85 10 a5 11 69 00 85 11 a5 11 48 a5 10 48 60")
+        p = self.trace("20 00 c2 02 d0 60", {0xc200: direct})
+        self.assertEqual(p.inline_cont, {0xc000: 0xc005})
+        self.assertIn(0xc005, p.code)
+        self.assertNotIn(0xc003, p.code)
+        self.assertFalse(p.warnings)
 
     def test_bit_branch_chain(self):
         p = self.trace("24 10 70 04 30 02 f0 00 60", {})
@@ -156,6 +586,18 @@ class JumpTables(unittest.TestCase):
         self.assertIn(("JP", 0x18308), tr.insn(0xc000)[0])
         data[0x8400] = "a9 02 f0 02 a9 03 60"
         self.assertFalse(self.trace(body, data, "mmc1").brk_services)
+
+    def test_indexed_stack_save_and_restore(self):
+        body = "a2 09 b5 0d 48 ca 10 fa 20 10 d0 a2 00 68 95 0d e8 e0 0a d0 f8 60"
+        p = self.trace(body, {})
+        self.assertEqual(p.data_stack, {0xc004, 0xc00d})
+        self.assertEqual(p.depth[0xc015], 0)
+        self.assertFalse(p.warnings)
+        for altered in (body.replace("e0 0a", "e0 09"), body.replace("95 0d", "95 0e"),
+                        body.replace("20 10 d0", "48 ea ea"), body.replace("d0 f8", "d0 f9")):
+            self.assertFalse(self.trace(altered, {}).data_stack)
+        for target in (0xc002, 0xc004, 0xc00d):
+            self.assertFalse(self.trace(body, {}, extra=[target]).data_stack)
 
     def test_counted_stack_copy(self):
         body = "a2 0c b9 60 b4 48 88 ca d0 f8 a9 06 85 00 68 85 09 68 c6 00 d0 f8 60"

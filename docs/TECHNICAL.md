@@ -62,6 +62,91 @@ the game ever branches on it. NES RAM sits at `$C000`. ROM data is read through 
 - The NMI pushes a 3-byte frame. Its PC bytes are zero, because the
   interrupted 6502 PC isn't known.
 
+**Overlapping instructions**
+
+Some games branch into an operand to select a different instruction.
+For example, the bytes `CD A9 01` execute `CMP $01A9` from the first byte
+or `LDA #1` from the second. The translator emits both instructions and
+jumps over the alternate entry after the compare. It checks that both
+paths rejoin at the same traced address and rechecks any branch that
+looked unconditional when only one path was known. An overlap warning
+still calls for checking the entry point, active bank and source table.
+
+Some routines pop the caller's return address and read a literal word
+after the JSR. The tracer checks that the routine copies both bytes to a
+separate zero-page pair, adds three to the stacked PC with carry, and
+jumps through that adjusted PC. Execution resumes after the word. A jump
+through the copied value still qualifies for dispatcher analysis.
+
+An inferred entry inside a JSR operand can coexist with the call when
+both paths rejoin after the instruction. The tracer checks a fixed-ROM
+callee for ordinary returns on every path, allowing up to 32 instructions
+and forward branches. Nested calls and stack manipulation fail this check.
+
+Packed data can look like a long series of 6502 branches. When testing
+direct and RTS-style word tables, the tracer normally follows up to 64
+instructions. For fixed ROM targets, if all 64 are contiguous two-byte
+instructions and at least 16 branches are pending, the walk must finish
+within 256 instructions. This checks the branches without changing the
+table length or shifting neighboring targets by one byte. Switchable
+banks, explicit entries and direct control flow bypass this extra check.
+For packed data in either type of bank, a separate check examines a
+pending backward branch at the start of the guess or just after a JSR.
+If the next 64 bytes use at most three distinct values and the branch
+lands on a JAM or a transfer into PPU registers in the same mapping,
+the tracer rejects that speculative target. The remaining table entries
+keep their original addresses.
+
+The MMC3 tracer also recognizes a helper that saves the previous PRG pair,
+converts Y to an even bank number, and writes consecutive banks to R6
+and R7. It checks the selector writes, mode updates and bank identifier
+before using an immediate selector for the next call. A related routine
+reads a pair number and destination word after JSR, calls through the
+word and advances the saved return PC by four. The tracer records that
+destination in the selected slot and resumes after the three data bytes.
+
+When two guessed pointers compete for the same bytes, the tracer checks
+the guesses again after tracing the table. It retries without entries that
+could not be compiled because they overlapped another instruction. The
+retry must preserve the decoded instructions, control flow and bank
+selection and introduce no new warnings. The final code map must also
+rule out the discarded guesses. `report.txt` lists each rejected pointer
+and the instruction that blocked it. Entries from files or runtime
+discovery and targets reached by other code keep their diagnostics.
+If the retry rediscovers a pointer, the tracer keeps it and tests the
+remaining guesses again.
+
+Sometimes both entry points already have native code. When one came
+from an inferred table, the tracer checks each successor and the stack
+depth at both entries. A conditional branch needs a traced destination
+and fallthrough. An embedded `RTS` must be a plain return. The build
+report lists verified pairs under `native alternate entries`. The two
+addresses remain independently reachable.
+
+If both addresses came from tables, the outer instruction also needs a
+straight-line path from a separate instruction outside the guessed entries.
+The tracer accepts direct stores to mapped PRG RAM and supported MMC3
+registers when the next instruction stays mapped. Writes to MMC3 bank
+registers require fixed code with no detected PRG mode 1 selection.
+The shared continuation reads flags from whichever path ran. For example,
+`8D C9 FD` executes `STA $FDC9` from the first byte or `CMP #$FD` from
+the second. A following `BNE` uses the incoming zero flag after the store
+and the comparison result after the compare.
+
+**Interpreter coverage for untraced jumps**
+
+The interpreter handles the seven additional opcode forms without
+expanding speculative tracing. For AHX, TAS, SHX and SHY it masks the
+source with the unindexed address high byte plus one. On page crossing,
+the masked value also replaces the write address high byte. TAS sets
+the 6502 stack pointer to `A & X` before applying the mask.
+
+XAA computes `(A | $EE) & X & immediate`. LXA loads both A and X with
+`(A | $EE) & immediate`. This model matches the
+[NES 6502 single-step tests](https://github.com/SingleStepTests/ProcessorTests/tree/main/nes6502).
+The result can vary on hardware. The runtime keeps JAM opcodes as stops.
+Builds with `--no-interp` keep the original diagnostics for missing targets.
+
 **Computed jumps:**
 - The tracer finds jump-table dispatchers that pop their return address
   (`JSR` + inline `.word` list).
@@ -94,6 +179,17 @@ the game ever branches on it. NES RAM sits at `$C000`. ROM data is read through 
   from the fixed bank, such tables are walked in the bank the analysis
   found. When that isn't known, they are walked in each bank and the banks
   where they hold code are kept.
+- Some routines take arguments immediately after `JSR`. The tracer recognises
+  routines that pull the return address, add a fixed length with carry and
+  push both bytes back. It resumes after the arguments and keeps the original
+  return address on the emulated stack for the routine to read. A separate
+  entry point can still reach code inside the argument bytes.
+- For recognised PPU update routines, the tracer distinguishes a two-byte
+  pointer from a list of updates following the call. Each update starts
+  with two address bytes. In its payload, `$FE` starts the next update
+  and `$FF` ends the list. The scan stops at an unknown bank boundary
+  or an index wrap. When a flag selects buffered or direct writes, both
+  routines must agree on the argument format.
 - What the tracer still misses (say, a table pointer kept in RAM per level)
   stops the game with the address and bank. `make run` (on a stop) and
   `make discover` add it to `entries/entries.<sha1>.txt`, which the next build
@@ -107,6 +203,16 @@ the game ever branches on it. NES RAM sits at `$C000`. ROM data is read through 
   fixed code calling either) gets the right bank. Where the other slot isn't
   known, it is assumed to hold the other half of a 16K pair, as games that
   switch 16K at a time map them.
+- For games that cache the selected bank in zero page, the tracer
+  recognises a fixed-bank helper that loads A with a bank and X with
+  R6 or R7. It checks the mode initialisation, cache reload and mapper
+  writes before using the result for an immediately following call or
+  jump. A second entry into that instruction prevents this inference.
+- Some fixed-bank helpers read a bank number and a little-endian address
+  after `JSR`. When the helper selects a 16K pair through R6 and R7 and
+  jumps through that address, the tracer adds the destination in the
+  matching 8K bank. It also recognises a direct `JMP` to an indexed
+  inline word-table dispatcher.
 - The analysis also tracks the last `$8000` write and the bytes a routine
   pushed, so a switch routine that reads its caller's `PHA` back with
   `TSX / LDA $0102,X` still resolves.
@@ -202,7 +308,10 @@ original test ROMs:
 - `stacktest`: `PHA`/`PHA`/`RTS` through split and word tables (also inside the
   NMI), `JMP (ptr)` tables, `TSX` reads of pushed bytes and of `JSR` return
   addresses, `TSX`/`TXS` save and restore, `PHP`/`PLP` status bytes, return-frame
-  drops with a faithful stack, and an inline jump-table engine. It shows a green
+  drops with a faithful stack, an inline jump-table engine, a comparison
+  operand that doubles as a load, and a table that selects between a load
+  and a return in its operand, plus a subroutine that reads three inline
+  bytes and returns past them. It shows a green
   backdrop when every check passes and red otherwise.
 - `uxtest` (UxROM, CHR RAM): calls from the fixed bank into the same address
   in each bank, reads of the switchable half from fixed and banked code, a
@@ -247,7 +356,7 @@ These are reported in `report.txt` where detectable:
   are missing from the lookup list and stop the game at run time. The report
   says `RTS dispatch with unknown targets` for the `RTS` case.
 - Not supported:
-  - Routines that read inline data after their `JSR` and return past it.
+  - Unrecognised routines that compute variable lengths for inline arguments.
   - `TXS` to an unrelated value inside a routine. Z80 return frames don't move;
     the report warns about it.
 - Multi-bank code: a call within a bank is a plain `CALL`/`RET`; a call into

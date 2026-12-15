@@ -393,6 +393,44 @@ tests:
         stx res
         ldx #14
         jsr check
+
+        ldx #0                  ; 15: CMP sets Z, STA preserves the LDA flags
+        jsr select_entry
+        cmp #1
+        bne @bad15
+        ldx #2
+        jsr select_entry
+        sta $E000               ; disable IRQ again before enabling rendering
+        cmp #2
+        beq @ok15
+@bad15: ldx #15
+        jmp fail
+@ok15:  rts
+
+select_entry:
+        lda entries,x
+        sta jptr
+        lda entries+1,x
+        sta jptr+1
+        lda #$FD
+        jsr call_entry
+        rts
+call_entry:
+        jmp (jptr)
+entries:
+        .word via_compare, via_store
+via_compare:
+        bne compare
+        rts
+via_store:
+        .byte $8D               ; STA $FDC9 selects MMC3 IRQ enable
+compare:
+        cmp #$FD
+        bne @different
+        lda #1
+        rts
+@different:
+        lda #2
         rts
 
 ; palette, rows of tiles from the CHR banks; backdrop by result

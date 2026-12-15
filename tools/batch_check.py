@@ -11,6 +11,7 @@ import sys
 import tempfile
 
 import nestrace
+from nes2msxtr import INTERP_OPS
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "sourcerom"
@@ -140,6 +141,28 @@ def update_readme(rows, readme):
     readme.write_text(before + START + "\n" + "\n".join(lines) + "\n" + END + after)
 
 
+def opcode_diagnostics(warnings):
+    """Keep distinct trace paths but match jumps by full banked address."""
+    jumps = {int(m[1], 16) for w in warnings if (m := re.match(r"jump to \$([0-9A-F]+),", w))}
+    for w in warnings:
+        m = re.fullmatch(r"invalid opcode (\$[0-9A-F]{2}) at (\$[0-9A-F]+) \(path from (\$[0-9A-F]+)\)", w)
+        if not m: continue
+        byte, addr, start = m.groups()
+        op, pc = int(byte[1:], 16), int(addr[1:], 16)
+        mnemonic, mode = INTERP_OPS.get(op, ("JAM", None))
+        if mode is None:
+            reason = "CPU halt"
+        elif (pc & 0xffff) + nestrace.MODES[mode] > 0x10000:
+            reason = "Instruction crosses $FFFF"
+        elif op not in nestrace.OPS:
+            reason = "Interpreter-only opcode"
+        elif op in nestrace.UNOFFICIAL:
+            reason = "Guarded unofficial opcode"
+        else:
+            reason = "Check address mapping"
+        yield addr, start, byte, mnemonic, reason, "yes" if pc in jumps else "no"
+
+
 def reports(results):
     rows = sorted(results, key=lambda r: r["name"].casefold())
     if not rows: raise ValueError("No .nes files found")
@@ -177,6 +200,9 @@ def reports(results):
     table("warnings-by-type", "Category,Warnings,ROM files", summary)
     warnings.sort(key=lambda w: (-counts[w[2]], w[2]))
     table("batch-warnings", "ROM,Mapper ID,Category,Warning", warnings)
+    opcodes = [(r["name"], r["mapper"], *detail) for r in rows
+               for detail in opcode_diagnostics(r["warnings"])]
+    table("opcode-diagnostics", "ROM,Mapper ID,Address,Path start,Byte,Mnemonic,Reason,Untraced jump", opcodes)
     table("marked-headers", "ROM,Signature,Raw mapper,Estimated mapper,Build result", marked)
     folders = sorted(set(map(folder, rows)), key=lambda s: (s != "Top level", s))
     missing_rows = []
@@ -196,6 +222,16 @@ def reports(results):
               "", "| Category | Warnings | Files |", "|---|---:|---:|"]
     for label, count, files in summary:
         lines.append(f"| {label} | {count} | {files} |")
+    if opcodes:
+        shared = {(row[0], row[2]) for row in opcodes if row[-1] == "yes"}
+        lines += ["", "## Invalid opcodes", "",
+                  f"[Trace paths](opcode-diagnostics.csv) share {len(shared)} distinct ROM and address pairs "
+                  "with untraced jumps. Check the source of each jump and the active bank first. "
+                  "A byte may be data even when it has an instruction mnemonic. "
+                  "Interpreter support alone does not confirm execution.", "",
+                  "| Reason | Warnings |", "|---|---:|"]
+        for reason, count in Counter(row[-2] for row in opcodes).most_common():
+            lines.append(f"| {reason} | {count} |")
     lines += ["", "## Runtime fallbacks", "",
               f"{len(fallbacks):,} diagnostics across {len({r[0] for r in fallbacks}):,} builds. "
               "The translator records the original addresses in `fallbacks.txt` alongside each build report. "

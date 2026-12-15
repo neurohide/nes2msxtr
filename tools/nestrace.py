@@ -19,8 +19,9 @@ targets of computed jumps that were only seen at run time):
             inline .word table that follows each JSR to them)
   inline    routines that pop their return address, read the zero-terminated
             data that follows each JSR to them and JMP (ptr) past it
-  inline_fixed  routine -> n: routines that move their return address past
-            the n bytes that follow each JSR to them (TSX, STA $0101,X)
+  inline_fixed  routine -> n: routines that advance the stacked return
+            address past the n data bytes that follow each JSR to them
+  inline_records  routines returning past a sequence of PPU updates
   inline_cont  JSR site -> where such a call continues (after the data)
   tables    JSR-site -> [case addresses]
   pushed    return addresses (+ 1) pushed by hand with LDA #imm / PHA
@@ -32,6 +33,7 @@ targets of computed jumps that were only seen at run time):
             that isn't its own (None: not known)
   nmi_body  code of the NMI handler itself (not the routines it calls)
   mem       the Mem of the image
+  blocked_entries  untraced extra entries blocked by an instruction in their operand
   warnings  list of strings
 """
 
@@ -217,7 +219,215 @@ def _unofficial_fallthrough(a, previous, decode, mem):
     return following is not None and following[1] in ("RTI", "RTS")
 
 
-def trace(prg, kind="nrom", extra=()):
+def _straight(mem, a, insn):
+    """Single successor, without stack accesses or potential mapper writes."""
+    _, op, mode, arg = insn
+    if mem.rd(a) in UNOFFICIAL + UNOFFICIAL_FLOW or mode == "rel" or op in ENDS_FLOW: return False
+    if op in ("JSR", "PHA", "PLA", "PHP", "PLP", "TSX", "TXS"): return False
+    # Expansion space and optional cartridge RAM may be unmapped.
+    if mode == "abs" and 0x4020 <= arg < 0x8000: return False
+    if op in ("STA", "STX", "STY", "INC", "DEC", "ASL", "LSR", "ROL", "ROR"):
+        return mode not in ("izx", "izy") and (arg is None or arg < 0x7F00)
+    return True
+
+
+def _return_body(code, mem, t):
+    """Look through one direct JMP and up to four register saves."""
+    if t in code and code[t][1:3] == ("JMP", "abs"):
+        t = mem.at(t, code[t][3])
+    for _ in range(4):
+        if t not in code or code[t][1] not in ("STA", "STX", "STY") or code[t][2] != "zp":
+            break
+        t = nxt(t, 2)
+    return t
+
+
+def _ops(code, pc, count):
+    """Read a short sequence of already decoded instructions."""
+    seq = []
+    for _ in range(count):
+        if pc not in code: break
+        n, op, mode, arg = code[pc]
+        seq.append(op if mode == "imp" else (op, mode, arg))
+        pc = nxt(pc, n)
+    return seq
+
+
+def _adjusted_return(code, start, mem):
+    """Recognize a pulled JSR return PC pushed back as PC + constant."""
+    # Demand the complete carry path and both pushes, including the
+    # register or scratch byte used for L.
+    seq = _ops(code, start, 15)
+    if len(seq) < 11 or seq[0] != "PLA": return None
+
+    def operand(i, op, mode):
+        if i < len(seq) and seq[i][:2] == (op, mode): return seq[i][2]
+
+    lo = operand(1, "STA", "zp")
+    if lo is None or lo == 255: return None
+    high = ("STA", "zp", lo + 1)
+    # Bank selectors add to L while H is still on the stack. PLA
+    # preserves carry. Require an actual read via the original PC,
+    # either here or in the helper called after saving the old bank.
+    size = operand(3, "ADC", "imm")
+    if size and seq[2] == "CLC" and seq[4:11] == [
+            "TAY", "PLA", high, ("ADC", "imm", 0), "PHA", "TYA", "PHA"]:
+        if seq[11:13] == [("LDY", "imm", 1), ("LDA", "izy", lo)]: return size
+        reader = operand(13, "JSR", "abs")
+        if reader is not None and operand(11, "LDA", "zp") is not None and seq[12] == "PHA":
+            t = mem.at(start, reader)
+            if _ops(code, t, 2) == [("LDY", "imm", size), ("LDA", "izy", lo)]:
+                return size
+    if seq[2:4] != ["PLA", high]: return None
+    size = operand(7, "ADC", "imm")
+    if not size or seq[5:7] != [("LDA", "zp", lo), "CLC"]: return None
+    # Save H in Y or zero page and increment it only on carry.
+    if seq[4] == "TAY" and seq[8:15] == [
+            "TAX", ("BCC", "rel", 1), "INY", "TYA", "PHA", "TXA", "PHA"]:
+        return size
+    h, l = operand(4, "STA", "zp"), operand(8, "STA", "zp")
+    if h is None or l is None or len({lo, lo + 1, h, l}) != 4: return None
+    if seq[9:15] == [("BCC", "rel", 2), ("INC", "zp", h), ("LDA", "zp", h),
+                     "PHA", ("LDA", "zp", l), "PHA"]:
+        return size
+
+
+def _mmc3_inline_jump(code, mem, t):
+    """Return the indirect jump and optional saved-bank address for a
+    fixed-bank routine reading bank, low, high after JSR."""
+    start = _return_body(code, mem, t)
+    if start is None or not 0xC000 <= start <= 0xFFFF: return None
+    seq = _ops(code, start, 36)
+    if len(seq) < 31 or _adjusted_return(code, start, mem) != 3: return None
+    if seq[17][:2] != ("STA", "zp") or seq[20][:2] != ("STA", "zp"): return None
+    lo, bank, ptr = seq[1][2], seq[17][2], seq[20][2]
+    if len({lo, lo + 1, ptr, ptr + 1, bank}) != 5: return None
+    if seq[15:24] != [
+            ("LDY", "imm", 1), ("LDA", "izy", lo), ("STA", "zp", bank),
+            "INY", ("LDA", "izy", lo), ("STA", "zp", ptr),
+            "INY", ("LDA", "izy", lo), ("STA", "zp", ptr + 1)]:
+        return None
+    if seq[24][:2] != ("LDA", "abs") or seq[25:27] != ["PHA", ("LDA", "zp", bank)]: return None
+    if seq[27][:2] != ("JSR", "abs") or seq[30][:2] != ("JSR", "abs"): return None
+    if seq[28][:2] != ("LDY", "zp") or seq[29][:2] != ("LDA", "zp"): return None
+    select, jump = seq[27][2], seq[30][2]
+    if code.get(jump) != (3, "JMP", "ind", ptr): return None
+    # Verify both MMC3 register writes before interpreting the bank
+    # byte as a 16K pair. Some selectors also save R6 in RAM.
+    ops = _ops(code, select, 12)
+    if ops[:1] != [("LDY", "imm", 6)]: return None
+    if len(ops) == 12 and ops[1][:2] == ("STY", "abs") and ops[1][2] < 0x800:
+        scratch = ops[1][2]
+        if scratch in (ptr, ptr + 1): return None
+        if ops[9:] != [("LDA", "imm", 0), ("STA", "abs", scratch), "RTS"]: return None
+        ops = ops[:1] + ops[2:9] + ["RTS"]
+    if ops[1:9] == [("STY", "abs", 0x8000), ("ASL", "acc", None), ("STA", "abs", 0x8001),
+                    ("ORA", "imm", 1), "INY", ("STY", "abs", 0x8000),
+                    ("STA", "abs", 0x8001), "RTS"]:
+        # Some games store the pair number in the ROM itself and
+        # restore the previous pair through the same selector.
+        restore = [("STA", "zp", bank), "PLA", ("JSR", "abs", select), ("LDA", "zp", bank), "RTS"]
+        return jump, seq[24][2] if seq[31:] == restore else None
+
+
+def _ppu_args(code, t):
+    """Recognise two PPU update readers. Return 2 for an inline pointer,
+    or 'records' for address/data records ending with $FE or $FF."""
+    if t not in code: return None
+
+    def reader(start):
+        if code.get(start) != (1, "PLA", "imp", None): return None
+        seq = _ops(code, start, 62)
+        if len(seq) < 33 or seq[1][:2] != ("STA", "zp"): return None
+        p = seq[1][2]
+        if p == 255 or seq[2:5] != ["PLA", ("STA", "zp", p + 1), ("LDY", "imm", 1)]:
+            return None
+        load = ("LDA", "izy", p)
+        if seq[5] == load:
+            # The data is elsewhere. Both bytes of the pointer are
+            # read, and the stacked PC is advanced by exactly two.
+            if seq[6][:2] != ("STA", "zp"): return None
+            q = seq[6][2]
+            if abs(q - p) < 2 or seq[7:10] != ["INY", load, ("STA", "zp", q + 1)]: return None
+            tail = [("LDA", "zp", p), "CLC", ("ADC", "imm", 2), ("STA", "zp", p),
+                    ("LDA", "zp", p + 1), ("ADC", "imm", 0), ("STA", "zp", p + 1),
+                    ("LDA", "zp", p + 1), "PHA", ("LDA", "zp", p), "PHA", "RTS"]
+            for i in (28, 46):
+                if seq[i:i+12] != tail or ("LDA", "izy", q) not in seq[10:i]: continue
+                # The copy loop may branch backwards, but may not
+                # escape the reader or overwrite the saved PC.
+                a, loop = start + 17, set()
+                for _ in seq[10:i]:
+                    if a not in code: return None
+                    loop.add(a)
+                    a = nxt(a, code[a][0])
+                for pc in loop:
+                    _, m, mode, arg = code[pc]
+                    if m == "JMP" and mode == "abs" and (pc & ~0xFFFF | arg) in loop: continue
+                    if m in ENDS_FLOW or m == "JSR" or m in ("PLP", "PHP", "TXS"): return None
+                    if mode == "rel" and branch_target(pc, arg) not in loop: return None
+                    if mode == "zp" and m in ("STA", "STX", "STY", "INC", "DEC") and arg in (p, p + 1): return None
+                return 2
+            return None
+
+        # Direct PPU writes or queued writes to a RAM buffer. Verify
+        # the two address reads, payload loop and both delimiters.
+        if seq[5] == ("LDX", "abs", 0x2002):
+            addr = ("STA", "abs", 0x2006)
+            if seq[6:17] != ["INY", load, addr, "DEY", load, addr, "INY", "INY",
+                             load, "INY", ("CMP", "imm", 0xFE)]: return None
+            if seq[17:22] not in (
+                    [("BCS", "rel", 5), ("STA", "abs", 0x2007), ("BCC", "rel", 0xF4),
+                     ("CMP", "imm", 0xFF), ("BNE", "rel", 0xE2)],
+                    [("BCS", "rel", 6), ("STA", "abs", 0x2007), ("JMP", "abs", (start + 25) & 0xFFFF),
+                     ("CMP", "imm", 0xFF), ("BNE", "rel", 0xE1)]): return None
+            i = 22
+        elif seq[5][:2] == ("LDX", "zp") and seq[6][:2] == ("STX", "zp") and seq[9][:2] == ("STA", "abx"):
+            index, saved, buf = seq[5][2], seq[6][2], seq[9][2] - 1
+            if len({index, saved, p, p + 1}) != 4: return None
+            if seq[7:34] != [
+                    load, "INY", ("STA", "abx", buf + 1), load, "INY", ("STA", "abx", buf + 2),
+                    load, "INY", ("CMP", "imm", 0xFE), ("BCS", "rel", 7),
+                    ("STA", "abx", buf + 3), "INX", ("JMP", "abs", (start + 24) & 0xFFFF),
+                    "PHA", "TXA", "SEC", ("SBC", "zp", saved), ("LDX", "zp", saved),
+                    ("STA", "abx", buf), "CLC", ("ADC", "zp", saved), ("ADC", "imm", 3),
+                    "TAX", "PLA", ("CMP", "imm", 0xFF), ("BNE", "rel", 0xCF), ("STX", "zp", index)]:
+                return None
+            i = 34
+        else:
+            return None
+        if seq[i:i+11] == ["DEY", "TYA", "CLC", ("ADC", "zp", p), "TAY", ("LDA", "imm", 0),
+                           ("ADC", "zp", p + 1), "PHA", "TYA", "PHA", "RTS"]:
+            return "records"
+
+    # A mode flag can select direct or buffered writes. Both paths
+    # must agree on what follows the call.
+    if code[t][1:3] == ("LDA", "zp") and code.get(t + 2) == (2, "BEQ", "rel", 3) and \
+            code.get(t + 4, ())[1:3] == ("JMP", "abs"):
+        size = reader(t + 7)
+        other = code[t + 4][3]
+        if size and other >= 0xC000 and reader(other) == size: return size
+        return None
+    return reader(t)
+
+
+def _ppu_end(mem, site):
+    # Y starts at 1 relative to the stacked PC (site+2). Do not
+    # speculate across a switchable slot or an 8-bit index wrap.
+    header = 2
+    for y in range(1, 256):
+        a = site + 2 + y
+        if (site & 0xFFFF) + 3 + y > 0xFFFF or mem.slot(site & 0xFFFF) != mem.slot((a + 1) & 0xFFFF):
+            return None
+        if header:
+            header -= 1
+        elif mem.rd(a) == 0xFE:
+            header = 2
+        elif mem.rd(a) == 0xFF:
+            return a + 1
+
+
+def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
     """prg: NROM 16K/32K image mapped at $8000 (16K is mirrored), or a
     UxROM / MMC3 image."""
     global _SLOT
@@ -261,6 +471,7 @@ def trace(prg, kind="nrom", extra=()):
     P.mem = mem
     P.xbank, P.dbank = {}, {}
     P.ramcode = {}      # NES RAM address -> the ROM code copied there
+    pair_hints = {}
 
     def targets(site, t):
         """JSR/JMP operand t at site -> addresses to trace"""
@@ -277,6 +488,15 @@ def trace(prg, kind="nrom", extra=()):
             for b in range(n):
                 v = mem.banked(t, b)
                 if call_candidate(v): out.append(v)
+            leaf = pair_hints.get(site)
+            if leaf is not None and leaf & 0xffff == t:
+                # An absolute store to RAM followed by RTS can look like
+                # JSR $60xx starting one byte late. Keep independent roots.
+                out = [v for v in out if v in entries or not (
+                    mem.bank(v) % 2 != mem.slot(t) and rd(v - 1) == 0x8d
+                    and rd(v) == 0x20 and rd(v + 1) < 8 and rd(v + 2) == 0x60
+                    and not inrom(mem.at(v, rw(v + 1))))]
+                if leaf not in out: out.append(leaf)
             return out
         return [mem.banked(t, b) for b in sorted(bk)]
     P.nmis = []
@@ -315,11 +535,17 @@ def trace(prg, kind="nrom", extra=()):
 
     P.engines, P.tables = set(), {}
     P.inline, P.inline_fixed, P.inline_cont = set(), {}, {}
+    P.inline_records = set()
     streams = {}
+    word_readers = set()
+    pair_readers = {}
 
     def data_end(site):
         """Return the continuation past fixed data or an inline command stream."""
         target = mem.at(site, rw(site + 1))
+        if target in word_readers: return canon(site + 5)
+        if target in pair_readers: return canon(site + 6)
+        if target in P.inline_records: return _ppu_end(mem, site)
         n = P.inline_fixed.get(target)
         if n is not None: return canon(site + 3 + n)
         end, operands = streams.get(target, (0, ()))
@@ -416,8 +642,11 @@ def trace(prg, kind="nrom", extra=()):
                     targets += (mem.banked(callback, 0) if callback < 0xc000 else callback,)
         return targets
 
-    def run(entries):
-        code, labels, calls, warns = {}, set(), set(), []
+    def run(entries, joins):
+        code, labels, calls, warns = {}, set(joins), set(), []
+        P.blocked_entries = {}
+        P.pointer_pairs = {}     # both starts already decoded, verify after stack analysis
+        fallthrough = set()      # conflicts reached along a real instruction path
         P.inline_cont = {}
         P.brk_services = {}
         P.ind_call = set()  # JMP (ind) used as JSR: see below
@@ -425,7 +654,7 @@ def trace(prg, kind="nrom", extra=()):
         soft = set()     # reached by falling through a skip's operand
         unoff = set()    # where an unofficial opcode may be decoded
         nofall = set()   # branches that are always taken
-        skips = set()    # BIT instructions that hide the next instruction
+        skips = set()    # instructions with another entry in their operand
         tbl = set()      # ROM addresses read as data (LDA table,Y ...)
         work = list(entries)
         entries = set(entries)
@@ -447,6 +676,31 @@ def trace(prg, kind="nrom", extra=()):
         def operand(t):
             return any(b in code and b + code[b][0] > t and code[b][1] not in SKIPS
                        for b in (t - 1, t - 2))
+
+        def reached_linearly(pc):
+            # Two inferred starts alone aren't evidence. Walk back through
+            # consecutive guesses to a separately traced predecessor.
+            while pc in inferred:
+                prev = [b for b in range(pc - 3, pc) if b in code and nxt(b, code[b][0]) == pc]
+                if len(prev) != 1: return False
+                pc = prev[0]
+                if (pc in spec_starts or pc in nofall or operand(pc)
+                        or not _straight(mem, pc, code[pc])): return False
+            return True
+
+        def joined_skip(a, insn, hidden):
+            # For example, CD A9 01 is CMP $01A9 or LDA #1. Both paths
+            # must reach exactly the same traced instruction. Table and
+            # dispatch entries are added to labels only after run().
+            t = nxt(a, 1)
+            if hidden != [t] or a in spec_starts or t in spec_starts: return False
+            # A guessed pointer can itself be in the middle of a third
+            # instruction. Don't promote it into a new native path.
+            if operand(a) or (a in P.extra and a not in calls): return False
+            if t not in labels and t not in entries: return False
+            end = nxt(a, insn[0])
+            return (end in code and nxt(t, code[t][0]) == end
+                    and _straight(mem, a, insn) and _straight(mem, t, code[t]))
 
         def weak_entry(t, call):
             # MMC3 can map the same physical bytes into either 8K slot.
@@ -498,9 +752,13 @@ def trace(prg, kind="nrom", extra=()):
                 # code; skips are collected below and the translator jumps
                 # past them.
                 inner = [canon(a + i) for i in range(1, n) if canon(a + i) in code]
-                if m not in SKIPS and any(code[x][1] not in SKIPS and x not in soft for x in inner):
-                    if a != start or start not in spec_starts: warns.append(f"overlapping instruction at ${a:04X}")
-                    break
+                if inner and m not in SKIPS:
+                    conflict = next((x for x in inner if code[x][1] not in SKIPS and x not in soft), None)
+                    if conflict is not None and not joined_skip(a, d, inner):
+                        if a != start: fallthrough.add(a)
+                        elif a in P.extra: P.blocked_entries[a] = conflict
+                        if a != start or start not in spec_starts: warns.append(f"overlapping instruction at ${a:04X}")
+                        break
                 code[a] = d
                 if mem.full and m in ("STA", "STX", "STY", "INC", "DEC", "ASL", "LSR", "ROL", "ROR") \
                         and mode in ("abs", "abx", "aby") and arg >= 0x8000:
@@ -580,20 +838,33 @@ def trace(prg, kind="nrom", extra=()):
                     imm = arg
                 elif m not in ("STA", "STX", "STY") or a in labels or a in entries:
                     imm = None
-                if m == "JSR" and (mem.at(a, arg) in P.inline or mem.at(a, arg) in P.inline_fixed):
+                if m == "JSR" and (mem.at(a, arg) in P.inline or mem.at(a, arg) in P.inline_fixed
+                                   or mem.at(a, arg) in P.inline_records):
                     c = data_end(a)
                     if c is not None:
                         P.inline_cont[a] = c; labels.add(c); work.append(c)
-                    break
+                    if c is not None or mem.at(a, arg) not in P.inline_records: break
                 a = nxt(a, n)
                 if m == "JSR" and mem.at(a, arg) in P.engines: break   # inline table follows
-        # found in either order: the BIT first, or the hidden instruction first
+        # Either path may have been traced first. Mark the join as an entry
+        # so the translator cannot fuse flags across the alternate path.
         for a, (n, m, _, _) in code.items():
             hidden = [canon(a + i) for i in range(1, n) if canon(a + i) in code]
             if not hidden: continue
-            if m in SKIPS: skips.add(a); labels.add(a + n)
+            if m in SKIPS or joined_skip(a, code[a], hidden):
+                skips.add(a)
+                labels.add(nxt(a, n))
             elif any(code[x][1] not in SKIPS and x not in soft for x in hidden):
-                warns.append(f"overlapping instruction at ${a:04X}")
+                t = hidden[0]
+                if (len(hidden) == 1 and not operand(a)
+                        and a not in spec_starts and t not in spec_starts
+                        and ((a in inferred and t not in P.extra and t in labels)
+                             or (t in inferred and a not in P.extra)
+                             or (a in inferred and t in inferred and reached_linearly(a)))):
+                    P.pointer_pairs[a] = t
+                else:
+                    warns.append(f"overlapping instruction at ${a:04X}")
+        for a in fallthrough: P.blocked_entries.pop(a, None)
         P.nofall, P.skips = nofall, skips
         return code, labels, calls, warns
 
@@ -620,7 +891,33 @@ def trace(prg, kind="nrom", extra=()):
                     return arg, operands
             a = nxt(a, n)
 
+    def reads_inline_word(code, t):
+        """Copy a literal word and jump to stacked PC + 3, not to the word."""
+        seq = _ops(code, t, 20)
+        if len(seq) != 20 or seq[0][:2] != ("STA", "abs"): return False
+        if seq[2][:2] != ("STA", "zp") or seq[7][:2] != ("STA", "zp"): return False
+        save, pc, dest = seq[0][2], seq[2][2], seq[7][2]
+        if abs(pc - dest) < 2 or not 0x100 <= save < 0x200: return False
+        return seq == [
+            ("STA", "abs", save), "PLA", ("STA", "zp", pc), "PLA", ("STA", "zp", pc + 1),
+            ("LDY", "imm", 1), ("LDA", "izy", pc), ("STA", "zp", dest), "INY",
+            ("LDA", "izy", pc), ("STA", "zp", dest + 1),
+            "SEC", "TYA", ("ADC", "zp", pc), ("STA", "zp", pc),
+            ("LDA", "zp", pc + 1), ("ADC", "imm", 0), ("STA", "zp", pc + 1),
+            ("LDA", "abs", save), ("JMP", "ind", pc)]
+
     def is_engine(code, t):
+        # A fixed-bank JMP stub can forward the caller's stacked PC to
+        # a word-table dispatcher. Verify the index and both pointer reads.
+        if mem.mmc3 and t in code and code[t][1:3] == ("JMP", "abs"):
+            body = _ops(code, mem.at(t, code[t][3]), 15)
+            if len(body) != 15 or body[4][:2] != ("STA", "zp"): return False
+            ptr = body[4][2]
+            return body == [
+                ("ASL", "acc", None), "TAY", "INY", "PLA", ("STA", "zp", ptr),
+                "PLA", ("STA", "zp", ptr + 1), ("LDA", "izy", ptr), "PHA", "INY",
+                ("LDA", "izy", ptr), ("STA", "zp", ptr + 1), "PLA", ("STA", "zp", ptr),
+                ("JMP", "ind", ptr)]
         a, pla, balance = t, 0, 0
         for i in range(36):
             if a not in code: return False
@@ -666,6 +963,12 @@ def trace(prg, kind="nrom", extra=()):
         """TSX, then LDA #n ... STA $0101,X (or $0103,X inside a helper the
         routine calls): the return address is moved past n inline bytes.
         -> n, or None"""
+        # A routine can save registers in zero page before consuming
+        # the caller's return PC. Don't look through branches or pushes.
+        a = _return_body(code, mem, t)
+        if a in code and code[a][1] == "PLA":
+            size = _adjusted_return(code, a, mem)
+            if size: return size
         a, tsx, imm, back = t, False, None, None
         for _ in range(64):
             if a not in code: return None
@@ -711,7 +1014,21 @@ def trace(prg, kind="nrom", extra=()):
     while True:
         extra = [w for tg in P.tables.values() for w in tg]
         extra += [w for tg in P.dispatch.values() for w in tg]
-        code, labels, calls, warns = run(entries + extra + sorted(P.pushed))
+        starts = entries + extra + sorted(P.pushed)
+        joins = set()
+        while True:
+            code, labels, calls, warns = run(starts, joins)
+            # A load traced first may have made a branch look unconditional
+            # before the other path reached it. Recheck with the join known.
+            retry = set()
+            for a in P.skips:
+                if code[a][1] in SKIPS: continue
+                t = end = nxt(a, code[a][0])
+                while t in code and code[t][1] in ("STA", "STX", "STY"):
+                    t = nxt(t, code[t][0])
+                if t in P.nofall: retry.add(end)
+            if retry <= joins: break
+            joins.update(retry)
         # LDA #>ret / PHA / LDA #<ret / PHA: a return address pushed by hand
         # (JMP (ptr) as a call); the RTS that pulls it goes to ret + 1
         pushed = set()
@@ -725,11 +1042,24 @@ def trace(prg, kind="nrom", extra=()):
                 if v is not None and inrom(v): pushed.add(v)
         ramcode = _ram_copies(code, mem)
         engines = P.engines | {t for t in calls if is_engine(code, t)}
-        inline = P.inline | streams.keys() | {t for t in calls if t not in engines and is_inline(code, t)}
+        word_readers.update(t for t in engines if reads_inline_word(code, t))
+        engines -= word_readers
+        inline = P.inline | streams.keys() | word_readers | {
+            t for t in calls if t not in engines and is_inline(code, t)}
+        pairs, helpers = _mmc3_pair_setters(code, mem) if mem.mmc3 else ({}, {})
+        if helpers:
+            for t in inline:
+                reader = _mmc3_pair_reader(code, t, helpers)
+                if reader: pair_readers[t] = reader
         inline_fixed = dict(P.inline_fixed)
+        records = set(P.inline_records)
         for t in calls:
             if t not in engines and t not in inline and t not in inline_fixed:
-                n = inline_skip(code, t)
+                n = _ppu_args(code, t)
+                if n == "records":
+                    records.add(t)
+                    continue
+                n = n or inline_skip(code, t)
                 if n: inline_fixed[t] = n
         tables = {}
         for c in sorted(a for a, d in code.items() if d[1] == "JSR" and mem.at(a, d[3]) in engines):
@@ -785,12 +1115,43 @@ def trace(prg, kind="nrom", extra=()):
                 tg.append(w); t = canon(t + 2)
             tables[c] = tg
         dispatch = _find_dispatch(code, engines, tables, decode, mem, P.dbank)
+        paired = set()
+        if mem.mmc3:
+            jumps = {t: _mmc3_inline_jump(code, mem, t)
+                     for t, size in P.inline_fixed.items() if size == 3}
+            jumps.update(pair_readers)
+            for site in sorted(P.inline_cont):
+                helper = jumps.get(mem.at(site, code[site][3]))
+                if helper is None or (site & 0x1FFF) > 0x1FFA: continue
+                jump, saved = helper
+                bank, addr = 2 * rd(site + 3), rw(site + 4)
+                if bank + 1 >= mem.nbanks or mem.slot(addr) is None: continue
+                if saved is not None and mem.slot(saved) is not None and \
+                        rd(mem.banked(saved, bank + mem.slot(saved))) == bank // 2:
+                    paired.add(bank)
+                dest = mem.banked(addr, bank + mem.slot(addr))
+                targets_at_jump = dispatch.setdefault(jump, [])
+                if dest not in targets_at_jump: targets_at_jump.append(dest)
         # targets only accumulate: once traced, code can make a later walk
         # stop earlier, which must not drop what it found before
         for site, tg in P.dispatch.items():
             if site in code:
                 dispatch[site] = tg + [t for t in dispatch.get(site, []) if t not in tg]
-        xbank = _bank_flow(P, code, engines, tables, dispatch) if uxrom else {}
+        xbank = _bank_flow(P, code, engines, tables, dispatch, paired) if uxrom else {}
+        setters = _mmc3_bank_setters(code, mem, labels) if mem.mmc3 else {}
+        if setters or pairs:
+            # Only use a selector on the sole incoming path.
+            for site, (_, op, mode, target) in code.items():
+                if op not in ("JSR", "JMP") or mode != "abs" or site in labels or site in entries: continue
+                if not 0xC003 <= site <= 0xFFFF or mem.slot(target) is None: continue
+                prev = code.get(site - 3)
+                if not prev or prev[1:3] != ("JSR", "abs"): continue
+                effect = setters.get(prev[3])
+                if prev[3] in pairs:
+                    slot = mem.slot(target)
+                    effect = (slot, pairs[prev[3]] + slot)
+                if effect and effect[0] == mem.slot(target) and xbank.get(site) is None:
+                    xbank[site] = frozenset({effect[1]})
         dbank = P.dbank_new if uxrom else {}
         wram = _wram_copy(code, mem, P.izy_bank) if uxrom else None
         # bank sets only grow between rounds; "unknown" only if never known
@@ -799,27 +1160,34 @@ def trace(prg, kind="nrom", extra=()):
                 if site not in code: continue
                 n = new.get(site)
                 new[site] = bk if n is None else n if bk is None else n | bk
-        if engines == P.engines and tables == P.tables and dispatch == P.dispatch \
+        hints = _pair_leaves(code, labels.union(entries), pairs, mem, decode, xbank) if pairs else {}
+        if hints == pair_hints and engines == P.engines and tables == P.tables and dispatch == P.dispatch \
                 and xbank == P.xbank and dbank == P.dbank and pushed <= P.pushed \
                 and ramcode == P.ramcode and inline == P.inline and inline_fixed == P.inline_fixed \
-                and (mem.wram_code or wram) == mem.wram_code: break
+                and records == P.inline_records and (mem.wram_code or wram) == mem.wram_code: break
         # A guessed bank or inline case can expose code that invalidates
         # that very guess on the next pass. Stop on an exact cycle, keeping
         # the inputs used to trace this code rather than the next guesses.
         state = (engines, tables, dispatch, xbank, dbank, P.pushed | pushed,
-                 ramcode, inline, inline_fixed, mem.wram_code or wram)
+                 ramcode, inline, inline_fixed, records, mem.wram_code or wram, hints)
         if state in history:
             warns.append("bank or jump-table analysis repeated a previous state; verify dynamic targets")
             break
         history.append(state)
+        pair_hints = hints
         P.engines, P.tables, P.dispatch, P.xbank, P.dbank = engines, tables, dispatch, xbank, dbank
         P.pushed |= pushed
         P.ramcode, P.inline, P.inline_fixed = ramcode, inline, inline_fixed
+        P.inline_records = records
         mem.wram_code = mem.wram_code or wram      # once found, kept
 
     for tg in P.tables.values(): labels.update(tg)
     for tg in P.dispatch.values(): labels.update(tg)
     labels.update(P.pushed)
+    # Keep conflicts backed by actual control flow, even if an inferred
+    # pointer also named the same address.
+    P.blocked_entries = {a: t for a, t in P.blocked_entries.items()
+                         if a not in code and a not in labels and a not in roots}
     labels.update(entries)
     P.code, P.labels, P.calls, P.warnings = code, labels, calls, warns
     P.rd, P.rw = rd, rw
@@ -858,7 +1226,78 @@ def trace(prg, kind="nrom", extra=()):
             if m in ENDS_FLOW or a in P.nofall or (m == "JSR" and mem.at(a, arg) in P.engines): break
             a = P.inline_cont.get(a, nxt(a, n))
     _stack_depth(P)
+    P.alternates = {}
+    for a, t in P.pointer_pairs.items():
+        if _native_alternate(P, a, t, has_wram):
+            P.alternates[a] = t
+            # Only the operand and join acquire incoming edges. The outer
+            # instruction may still fuse with its single predecessor.
+            P.labels.update((t, nxt(a, code[a][0])))
+            if code[a][1] != "JMP": P.skips.add(a)
+        else:
+            warns.append(f"overlapping instruction at ${a:04X}")
     return P
+
+
+def _native_alternate(P, a, t, has_wram):
+    """Check both decoded paths without adding speculative instructions."""
+    def ordinary_entry(pc):
+        return (pc in P.code and P.depth.get(pc) == 0 and pc not in P.stack_conflicts
+                and pc not in P.nmi_body and pc not in P.dispatch)
+
+    def returns_normally(target):
+        # A JSR can skip an alternate entry in its operand only when
+        # every path through this short fixed-ROM leaf returns normally.
+        pending, seen = [target], set()
+        while pending:
+            pc = pending.pop()
+            if pc in seen: continue
+            if len(seen) >= 32 or not ordinary_entry(pc) or pc in P.nofall: return False
+            seen.add(pc)
+            n, op, mode, arg = P.code[pc]
+            if op == "RTS":
+                if pc in P.neg_rts or pc in P.shared_returns: return False
+                continue
+            if mode == "rel":
+                dst = branch_target(pc, arg)
+                if dst <= pc: return False
+                pending.append(dst)
+            elif mode not in ("imm", "acc", "imp", "zp") or not _straight(P.mem, pc, P.code[pc]):
+                return False
+            if pc + n > 0xffff: return False
+            pending.append(pc + n)
+        return True
+
+    end = nxt(a, P.code[a][0])
+    if nxt(t, P.code[t][0]) != end or not ordinary_entry(end): return False
+    for pc in (a, t):
+        if not ordinary_entry(pc) or pc in P.nofall: return False
+        _, op, mode, arg = P.code[pc]
+        if mode == "rel":
+            if not ordinary_entry(branch_target(pc, arg)): return False
+        elif op == "JMP" and mode == "abs":
+            if not ordinary_entry(P.mem.at(pc, arg)): return False
+        elif op == "JSR" and pc == a:
+            if not (0xc000 <= pc < end <= 0xffff and arg >= 0xc000): return False
+            if pc in P.inline_cont or not returns_normally(P.mem.at(pc, arg)): return False
+        elif pc == t and op == "RTS":
+            if pc in P.neg_rts or pc in P.shared_returns: return False
+        elif op == "SBC" and mode == "imm":
+            # Includes the already decoded $EB alias. Don't let it seed a trace.
+            continue
+        elif op in ("STA", "STX", "STY") and mode == "abs" and arg >= 0x4020:
+            if has_wram and 0x6000 <= arg < 0x8000: continue
+            if not P.mem.mmc3 or arg < 0x8000: return False
+            # Mirroring and IRQ writes leave PRG alone. Bank registers
+            # require a continuation in fixed code. $A001 is ignored.
+            if 0xA000 <= arg < 0xC000 and arg & 1: return False
+            if arg < 0xA000 and (P.mode1 or not 0xC000 <= pc < end <= 0xFFFF): return False
+        elif not _straight(P.mem, pc, P.code[pc]): return False
+    # An immediate load may already have pruned the other branch. Keep
+    # the warning unless both continuations are still available.
+    while end in P.code and P.code[end][1] in ("STA", "STX", "STY"):
+        end = nxt(end, P.code[end][0])
+    return end not in P.nofall
 
 
 def _vector_handlers(P, site, ptr):
@@ -1194,7 +1633,153 @@ def _find_dispatch(code, engines, tables, decode, mem, dbank={}):
 _A_WRITERS = {"ADC", "SBC", "AND", "ORA", "EOR", "PLA"}
 
 
-def _bank_flow(P, code, engines, tables, dispatch):
+def _mmc3_pair_reader(code, t, helpers):
+    """JSR followed by a pair number and a target word. The helper
+    saves the stacked PC, calls through the word, then resumes at PC + 4."""
+    seq = _ops(code, t, 29)
+    if len(seq) != 29 or seq[1][:2] != ("STA", "zp") or seq[9][:2] != ("STA", "zp"): return
+    if any(seq[i][:2] != ("JSR", "abs") for i in (16, 17, 23, 26)): return
+    select, jump, restore, add = (seq[i][2] for i in (16, 17, 23, 26))
+    if select not in helpers: return
+    pc, dst = seq[1][2], seq[9][2]
+    if abs(pc - dst) < 2 or code.get(jump) != (3, "JMP", "ind", dst): return
+    pull = ["PLA", ("STA", "zp", pc), "PLA", ("STA", "zp", pc + 1)]
+    if seq != [*pull, "PHA", ("LDA", "zp", pc), "PHA", ("LDY", "imm", 2),
+               ("LDA", "izy", pc), ("STA", "zp", dst), "INY", ("LDA", "izy", pc),
+               ("STA", "zp", dst + 1), ("LDY", "imm", 1), ("LDA", "izy", pc), "TAY",
+               ("JSR", "abs", select), ("JSR", "abs", jump), *pull, "PHP",
+               ("JSR", "abs", restore), ("LDA", "imm", 4), ("LDX", "imm", pc),
+               ("JSR", "abs", add), "PLP", ("JMP", "ind", pc)]: return
+    if _ops(code, add, 6) == ["CLC", ("ADC", "zpx", 0), ("STA", "zpx", 0),
+                              ("BCC", "rel", 2), ("INC", "zpx", 1), "RTS"]:
+        return jump, 0x8000
+
+
+def _mmc3_pair_setters(code, mem):
+    """LDY #pair / BNE to a shared helper that writes consecutive R6/R7 banks."""
+    pairs, helpers = {}, set()
+    if mem.nbanks & (mem.nbanks - 1): return pairs, helpers
+    for start, insn in code.items():
+        if insn[1] != "TXA" or not 0xc000 <= start <= 0xffbf: continue
+        # Save X and the previous pair, then transform Y into a PRG bank.
+        seq = _ops(code, start, 32)
+        if len(seq) != 32 or seq[:2] != ["TXA", "PHA"]: continue
+        if any(seq[i][:2] != kind for i, kind in (
+                (2, ("LDX", "imm")), (3, ("STX", "abs")), (4, ("INC", "zp")),
+                (5, ("LDX", "zp")), (10, ("ORA", "imm")), (14, ("ORA", "zp")))): continue
+        busy, shadow, lock, sp, mask, mode = (seq[i][2] for i in (2, 3, 4, 5, 10, 14))
+        if mode in (lock, sp) or not 0x200 <= shadow < 0x800: continue
+        write = [("STY", "abs", shadow), ("STY", "abs", 0x8000),
+                 ("STX", "abs", 0x8001), ("STA", "abs", shadow)]
+        if seq[6:] != [
+                ("INC", "zp", sp), ("LDA", "abs", 0x8000), ("STA", "abx", 0x100),
+                "TYA", ("ORA", "imm", mask), ("ASL", "acc", None), "TAX",
+                ("LDA", "imm", 6), ("ORA", "zp", mode), "TAY", ("LDA", "imm", busy),
+                *write, "INY", "INX", *write, ("LDA", "imm", 0), ("STA", "zp", lock),
+                "PLA", "TAX", "RTS"]: continue
+        # The mode shadow only toggles CHR inversion, leaving R6/R7 in mode 0.
+        updates = [_ops(code, a - 4, 3) for a, (_, op, md, arg) in code.items()
+                   if md in ("zp", "abs") and arg == mode and op in
+                   ("STA", "STX", "STY", "INC", "DEC", "ASL", "LSR", "ROL", "ROR")]
+        allowed = [[("LDA", "zp", mode), op, ("STA", "zp", mode)]
+                   for op in (("AND", "imm", 127), ("ORA", "imm", 128))]
+        if not updates or any(u not in allowed for u in updates): continue
+        if not (mask * 2 & (mem.nbanks - 1)): helpers.add(start)
+        for a, (_, op, md, y) in code.items():
+            if not 0xc000 <= a < start or (op, md) != ("LDY", "imm") or not y: continue
+            branch = code.get(a + 2)
+            if branch and branch[1] == "BNE" and branch_target(a + 2, branch[3]) == start:
+                bank = ((y | mask) << 1) & (mem.nbanks - 1)
+                if mem.rd(mem.banked(0x8000, bank)) == y: pairs[a] = bank
+    return pairs, helpers
+
+
+def _pair_leaves(code, joins, pairs, mem, decode, xbank):
+    """Suggest long leaf routines inside a balanced pair switch.
+
+    Intervening calls may change banks. Never promote these hints to
+    known mappings or remove other plausible runtime destinations.
+    """
+    hints = {}
+    for pc, (_, op, _, target) in code.items():
+        if op != "JSR" or target not in pairs or not 0xc000 <= pc <= 0xffff: continue
+        selector = branch_target(target + 2, code[target + 2][3])
+        prefix = _ops(code, selector, 6)
+        sp = prefix[5][2]
+        pending = {}
+        pc += 3
+        while pc in code and pc not in joins:
+            size, op, mode, addr = code[pc]
+            if op == "JSR" or op == "JMP":
+                if mode != "abs": break
+                if mem.slot(addr) is not None:
+                    if op == "JSR" and pc in xbank and xbank[pc] is None:
+                        leaf = mem.banked(addr, pairs[target] + mem.slot(addr))
+                        if _closed_leaf(mem, decode, leaf): pending[pc] = leaf
+                elif _ops(code, addr, 9) == prefix[:5] + [
+                        ("DEC", "zp", sp), ("LDX", "zp", sp), ("LDY", "abx", 0x100),
+                        ("JMP", "abs", selector + 19)]:
+                    hints.update(pending)
+                    break
+                elif addr in pairs: break
+                if op == "JMP": break
+            elif not _straight(mem, pc, code[pc]): break
+            pc += size
+    return hints
+
+
+def _closed_leaf(mem, decode, start):
+    """Routine bounded by returns with every branch landing on an instruction."""
+    if not start & 0x1fff or mem.rd(start - 1) != 0x60: return False
+    pc, starts, branches = start, set(), set()
+    for _ in range(96):
+        if pc >> 13 != start >> 13 or (pc & 0x1fff) > 0x1ffd: return False
+        insn = decode(pc)
+        if not insn: return False
+        size, op, mode, arg = insn
+        starts.add(pc)
+        if op == "RTS": return branches <= starts
+        if mode == "rel": branches.add(branch_target(pc, arg))
+        elif not _straight(mem, pc, insn): return False
+        pc += size
+    return False
+
+
+def _mmc3_bank_setters(code, mem, labels):
+    """Fixed-bank wrappers loading a bank into A and R6/R7 into X.
+
+    The selector caches A in zero page, merges X with the mode bits
+    and reloads the bank. Verify the mode byte has a single constant
+    initialisation before trusting the wrapper's effect.
+    """
+    setters = {}
+    for pc, insn in code.items():
+        if insn != (3, "STA", "abs", 0x8001) or not 0xC00C <= pc < 0xFFFD: continue
+        start = pc - 12
+        ops = _ops(code, start, 8)
+        if len(ops) != 8 or ops[0][:2] != ("STX", "zp") or ops[1][:2] != ("STA", "zpx"): continue
+        if ops[2] != "TXA" or ops[3][:2] != ("ORA", "zp"): continue
+        cache, mode = ops[1][2], ops[3][2]
+        if mode in (ops[0][2], (cache + 6) & 255, (cache + 7) & 255): continue
+        if ops[4:] != [("STA", "abs", 0x8000), ("LDA", "zpx", cache),
+                       ("STA", "abs", 0x8001), "RTS"]: continue
+        writes = [a for a, (_, op, md, arg) in code.items()
+                  if md in ("zp", "abs") and arg == mode and op in
+                  ("STA", "STX", "STY", "INC", "DEC", "ASL", "LSR", "ROL", "ROR")]
+        if len(writes) != 1 or writes[0] in labels: continue
+        init = _ops(code, writes[0] - 2, 3)
+        if not init or init[0] not in (("LDA", "imm", 0), ("LDA", "imm", 0x80)): continue
+        if init[1:] != [("STA", "zp", mode), ("STA", "abs", 0x8000)]: continue
+        for a, d in code.items():
+            if d != (3, "JMP", "abs", start) or not 0xC004 <= a <= 0xFFFD: continue
+            pair = _ops(code, a - 4, 2)
+            if len(pair) != 2 or pair[0][:2] != ("LDA", "imm"): continue
+            if pair[1] in (("LDX", "imm", 6), ("LDX", "imm", 7)) and pair[0][2] < mem.nbanks:
+                setters[a - 4] = (pair[1][2] - 6, pair[0][2])
+    return setters
+
+
+def _bank_flow(P, code, engines, tables, dispatch, paired):
     """UxROM / MMC3: site -> frozenset of the banks that can be mapped in
     the slot it calls or jumps into (when that isn't its own slot), or None
     when that isn't known.
@@ -1416,6 +2001,13 @@ def _bank_flow(P, code, engines, tables, dispatch):
             return setm(r, "stk", getm(s, "stk"))
         sl = mem.slot(t)
         bks = proj(s[3], sl)
+        # A nested call can lose the other slot's bank. Apply the same
+        # pairing as fixb only for pairs selected by an inline helper.
+        # Keep all explicitly observed mappings, including split pairs.
+        if bks is None and paired and site >> 16:
+            bank = mem.bank(site)
+            if (bank & ~1) in paired and (bank & 1) == 1 - sl:
+                bks = frozenset({bank ^ 1} | {tp[sl] for tp in s[3] or () if tp[sl] is not None})
         note(site, bks)
         if bks is None: return havoc(s)
         out = None
@@ -1605,13 +2197,60 @@ def pushed_before(code, a):
     return n
 
 
+def _indexed_saves(P):
+    """Prove paired LDX/DEX/BPL saves and LDX/INX/CPX restores.
+
+    The loop headers see many different data depths, but the pair has
+    no net effect on the return frame. Require a single entry and exit.
+    """
+    code = P.code
+    for start, (size, op, mode, base) in code.items():
+        if op != "LDA" or mode not in ("zpx", "abx"): continue
+        init = code.get(start - 2)
+        if not init or init[1:3] != ("LDX", "imm") or init[3] >= 128: continue
+        count = init[3] + 1
+        push = start + size
+        if code.get(push, (0, ""))[1] != "PHA" or code.get(push + 1, (0, ""))[1] != "DEX": continue
+        if code.get(push + 2) != (2, "BPL", "rel", 256 - size - 4): continue
+        # Allow ordinary calls and balanced temporary data above the save.
+        b, depth, pull = push + 4, 0, None
+        while b in code and b < start + 160:
+            if not depth and code[b] == (2, "LDX", "imm", 0) and code.get(b + 2, (0, ""))[1] == "PLA":
+                pull = b + 2
+                break
+            n, m, md, _ = code[b]
+            if m in ENDS_FLOW or md == "rel" or m in ("TXS", "TSX") or b in P.nofall \
+                    or b in P.inline_cont or b in P.tables or b in P.resume: break
+            if m in ("PHA", "PHP"): depth += 1
+            if m in ("PLA", "PLP"): depth -= 1
+            if depth < 0: break
+            b += n
+        if pull is None: continue
+        if code.get(pull + 1) != (size, "STA", mode, base): continue
+        inc = pull + 1 + size
+        if code.get(inc, (0, ""))[1] != "INX" or code.get(inc + 1) != (2, "CPX", "imm", count): continue
+        branch = code.get(inc + 3)
+        if not branch or branch[1] not in ("BNE", "BCC") or branch_target(inc + 3, branch[3]) != pull: continue
+        if any(a in P.labels for a in range(start, inc + 5) if a not in (start, pull)): continue
+        # The two back edges already make both heads labels. Check for
+        # additional entries that would bypass either counter setup.
+        heads = {start, pull}
+        if heads.intersection(P.roots) or heads & (P.extra | P.calls | P.pushed): continue
+        if any(heads.intersection(ts) for ts in (*P.tables.values(), *P.dispatch.values(), *P.resume.values())): continue
+        if any((md == "rel" and a not in (push + 2, inc + 3) and branch_target(a, arg) in heads)
+               or (m == "JMP" and md == "abs" and arg in (start & 0xffff, pull & 0xffff))
+               for a, (_, m, md, arg) in code.items()): continue
+        yield push
+        yield pull
+
+
 def _conditional_saves(P):
     """Conditional or nested data saves need not have a fixed depth at
     loop joins. Match contiguous LDA/PHA groups with reverse PLA/STA
     groups guarded by a branch. Keep these bytes on the real data stack
     but count neither group towards the static return-frame depth."""
     code = P.code
-    data = set()
+    data = set(_indexed_saves(P))
     # Bulk transfers push X bytes, then consume two per iteration of
     # a second loop. Neither loop has a fixed depth at its back edge.
     for a, (_, op, mode, count) in code.items():
@@ -1886,6 +2525,46 @@ def _yielders(P):
         ys |= add
 
 
+def trace_with_pointers(prg, kind, extra, *, has_wram=False):
+    """Discover pointer targets, keeping supplied and observed entries authoritative."""
+    entries = list(extra)
+    P = trace(prg, kind, entries, has_wram=has_wram)
+    static = set()
+    for _ in range(8):
+        found = ptr_tables(P) - set(P.code) - set(entries)
+        if not found: break
+        static.update(found)
+        entries.extend(sorted(found))
+        P = trace(prg, kind, entries, inferred=static, has_wram=has_wram)
+
+    # Candidates from the same round were tested against the previous
+    # code map. One can now overlap a routine reached by another. Retry
+    # without the blocked guesses, preserving order and all native paths.
+    blocked = static.intersection(P.blocked_entries)
+    rejected = {}
+    while blocked:
+        trial = trace(prg, kind, [a for a in entries if a not in blocked],
+                      inferred=static - blocked, has_wram=has_wram)
+        # Removing a guess can change bank inference and make it viable
+        # again. Keep those entries and retry only the shrinking remainder.
+        supported = blocked.intersection(ptr_tables(trial))
+        if supported:
+            blocked.difference_update(supported)
+            continue
+        if (trial.code == P.code and trial.labels == P.labels - blocked
+                and trial.tables == P.tables and trial.dispatch == P.dispatch
+                and trial.xbank == P.xbank and trial.calls == P.calls
+                and trial.nofall == P.nofall and trial.skips == P.skips
+                and trial.alternates == P.alternates
+                and set(trial.warnings) <= set(P.warnings)):
+            rejected = {a: P.blocked_entries[a] for a in blocked}
+            static.difference_update(blocked)
+            P = trial
+        break
+    P.static, P.rejected_pointers = static, rejected
+    return P
+
+
 def ptr_tables(P, dbg=None):
     """Code the tracer has no path to, found statically:
     - targets of word tables the traced code reads as pointers (LDA tab,Y /
@@ -1917,14 +2596,35 @@ def ptr_tables(P, dbg=None):
         arg = rd(canon(a + 1)) if n == 2 else rw(canon(a + 1)) if n == 3 else None
         return n, m, mode, arg
 
-    def plausible(t, *, complete=False):
+    dense = set()
+    packed = set()
+
+    def packed_branch(t, pending):
+        """Check the first backward branch without following a bank switch."""
+        branch = t + 3 if rd(t) == 0x20 else t
+        if not inrom(branch) or rd(branch) & 0x1f != 0x10: return False
+        start = mem.off(branch)
+        if not inrom(branch + 63) or mem.off(branch + 63) != start + 63: return False
+        data = mem.prg[start:start + 64]
+        if data[1] < 128 or len(set(data)) > 3: return False
+        dst = branch_target(branch, data[1])
+        if (dst, None) not in pending or dst in code or not inrom(dst): return False
+        if mem.off(dst) != start + 2 + data[1] - 256: return False
+        if mem.slot(dst & 0xffff) != mem.slot(branch & 0xffff): return False
+        # A JAM or a transfer into PPU registers cannot start a routine.
+        op = rd(dst)
+        return (op & 15 == 2 and op not in OPS) or (
+            op in (0x20, 0x4c) and 0x2000 <= rw(dst + 1) < 0x4000)
+
+    def plausible(t, *, complete=False, verify_dense=False):
         """t decodes as code: 64 instructions along its branches without an
         invalid opcode, a BRK, a jump out of ROM or running into the middle
         of a traced instruction"""
         if t is None or not inrom(t) or covered.get(t, t) != t: return False
         seen, work = set(), [(t, None)]
         occupied, exit_found = set(), False
-        while work and len(seen) < (256 if complete else 64):
+        limit = 256 if complete or verify_dense else 64
+        while work and len(seen) < limit:
             a, previous = work.pop()
             if a in seen: continue
             if a in code:
@@ -1956,6 +2656,18 @@ def ptr_tables(P, dbg=None):
                 if m == "JMP" and v is not None: work.append((v, None))
             if mode == "rel": work.append((branch_target(a, arg), None))
             if m not in ENDS_FLOW: work.append((nxt(a, n), a))
+        if verify_dense: return not work
+        if not complete and len(seen) == 64 and len(work) > 16 and packed_branch(t, work):
+            packed.add(t)
+        # Packed data can decode as a long run of two-byte instructions.
+        # Fallthrough runs first, leaving the branches unchecked. Only
+        # recheck fixed ROM: a longer walk cannot assume a switchable
+        # bank remains mapped across a call or mapper write.
+        if (not complete and len(seen) == 64 and len(work) > 16
+                and t <= 0xffff and mem.slot(t) is None
+                and mem.off(a) == mem.off(t) + 126
+                and all(MODES[OPS[rd(pc)][1]] == 2 for pc in seen)):
+            dense.add(t)
         return not complete or (not work and exit_found)
 
     nsw = mem.nbanks - 0x4000 // mem.unit          # switchable banks
@@ -2021,6 +2733,9 @@ def ptr_tables(P, dbg=None):
         r, re_, rk = walk(ws, 1)
         tg, ent, ok, rts = (d, de, dk, False) if dk >= rk else (r, re_, rk, True)
         if len(tg) >= 2 and ok * 4 >= ent * 3 and (ok == ent or not depth):
+            # Keep the original table extent and direct vs RTS vote. One
+            # bad guess must not shift all the other destinations by one.
+            tg = [t for t in tg if t not in packed and (t not in dense or plausible(t, verify_dense=True))]
             if dbg is not None: dbg.append((site, tv, rts, ok, ent, tg))
             return tg
         if depth: return []

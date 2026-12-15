@@ -1,0 +1,14 @@
+﻿Category,Warnings,ROM files
+Untraced jump target,608,259
+Invalid opcode,535,248
+Inconsistent stack depth,473,219
+Unknown call bank,296,100
+Unmapped I/O,295,154
+Overlapping instructions,213,116
+BRK,201,55
+Stack change inside routine,175,93
+Indirect jump through I/O,64,32
+Legacy header,52,52
+Unsupported MMC3 mode,41,41
+Unsupported MMC1 mode,19,19
+Unstable trace,1,1

@@ -96,6 +96,8 @@ class Translator:
         self.engine_body = set()
         for e in P.engines | P.inline:
             a = e
+            if e in P.engines and e in P.code and P.code[e][1:3] == ("JMP", "abs"):
+                a = self.mem.at(e, P.code[e][3])
             while a in P.code:
                 self.engine_body.add(a)
                 n, m, mode, _ = P.code[a]
@@ -105,7 +107,7 @@ class Translator:
         self.entries = set(P.labels)
         # TSX reads the real stack: JSR/RTS then also keep 6502 return
         # addresses in the page-1 stack, not just on the Z80 stack
-        self.faithful = FORCE_FAITHFUL or bool(P.inline_fixed) or any(d[1] == "TSX" for d in P.code.values())
+        self.faithful = FORCE_FAITHFUL or bool(P.inline_fixed or P.inline_records) or any(d[1] == "TSX" for d in P.code.values())
         # Pulls from JSR frames require real bytes even without TSX.
         # Return through the emulated PC at ambiguous or unbalanced RTS
         # sites. rts_sw still consumes the native frame on a matching PC.
@@ -698,7 +700,7 @@ class Translator:
                 pc = self.P.inline_cont.get(a, nestrace.nxt(a, n))
                 lines += [f"ld hl,{pc & 0xFFFF}", f"ld b,{self.mem.bank(a)}", "call window_resume"]
                 self.zs = False
-            if a in self.P.skips:       # BIT skip trick: continue past its operand
+            if a in self.P.skips:       # skip the alternate entry in the operand
                 lines, ft = lines + [("JP", nestrace.nxt(a, n))], False
             elif ft and a not in self.P.nofall and self.P.inline_cont.get(a, nestrace.nxt(a, n)) != after[a]:
                 # the next instruction isn't next in address order: into the
@@ -838,7 +840,7 @@ def emit_banks(banks, multi, cap=None, profile=None, indirect=()):
             if t in mine: return f"c{bi}_{t:04x}"
             return None
         def far(t):
-            if t not in bank_of:        # not traced as code: stops at run time
+            if t not in bank_of:        # dyn_jump can enter the interpreter
                 missing.add(t)
                 return [f"ld hl,{t & 0xFFFF}", "jp dyn_jump"]
             return ["ex af,af'", f"ld a,{bank_of[t]}", f"ld hl,{lbl(t)}", "jp far_jump"]
@@ -1064,9 +1066,11 @@ def read_entries(path, mem):
 
 # Keep unofficial instructions out of speculative decoding. When a real
 # jump reaches one, the interpreter can execute the original bytes.
-INTERP_OPS = {op: pair for op, pair in nestrace.OPS.items() if pair[0] not in ("AHX", "SHY")}
+INTERP_OPS = nestrace.OPS.copy()
 INTERP_OPS.update({0x0B: ("ANC", "imm"), 0x2B: ("ANC", "imm"), 0x4B: ("ALR", "imm"),
-                   0x6B: ("ARR", "imm"), 0xCB: ("AXS", "imm"), 0xBB: ("LAS", "aby")})
+                   0x6B: ("ARR", "imm"), 0xCB: ("AXS", "imm"), 0xBB: ("LAS", "aby"),
+                   0x8B: ("XAA", "imm"), 0xAB: ("LXA", "imm"), 0x9B: ("TAS", "aby"),
+                   0x9E: ("SHX", "aby"), 0x9F: ("AHX", "aby")})
 for _base, _mn in ((0x00, "SLO"), (0x20, "RLA"), (0x40, "SRE"), (0x60, "RRA"),
                    (0xC0, "DCP"), (0xE0, "ISC")):
     for _off, _mode in zip((3, 7, 15, 19, 23, 27, 31), ("izx", "zp", "abs", "izy", "zpx", "aby", "abx")):
@@ -1177,18 +1181,7 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True, 
 
     extra = read_entries(entries_path, nestrace.Mem(prg, kind))
     extra.extend(candidates)
-    P = nestrace.trace(prg, kind, extra)
-    # code only reached through pointers the tracer can't follow, found in
-    # the tables and pointer stores of the code traced so far (see
-    # nestrace.ptr_tables); traced like entries.txt lines, until no more
-    static = set()
-    for _ in range(8):
-        found = nestrace.ptr_tables(P) - set(P.code) - set(extra)
-        if not found: break
-        static |= found
-        extra = extra + sorted(found)
-        P = nestrace.trace(prg, kind, extra)
-    P.static = static
+    P = nestrace.trace_with_pointers(prg, kind, extra, has_wram=wram_banks > 0)
     if unresolved is not None:
         unresolved.update(P.unresolved_calls)
     cap = bank_kb * 1024 - 0x100
@@ -1429,6 +1422,12 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True, 
               + (", more than the turboR's 512K: runs from a RAM expansion (memory mapper)" if ram_k > 512 else "") + ")",
               f"runtime blob: ${0xD700:04X}-${blob_end:04X}", f"cartridge: {name}, {size // 1024}K ASCII16",
               f"warnings ({len(T.warn)}):"] + ["  " + x for x in T.warn]
+    if P.alternates:
+        pairs = ", ".join(f"${a:04X}/${t:04X}" for a, t in sorted(P.alternates.items()))
+        report.insert(-len(T.warn) - 1, f"native alternate entries: {pairs}")
+    if P.rejected_pointers:
+        rejected = ", ".join(f"${a:04X} overlaps ${t:04X}" for a, t in sorted(P.rejected_pointers.items()))
+        report.insert(-len(T.warn) - 1, f"rejected static pointer guesses: {rejected}")
     if jit: report.insert(-len(T.warn) - 1, "runtime JIT: 128 slots in interpreter RAM")
     w("fallbacks.txt", "".join(line + "\n" for line in sorted(T.recovered)))
     if T.recovered:

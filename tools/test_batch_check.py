@@ -8,6 +8,21 @@ import batch_check as batch
 
 
 class BatchCheck(unittest.TestCase):
+    def test_opcode_diagnostics_keep_banks_and_paths_distinct(self):
+        rows = list(batch.opcode_diagnostics([
+            "invalid opcode $02 at $18000 (path from $18000)",
+            "invalid opcode $02 at $18000 (path from $18002)",
+            "invalid opcode $FF at $28000 (path from $28000)",
+            "invalid opcode $E2 at $C003 (path from $C000)",
+            "invalid opcode $C4 at $FFFF (path from $FFFF)",
+            "jump to $18000, which was not traced as code (no verified fallback)",
+        ]))
+        self.assertEqual([r[3:] for r in rows], [
+            ("JAM", "CPU halt", "yes"), ("JAM", "CPU halt", "yes"),
+            ("ISC", "Interpreter-only opcode", "no"),
+            ("NOP", "Guarded unofficial opcode", "no"),
+            ("CPY", "Instruction crosses $FFFF", "no")])
+
     def test_folder_reports_and_readme_refresh(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

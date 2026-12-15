@@ -238,6 +238,118 @@ ret5:   lda retlo
         beq @t12
         jsr fail
 @t12:   jsr addck
+
+        ldx #9                  ; 12: indexed save across a subroutine call
+@fill:  txa
+        sta $20,x
+        dex
+        bpl @fill
+        ldx #9
+@push:  lda $20,x
+        pha
+        dex
+        bpl @push
+        jsr clear_array
+        ldx #0
+@pull:  pla
+        sta $20,x
+        inx
+        cpx #10
+        bne @pull
+        ldx #9
+@check: txa
+        cmp $20,x
+        bne @bad
+        dex
+        bpl @check
+        lda #0                  ; 13: branch into the operand of CMP
+        jsr select_value
+        cmp #3
+        bne @bad13
+        lda #1
+        jsr select_value
+        bcc @bad13              ; CMP $03A9 must run and set carry
+        cmp #$22
+        bne @bad13
+        ldx #0                  ; 14: table entry branches to an embedded RTS
+        jsr select_pointer
+        cmp #$42
+        bne @bad14
+        ldx #2
+        jsr select_pointer
+        cmp #$60
+        bne @bad14
+        jsr inline_arg          ; 15: skip three JAM bytes on return
+        .byte $02, $12, $22
+        cmp #$22
+        bne @bad15
+        lda $29
+        jmp addck
+@bad:   ldx #12
+        jmp fail
+@bad13: ldx #13
+        jmp fail
+@bad14: ldx #14
+        jmp fail
+@bad15: ldx #15
+        jmp fail
+
+inline_arg:
+        pla
+        sta ptr
+        pla
+        sta ptr+1
+        sta rethi
+        lda ptr
+        clc
+        adc #3
+        sta retlo
+        bcc :+
+        inc rethi
+:       lda rethi
+        pha
+        lda retlo
+        pha
+        ldy #3
+        lda (ptr),y
+        rts
+
+select_pointer:
+        lda pointer_cases,x
+        sta ptr
+        lda pointer_cases+1,x
+        sta ptr+1
+        lda #$42
+        jsr call_pointer
+        rts
+call_pointer:
+        jmp (ptr)
+pointer_cases:
+        .word via_operand, via_load
+via_operand:
+        bne quick_return
+        rts
+via_load:
+        .byte $a9               ; LDA #$60
+quick_return:
+        rts
+        rts
+
+select_value:
+        beq @alternate
+        clc
+        lda #$22
+        .byte $cd               ; CMP $03A9, cleared at reset
+@alternate:
+        lda #3
+        rts
+
+clear_array:
+        lda #$ff
+        ldx #9
+@clear: sta $20,x
+        dex
+        bpl @clear
         rts
 
 ; X = 0..3 -> h0..h3 via PHA/PHA/RTS

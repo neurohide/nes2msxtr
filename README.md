@@ -78,6 +78,11 @@ still benefits from an entry target; `make discover` builds with `--no-interp`
 to make unknown jumps visible as stops. `--no-interp` saves one 32K bank of
 mapper RAM.
 
+The interpreter also handles the unofficial masked stores AHX, SHX, SHY
+and TAS, plus XAA and LXA using the `$EE` model. These instructions can
+vary on real hardware. A fallback in the report confirms coverage of the
+entry opcode only. The 12 JAM opcodes still stop execution.
+
 ### Resolve banked calls before play
 
 When a call's PRG bank is unknown, the converter checks nearby calls
@@ -228,21 +233,21 @@ and DMC audio remain unsupported. See [technical details](docs/TECHNICAL.md).
 ### Mapper test results
 
 <!-- batch-results:start -->
-**1,042 of 1,137 files built** across 1,133 distinct input hashes. 319 built without warnings, 723 built with warnings and 95 failed.
+**1,042 of 1,137 files built** across 1,133 distinct input hashes. 391 built without warnings, 651 built with warnings and 95 failed.
 
-Of the warning-free builds, 163 use runtime fallbacks. Counts include each diagnostic separately, so a jump and the opcode at its destination can appear together. Interpreter coverage of an entry instruction does not guarantee that the entire path will run.
+Of the warning-free builds, 228 use runtime fallbacks. Counts include each diagnostic separately, so a jump and the opcode at its destination can appear together. Interpreter coverage of an entry instruction does not guarantee that the entire path will run.
 
 Each successful conversion produced a nonempty ASCII16 cartridge and a complete report using the default translator settings and saved jump targets. Gameplay was not tested in this batch.
 
 | Mapper | Tested | Built | Warning-free | Failed |
 |---|---:|---:|---:|---:|
-| 0 · NROM | 114 | 110 | 67 | 4 |
-| 1 · MMC1 | 304 | 301 | 74 | 3 |
-| 2 · UxROM | 150 | 149 | 47 | 1 |
-| 3 · CNROM | 73 | 73 | 29 | 0 |
-| 4 · MMC3 | 318 | 318 | 69 | 0 |
-| 7 · AxROM | 55 | 53 | 16 | 2 |
-| 11 · Color Dreams | 40 | 38 | 17 | 2 |
+| 0 · NROM | 114 | 110 | 74 | 4 |
+| 1 · MMC1 | 304 | 301 | 93 | 3 |
+| 2 · UxROM | 150 | 149 | 54 | 1 |
+| 3 · CNROM | 73 | 73 | 34 | 0 |
+| 4 · MMC3 | 318 | 318 | 98 | 0 |
+| 7 · AxROM | 55 | 53 | 18 | 2 |
+| 11 · Color Dreams | 40 | 38 | 20 | 2 |
 | Other | 83 | 0 | 0 | 83 |
 
 #### Successful conversions by folder
@@ -254,7 +259,7 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | ROM file | Mapper | Warnings | Fallback diagnostics |
 |---|---:|---:|---:|
 | `bananadashdemo.nes` | 2 | 4 | 6 |
-| `BattleCity (Japan) (En).nes` | 0 | 3 | 6 |
+| `BattleCity (Japan) (En).nes` | 0 | 1 | 6 |
 | `Bubble Bobble (USA).nes` | 1 | 7 | 15 |
 | `Castlevania (USA) (Rev 1).nes` | 2 | 0 | 9 |
 | `Circus Charlie (Japan) (En).nes` | 0 | 0 | 0 |
@@ -264,10 +269,10 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Donkey Kong Jr. (World) (Rev 1).nes` | 0 | 1 | 1 |
 | `Double Dragon II - The Revenge (USA) (Rev 1).nes` | 4 | 0 | 6 |
 | `doubledragonii.nes` | 4 | 0 | 6 |
-| `DuckTales (USA).nes` | 2 | 4 | 14 |
-| `Excitebike (Japan, USA) (En).nes` | 0 | 2 | 0 |
-| `Felix the Cat (USA) (Hudson).nes` | 4 | 2 | 12 |
-| `Guardian Legend, The (USA).nes` | 2 | 14 | 77 |
+| `DuckTales (USA).nes` | 2 | 0 | 14 |
+| `Excitebike (Japan, USA) (En).nes` | 0 | 0 | 2 |
+| `Felix the Cat (USA) (Hudson).nes` | 4 | 0 | 12 |
+| `Guardian Legend, The (USA).nes` | 2 | 4 | 72 |
 | `Gun.Smoke (USA).nes` | 2 | 1 | 2 |
 | `gunsmoke.nes` | 2 | 1 | 2 |
 | `Ice Climber (Japan) (En).nes` | 0 | 7 | 0 |
@@ -281,25 +286,25 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Mappy (Japan) (En).nes` | 0 | 0 | 5 |
 | `Mario Bros. (Europe) (PAL-MC-0, Classic Series).nes` | 0 | 0 | 0 |
 | `Mega Man 2 (USA).nes` | 1 | 1 | 311 |
-| `Mickey Mouse III - Yume Fuusen (Japan).nes` | 4 | 7 | 25 |
-| `Ms. Pac-Man (USA) (Tengen) (Unl).nes` | 0 | 5 | 0 |
-| `Ninja Gaiden III - The Ancient Ship of Doom (USA).nes` | 4 | 5 | 29 |
-| `nova.nes` | 1 | 12 | 25 |
+| `Mickey Mouse III - Yume Fuusen (Japan).nes` | 4 | 7 | 21 |
+| `Ms. Pac-Man (USA) (Tengen) (Unl).nes` | 0 | 0 | 0 |
+| `Ninja Gaiden III - The Ancient Ship of Doom (USA).nes` | 4 | 1 | 29 |
+| `nova.nes` | 1 | 10 | 25 |
 | `Pinball (Japan, USA) (En).nes` | 0 | 1 | 3 |
 | `Popeye (World) (Rev 1).nes` | 0 | 0 | 0 |
 | `Pro Wrestling (USA).nes` | 2 | 0 | 2 |
-| `Rampage (USA).nes` | 4 | 6 | 19 |
+| `Rampage (USA).nes` | 4 | 1 | 19 |
 | `Road Fighter (Japan) (En).nes` | 0 | 0 | 0 |
 | `Super Contra (Japan).nes` | 4 | 2 | 8 |
 | `Super Mario Bros. (World).nes` | 0 | 0 | 0 |
 | `Super Mario Bros. 2 (USA) (Rev 1).nes` | 4 | 7 | 2 |
-| `Super Mario Bros. 3 (USA) (Rev 1).nes` | 4 | 15 | 68 |
+| `Super Mario Bros. 3 (USA) (Rev 1).nes` | 4 | 10 | 66 |
 | `supermariobros.nes` | 0 | 0 | 0 |
 | `supermariobrosita.nes` | 0 | 0 | 0 |
-| `Toki (USA).nes` | 4 | 1 | 13 |
+| `Toki (USA).nes` | 4 | 1 | 11 |
 | `Wacky Races (USA).nes` | 4 | 2 | 20 |
-| `Yie Ar Kung-Fu (Japan) (En) (Rev 1.4).nes` | 0 | 3 | 0 |
-| `Zombie Nation (USA).nes` | 4 | 12 | 58 |
+| `Yie Ar Kung-Fu (Japan) (En) (Rev 1.4).nes` | 0 | 2 | 0 |
+| `Zombie Nation (USA).nes` | 4 | 2 | 63 |
 
 </details>
 
@@ -309,41 +314,41 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 |---|---:|---:|---:|
 | `3-in-1 (E) [!].nes` | 4 | 13 | 70 |
 | `Action in New York (E).nes` | 1 | 0 | 0 |
-| `Adventure Island Classic (E) [!].nes` | 3 | 23 | 54 |
-| `Adventures in the Magic Kingdom (E) [!].nes` | 1 | 2 | 6 |
+| `Adventure Island Classic (E) [!].nes` | 3 | 0 | 24 |
+| `Adventures in the Magic Kingdom (E) [!].nes` | 1 | 0 | 6 |
 | `Adventures of Bayou Billy, The (E).nes` | 1 | 10 | 2 |
-| `Adventures of Rad Gravity, The (E).nes` | 1 | 2 | 0 |
-| `Airwolf (E).nes` | 1 | 10 | 3 |
-| `Aladdin (E) [!].nes` | 7 | 16 | 56 |
-| `Asterix (E).nes` | 2 | 1 | 4 |
+| `Adventures of Rad Gravity, The (E).nes` | 1 | 0 | 2 |
+| `Airwolf (E).nes` | 1 | 8 | 3 |
+| `Aladdin (E) [!].nes` | 7 | 14 | 58 |
+| `Asterix (E).nes` | 2 | 0 | 4 |
 | `Aussie Rules Footy (E) [!].nes` | 1 | 1 | 0 |
 | `BadDudes Vs DragonNinja (E) [!].nes` | 4 | 2 | 103 |
 | `Balloon Fight (E).nes` | 0 | 0 | 0 |
-| `Batman (E).nes` | 4 | 1 | 8 |
+| `Batman (E).nes` | 4 | 0 | 6 |
 | `Battle of Olympus, The (E).nes` | 1 | 2 | 2 |
 | `Battletoads (E).nes` | 7 | 11 | 61 |
-| `Battletoads Double Dragon (E).nes` | 7 | 15 | 59 |
+| `Battletoads Double Dragon (E).nes` | 7 | 14 | 59 |
 | `Beauty and the Beast (E) [!].nes` | 4 | 0 | 0 |
 | `Bionic Commando (E).nes` | 1 | 0 | 6 |
 | `Blades of Steel (E).nes` | 2 | 6 | 2 |
-| `Blaster Master (E).nes` | 1 | 2 | 2 |
+| `Blaster Master (E).nes` | 1 | 1 | 2 |
 | `Blue Shadow (E).nes` | 4 | 4 | 16 |
 | `Boulder Dash (E) [!].nes` | 1 | 0 | 24 |
 | `Boy and His Blob - Trouble on Blobolonia, A (E).nes` | 1 | 2 | 14 |
-| `Bram Stoker's Dracula (E).nes` | 4 | 0 | 5 |
-| `Bubble Bobble (E).nes` | 1 | 9 | 21 |
-| `Bucky O'Hare (E).nes` | 4 | 4 | 58 |
-| `Bugs Bunny Birthday Blowout, The (E) [!].nes` | 4 | 0 | 12 |
+| `Bram Stoker's Dracula (E).nes` | 4 | 0 | 3 |
+| `Bubble Bobble (E).nes` | 1 | 8 | 21 |
+| `Bucky O'Hare (E).nes` | 4 | 2 | 58 |
+| `Bugs Bunny Birthday Blowout, The (E) [!].nes` | 4 | 0 | 10 |
 | `California Games (E) [!].nes` | 2 | 0 | 2 |
 | `Castelian (E).nes` | 2 | 2 | 4 |
 | `Castlevania (E).nes` | 2 | 0 | 11 |
 | `Castlevania 2 - Simon's Quest (E).nes` | 1 | 2 | 14 |
 | `Caveman Ninja (E).nes` | 4 | 1 | 1 |
-| `Chip 'n Dale Rescue Rangers (E).nes` | 1 | 2 | 6 |
+| `Chip 'n Dale Rescue Rangers (E).nes` | 1 | 0 | 6 |
 | `Cobra Triangle (E).nes` | 7 | 3 | 4 |
 | `Corvette ZR-1 Challenge (E) [!].nes` | 1 | 0 | 4 |
 | `Crackout (E).nes` | 2 | 6 | 0 |
-| `Darkwing Duck (E).nes` | 1 | 2 | 6 |
+| `Darkwing Duck (E).nes` | 1 | 0 | 6 |
 | `Defender of the Crown (E).nes` | 1 | 0 | 9 |
 | `Devil World (E) [!].nes` | 0 | 10 | 0 |
 | `Digger T. Rock - The Legend of the Lost City (E).nes` | 7 | 0 | 0 |
@@ -352,20 +357,20 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Dr Mario (E).nes` | 1 | 2 | 10 |
 | `Dragon's Lair (E).nes` | 4 | 4 | 10 |
 | `Drop Zone (E).nes` | 3 | 0 | 0 |
-| `Duck Tales (E).nes` | 2 | 4 | 14 |
-| `Dynablaster (E).nes` | 1 | 6 | 10 |
+| `Duck Tales (E).nes` | 2 | 0 | 14 |
+| `Dynablaster (E).nes` | 1 | 2 | 14 |
 | `Elite (E).nes` | 1 | 0 | 0 |
-| `Excitebike (E).nes` | 0 | 2 | 0 |
-| `F-1 Sensation (E) [!].nes` | 4 | 10 | 89 |
+| `Excitebike (E).nes` | 0 | 0 | 2 |
+| `F-1 Sensation (E) [!].nes` | 4 | 7 | 87 |
 | `Faxanadu (E).nes` | 1 | 0 | 8 |
-| `Flintstones - The Rescue of Dino & Hoppy, The (E).nes` | 4 | 1 | 3 |
+| `Flintstones - The Rescue of Dino & Hoppy, The (E).nes` | 4 | 0 | 3 |
 | `Four Players Tennis (E) [!].nes` | 1 | 10 | 15 |
-| `Galaxy 5000 (E).nes` | 4 | 13 | 23 |
-| `Gargoyle's Quest 2 - The Demon Darkness (E).nes` | 4 | 5 | 15 |
+| `Galaxy 5000 (E).nes` | 4 | 7 | 21 |
+| `Gargoyle's Quest 2 - The Demon Darkness (E).nes` | 4 | 0 | 15 |
 | `Gauntlet 2 (E).nes` | 4 | 0 | 13 |
-| `Ghosts'n Goblins (E).nes` | 2 | 4 | 7 |
+| `Ghosts'n Goblins (E).nes` | 2 | 3 | 7 |
 | `Goal! (E).nes` | 1 | 7 | 0 |
-| `Goal! Two (E).nes` | 4 | 14 | 22 |
+| `Goal! Two (E).nes` | 4 | 2 | 22 |
 | `Godzilla - Monster of Monsters! (E).nes` | 1 | 0 | 40 |
 | `Golf (E).nes` | 0 | 0 | 0 |
 | `Goonies 2, The (E).nes` | 2 | 0 | 26 |
@@ -374,7 +379,7 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Gun Smoke (E).nes` | 2 | 1 | 2 |
 | `Hammerin' Harry (E) [!].nes` | 4 | 0 | 0 |
 | `Hook (E).nes` | 1 | 2 | 4 |
-| `Hudson's Adventure Island 2 (E).nes` | 4 | 8 | 29 |
+| `Hudson's Adventure Island 2 (E).nes` | 4 | 3 | 31 |
 | `Hunt for Red October, The (E) [!].nes` | 4 | 3 | 2 |
 | `Ikari Warriors (E).nes` | 2 | 3 | 8 |
 | `International Cricket (E) [!].nes` | 1 | 2 | 0 |
@@ -383,49 +388,49 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Isolated Warrior (E).nes` | 4 | 0 | 0 |
 | `Jack Nicklaus' Greatest 18 Holes of Champ. Golf (E).nes` | 2 | 0 | 0 |
 | `Jackie Chan's Action Kung Fu (E) [!].nes` | 4 | 0 | 1 |
-| `James Bond Jr (E).nes` | 4 | 1 | 8 |
+| `James Bond Jr (E).nes` | 4 | 0 | 8 |
 | `Jimmy Connor's Tennis (E).nes` | 2 | 0 | 1 |
-| `Jungle Book, The (E) [!].nes` | 4 | 1 | 13 |
+| `Jungle Book, The (E) [!].nes` | 4 | 0 | 11 |
 | `Kabuki - Quantum Fighter (E).nes` | 4 | 0 | 0 |
-| `Kick Off (E).nes` | 2 | 2 | 3 |
-| `Kickle Cubicle (E) [!].nes` | 4 | 8 | 29 |
-| `Kirby's Adventure (E).nes` | 4 | 12 | 26 |
+| `Kick Off (E).nes` | 2 | 1 | 3 |
+| `Kickle Cubicle (E) [!].nes` | 4 | 4 | 33 |
+| `Kirby's Adventure (E).nes` | 4 | 1 | 18 |
 | `Konami Hyper Soccer (E).nes` | 2 | 0 | 6 |
 | `Krusty's Fun House (E).nes` | 4 | 2 | 12 |
 | `Legend of Prince Valiant, The (E).nes` | 1 | 0 | 1 |
-| `Lifeforce (E) [!].nes` | 2 | 9 | 21 |
+| `Lifeforce (E) [!].nes` | 2 | 8 | 21 |
 | `Lion King, The (E).nes` | 7 | 0 | 10 |
-| `Little Nemo - The Dream Master (E).nes` | 4 | 6 | 21 |
-| `Little Ninja Brothers (E).nes` | 4 | 12 | 41 |
-| `Low G Man (E).nes` | 4 | 7 | 19 |
+| `Little Nemo - The Dream Master (E).nes` | 4 | 1 | 21 |
+| `Little Ninja Brothers (E).nes` | 4 | 8 | 45 |
+| `Low G Man (E).nes` | 4 | 4 | 19 |
 | `Lunar Pool (E).nes` | 0 | 4 | 17 |
-| `M82 Game Selectable Working Product Display (E).nes` | 0 | 6 | 9 |
+| `M82 Game Selectable Working Product Display (E).nes` | 0 | 3 | 9 |
 | `Mach Rider (E) [!].nes` | 0 | 2 | 3 |
 | `Maniac Mansion (E).nes` | 1 | 3 | 4 |
-| `Marble Madness (E).nes` | 7 | 15 | 34 |
+| `Marble Madness (E).nes` | 7 | 1 | 34 |
 | `Mario & Yoshi (E) [!].nes` | 1 | 0 | 0 |
 | `McDonaldland (E) [!].nes` | 4 | 1 | 16 |
 | `Mega Man (E) [!].nes` | 2 | 0 | 2 |
-| `Mega Man 2 (E) [!].nes` | 1 | 1 | 315 |
-| `Mega Man 4 (E).nes` | 4 | 3 | 13 |
+| `Mega Man 2 (E) [!].nes` | 1 | 1 | 313 |
+| `Mega Man 4 (E).nes` | 4 | 0 | 13 |
 | `Metal Gear (E) [!].nes` | 2 | 5 | 14 |
-| `Metroid (E) [!].nes` | 1 | 4 | 16 |
+| `Metroid (E) [!].nes` | 1 | 3 | 16 |
 | `Mission Impossible (E) [!].nes` | 4 | 1 | 1 |
 | `Monster in My Pocket (E).nes` | 4 | 0 | 0 |
-| `New Ghostbusters 2 (E) [!].nes` | 1 | 3 | 8 |
-| `New Zealand Story (E).nes` | 4 | 7 | 23 |
+| `New Ghostbusters 2 (E) [!].nes` | 1 | 0 | 8 |
+| `New Zealand Story (E).nes` | 4 | 6 | 23 |
 | `Nintendo World Cup (E) (REV 3).nes` | 4 | 6 | 5 |
 | `Nintendo World Cup (E).nes` | 4 | 5 | 6 |
-| `Noah's Ark (E).nes` | 4 | 5 | 4 |
+| `Noah's Ark (E).nes` | 4 | 3 | 6 |
 | `Over Horizon (E) [!].nes` | 4 | 0 | 6 |
 | `Pac-Man (Namco) (E) [!].nes` | 0 | 0 | 0 |
 | `Parasol Stars - The Story of Bubble Bobble 3 (E) [!].nes` | 1 | 0 | 0 |
-| `Parodius (E).nes` | 4 | 2 | 50 |
+| `Parodius (E).nes` | 4 | 1 | 50 |
 | `Pinball (E) [!].nes` | 0 | 1 | 3 |
 | `Pro Action Replay (E) [!].nes` | 0 | 7 | 0 |
 | `Probotector (E).nes` | 2 | 0 | 0 |
 | `Probotector 2 - Return of the Evil Forces (E).nes` | 4 | 3 | 6 |
-| `Rackets & Rivals (E) [!].nes` | 4 | 10 | 38 |
+| `Rackets & Rivals (E) [!].nes` | 4 | 8 | 38 |
 | `Rad Racer (E).nes` | 1 | 1 | 2 |
 | `Rainbow Islands - The Story of Bubble Bobble 2 (E) [!].nes` | 1 | 3 | 24 |
 | `RC Pro-Am (E) (PRG 0).nes` | 7 | 9 | 0 |
@@ -433,7 +438,7 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Rescue - The Embassy Mission (E) [!].nes` | 1 | 1 | 30 |
 | `Road Fighter (E) [!].nes` | 0 | 0 | 0 |
 | `Robocop (E) [!].nes` | 4 | 2 | 25 |
-| `Rod Land (E) [!].nes` | 2 | 10 | 24 |
+| `Rod Land (E) [!].nes` | 2 | 8 | 24 |
 | `Rush'n Attack (E).nes` | 2 | 0 | 8 |
 | `Rygar (E) [!].nes` | 2 | 0 | 0 |
 | `Shadow Warriors (E).nes` | 1 | 0 | 0 |
@@ -444,52 +449,52 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Simpsons - Bart Vs the Space Mutants, The (E) [!].nes` | 1 | 2 | 2 |
 | `Skate or Die! (E) [!].nes` | 2 | 1 | 2 |
 | `Slalom (E).nes` | 0 | 0 | 0 |
-| `Smash TV (E) [!].nes` | 4 | 14 | 8 |
+| `Smash TV (E) [!].nes` | 4 | 13 | 8 |
 | `Smurfs, The (E) [!].nes` | 2 | 0 | 0 |
-| `Snake Rattle'n Roll (E).nes` | 1 | 7 | 8 |
+| `Snake Rattle'n Roll (E).nes` | 1 | 3 | 8 |
 | `Snake's Revenge (E) [!].nes` | 1 | 8 | 22 |
 | `Soccer (E) [!].nes` | 0 | 0 | 0 |
 | `Solar Jetman - Hunt for the Golden Warpship (E).nes` | 7 | 2 | 10 |
 | `Solomon's Key (E) [!].nes` | 3 | 1 | 0 |
-| `Solstice (E) [!].nes` | 7 | 8 | 59 |
+| `Solstice (E) [!].nes` | 7 | 7 | 59 |
 | `Spy Vs Spy (E) [!].nes` | 0 | 0 | 0 |
 | `Star Wars (E).nes` | 4 | 1 | 0 |
 | `Stealth ATF (E).nes` | 1 | 4 | 4 |
-| `Street Gangs (E).nes` | 4 | 4 | 49 |
+| `Street Gangs (E).nes` | 4 | 3 | 49 |
 | `Super Mario Bros (E) [a1].nes` | 0 | 0 | 0 |
 | `Super Mario Bros (E).nes` | 0 | 0 | 0 |
 | `Super Mario Bros 2 (E) [!].nes` | 4 | 7 | 2 |
-| `Super Mario Bros 3 (E).nes` | 4 | 16 | 71 |
+| `Super Mario Bros 3 (E).nes` | 4 | 13 | 67 |
 | `Super Off-Road (E) [!].nes` | 7 | 0 | 3 |
 | `Super Spike V'Ball (E) [!].nes` | 4 | 0 | 10 |
 | `Super Turrican (E).nes` | 4 | 3 | 10 |
-| `Sword Master (E) [!].nes` | 4 | 5 | 27 |
+| `Sword Master (E) [!].nes` | 4 | 4 | 25 |
 | `Swords and Serpents (E) [!].nes` | 2 | 0 | 9 |
-| `TaleSpin (E) [!].nes` | 1 | 3 | 11 |
+| `TaleSpin (E) [!].nes` | 1 | 0 | 11 |
 | `Tecmo World Wrestling (E).nes` | 1 | 6 | 20 |
-| `Teenage Mutant Hero Turtles (E).nes` | 1 | 8 | 14 |
-| `Teenage Mutant Hero Turtles 2 (E) [!].nes` | 4 | 4 | 53 |
+| `Teenage Mutant Hero Turtles (E).nes` | 1 | 5 | 12 |
+| `Teenage Mutant Hero Turtles 2 (E) [!].nes` | 4 | 3 | 50 |
 | `Tennis (E) [!].nes` | 0 | 0 | 0 |
-| `Terminator 2 - Judgement Day (E) [!].nes` | 4 | 8 | 15 |
-| `Tetris 2 (E).nes` | 4 | 27 | 22 |
-| `Tiger-Heli (E) [!].nes` | 3 | 4 | 8 |
-| `Time Lord (E).nes` | 7 | 19 | 11 |
+| `Terminator 2 - Judgement Day (E) [!].nes` | 4 | 0 | 13 |
+| `Tetris 2 (E).nes` | 4 | 6 | 28 |
+| `Tiger-Heli (E) [!].nes` | 3 | 3 | 8 |
+| `Time Lord (E).nes` | 7 | 17 | 11 |
 | `Top Gun (E) [!].nes` | 2 | 0 | 0 |
 | `Top Gun - The Second Mission (E).nes` | 4 | 0 | 0 |
 | `Totally Rad (E) [!].nes` | 4 | 0 | 0 |
 | `Track & Field 2 (E).nes` | 1 | 10 | 23 |
 | `Track & Field in Barcelona (E).nes` | 3 | 0 | 0 |
 | `Trojan (E).nes` | 2 | 0 | 12 |
-| `Trolls in Crazyland (E).nes` | 4 | 6 | 44 |
+| `Trolls in Crazyland (E).nes` | 4 | 3 | 42 |
 | `Turbo Racing (E).nes` | 1 | 9 | 15 |
-| `Ufouria (E).nes` | 4 | 17 | 54 |
-| `Wizards & Warriors (E).nes` | 7 | 4 | 6 |
+| `Ufouria (E).nes` | 4 | 13 | 54 |
+| `Wizards & Warriors (E).nes` | 7 | 3 | 6 |
 | `Wrath of the Black Manta (E) [!].nes` | 1 | 3 | 10 |
 | `Wrestlemania Challenge (E) [!].nes` | 2 | 0 | 5 |
 | `WWF Steel Cage Challenge (E).nes` | 4 | 4 | 2 |
 | `Xevious (E).nes` | 0 | 2 | 7 |
-| `Zelda 2 - The Adventure of Link (E) (PRG 0).nes` | 1 | 3 | 5 |
-| `Zelda 2 - The Adventure of Link (E) (PRG 2).nes` | 1 | 5 | 5 |
+| `Zelda 2 - The Adventure of Link (E) (PRG 0).nes` | 1 | 2 | 5 |
+| `Zelda 2 - The Adventure of Link (E) (PRG 2).nes` | 1 | 3 | 5 |
 
 </details>
 
@@ -497,37 +502,37 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 
 | ROM file | Mapper | Warnings | Fallback diagnostics |
 |---|---:|---:|---:|
-| `10-Yard Fight (U).nes` | 0 | 4 | 18 |
+| `10-Yard Fight (U).nes` | 0 | 1 | 18 |
 | `1943 (U).nes` | 2 | 1 | 69 |
 | `3-D Battles of World Runner, The (U).nes` | 2 | 1 | 0 |
-| `720 (U).nes` | 1 | 7 | 26 |
-| `8 Eyes (U).nes` | 4 | 3 | 2 |
+| `720 (U).nes` | 1 | 2 | 26 |
+| `8 Eyes (U).nes` | 4 | 0 | 2 |
 | `Abadox (U).nes` | 1 | 0 | 3 |
-| `AD&D Dragon Strike (U) [a1].nes` | 4 | 4 | 12 |
-| `AD&D Dragon Strike (U).nes` | 4 | 4 | 12 |
+| `AD&D Dragon Strike (U) [a1].nes` | 4 | 3 | 12 |
+| `AD&D Dragon Strike (U).nes` | 4 | 3 | 12 |
 | `AD&D Heroes of the Lance (U).nes` | 1 | 8 | 41 |
-| `AD&D Hillsfar (U) [!].nes` | 1 | 5 | 19 |
+| `AD&D Hillsfar (U) [!].nes` | 1 | 4 | 19 |
 | `AD&D Pool of Radiance (U).nes` | 4 | 0 | 0 |
-| `Addams Family - Pugsley's Scavenger Hunt, The (U).nes` | 1 | 6 | 4 |
+| `Addams Family - Pugsley's Scavenger Hunt, The (U).nes` | 1 | 1 | 6 |
 | `Addams Family, The (U).nes` | 1 | 0 | 2 |
-| `Adventures in the Magic Kingdom (U).nes` | 1 | 3 | 6 |
+| `Adventures in the Magic Kingdom (U).nes` | 1 | 1 | 6 |
 | `Adventures of Bayou Billy, The (U).nes` | 1 | 10 | 2 |
 | `Adventures of Captain Comic, The (U).nes` | 11 | 0 | 26 |
 | `Adventures of Dino Riki (U).nes` | 3 | 0 | 121 |
 | `Adventures of Lolo (U) [!].nes` | 1 | 5 | 14 |
-| `Adventures of Lolo 2 (U).nes` | 4 | 6 | 21 |
-| `Adventures of Lolo 3 (U).nes` | 1 | 9 | 8 |
+| `Adventures of Lolo 2 (U).nes` | 4 | 4 | 21 |
+| `Adventures of Lolo 3 (U).nes` | 1 | 6 | 8 |
 | `Adventures of Rad Gravity, The (U).nes` | 1 | 0 | 2 |
 | `Adventures of Rocky and Bullwinkle and Friends, The (U).nes` | 4 | 0 | 7 |
 | `Adventures of Tom Sawyer (U).nes` | 1 | 0 | 9 |
 | `Air Fortress (U).nes` | 1 | 3 | 4 |
-| `Airwolf (U).nes` | 1 | 10 | 3 |
+| `Airwolf (U).nes` | 1 | 8 | 3 |
 | `Al Unser Jr Turbo Racing (U) [a1].nes` | 1 | 5 | 15 |
 | `Al Unser Jr Turbo Racing (U) [a2].nes` | 1 | 5 | 15 |
 | `Al Unser Jr Turbo Racing (U).nes` | 1 | 5 | 15 |
-| `Alfred Chicken (U).nes` | 2 | 15 | 30 |
-| `Alien 3 (U).nes` | 4 | 2 | 4 |
-| `Alien Syndrome (U).nes` | 4 | 2 | 13 |
+| `Alfred Chicken (U).nes` | 2 | 3 | 30 |
+| `Alien 3 (U).nes` | 4 | 1 | 4 |
+| `Alien Syndrome (U).nes` | 4 | 1 | 13 |
 | `All-Pro Basketball (U).nes` | 1 | 0 | 1 |
 | `Alpha Mission (U).nes` | 3 | 0 | 3 |
 | `Amagon (U) [a1].nes` | 2 | 1 | 1 |
@@ -547,101 +552,101 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Attack of the Killer Tomatoes (U).nes` | 1 | 0 | 0 |
 | `Baby Boomer (U).nes` | 11 | 1 | 4 |
 | `Back to the Future (U).nes` | 3 | 0 | 0 |
-| `Back to the Future 2 & 3 (U).nes` | 1 | 7 | 27 |
+| `Back to the Future 2 & 3 (U).nes` | 1 | 2 | 27 |
 | `Bad Dudes (U).nes` | 4 | 2 | 103 |
-| `Bad News Baseball (U).nes` | 1 | 9 | 17 |
+| `Bad News Baseball (U).nes` | 1 | 8 | 17 |
 | `Bad Street Brawler (U).nes` | 1 | 1 | 10 |
-| `Bandai Golf - Challenge Pebble Beach (U).nes` | 3 | 3 | 25 |
+| `Bandai Golf - Challenge Pebble Beach (U).nes` | 3 | 3 | 23 |
 | `Barbie (U) (Rev 3).nes` | 1 | 2 | 0 |
 | `Barbie (U) (Rev X).nes` | 1 | 2 | 0 |
 | `Bard's Tale - Tales of the Unknown, The (U) [!].nes` | 1 | 4 | 4 |
-| `Barker Bill's Trick Shooting (U).nes` | 1 | 5 | 0 |
-| `Base Wars (U) [a1].nes` | 4 | 10 | 39 |
-| `Base Wars (U).nes` | 4 | 10 | 39 |
-| `Baseball Simulator 1.000 (U).nes` | 1 | 20 | 66 |
-| `Baseball Stars (U).nes` | 1 | 39 | 80 |
+| `Barker Bill's Trick Shooting (U).nes` | 1 | 4 | 0 |
+| `Base Wars (U) [a1].nes` | 4 | 0 | 8 |
+| `Base Wars (U).nes` | 4 | 0 | 8 |
+| `Baseball Simulator 1.000 (U).nes` | 1 | 18 | 60 |
+| `Baseball Stars (U).nes` | 1 | 14 | 35 |
 | `Baseball Stars 2 (U).nes` | 4 | 0 | 32 |
-| `Bases Loaded (U).nes` | 1 | 27 | 80 |
+| `Bases Loaded (U).nes` | 1 | 17 | 56 |
 | `Bases Loaded 2 (U).nes` | 1 | 0 | 3 |
-| `Bases Loaded 3 (U).nes` | 4 | 16 | 41 |
-| `Bases Loaded 4 (U).nes` | 4 | 26 | 54 |
-| `Batman (U) (Prototype).nes` | 4 | 1 | 6 |
-| `Batman (U).nes` | 4 | 1 | 6 |
-| `Batman Returns (U).nes` | 4 | 10 | 50 |
-| `Battle Chess (U).nes` | 1 | 5 | 24 |
+| `Bases Loaded 3 (U).nes` | 4 | 3 | 41 |
+| `Bases Loaded 4 (U).nes` | 4 | 6 | 54 |
+| `Batman (U) (Prototype).nes` | 4 | 0 | 4 |
+| `Batman (U).nes` | 4 | 0 | 4 |
+| `Batman Returns (U).nes` | 4 | 7 | 50 |
+| `Battle Chess (U).nes` | 1 | 2 | 24 |
 | `Battle of Olympus, The (U).nes` | 1 | 3 | 2 |
 | `Battle Tank (U).nes` | 3 | 0 | 10 |
-| `Battleship (U).nes` | 3 | 3 | 3 |
+| `Battleship (U).nes` | 3 | 1 | 3 |
 | `Battletoads (U).nes` | 7 | 10 | 53 |
-| `Battletoads Double Dragon (U).nes` | 7 | 10 | 63 |
+| `Battletoads Double Dragon (U).nes` | 7 | 7 | 65 |
 | `Beetlejuice (U) [!].nes` | 7 | 3 | 2 |
 | `Best of the Best Championship Karate (U).nes` | 2 | 0 | 5 |
 | `Bible Adventures (U) (V1.2).nes` | 11 | 2 | 6 |
 | `Bible Adventures (U) (V1.3).nes` | 11 | 2 | 3 |
 | `Bible Buffet (U) (Ver 6.0).nes` | 11 | 0 | 39 |
-| `Big Bird's Hide and Speak (U).nes` | 1 | 11 | 30 |
+| `Big Bird's Hide and Speak (U).nes` | 1 | 2 | 30 |
 | `Bigfoot (U).nes` | 1 | 0 | 0 |
 | `Bill & Ted's Excellent Video Game Adventure (U).nes` | 1 | 0 | 0 |
 | `Bill Elliott's NASCAR Challenge (U).nes` | 4 | 2 | 5 |
 | `Bionic Commando (U).nes` | 1 | 0 | 6 |
 | `Black Bass USA, The (U).nes` | 2 | 2 | 12 |
 | `Blades of Steel (U).nes` | 2 | 3 | 2 |
-| `Blaster Master (U) (Prototype).nes` | 1 | 1 | 1 |
-| `Blaster Master (U).nes` | 1 | 2 | 1 |
-| `Blue Marlin, The (U).nes` | 4 | 8 | 23 |
+| `Blaster Master (U) (Prototype).nes` | 1 | 0 | 1 |
+| `Blaster Master (U).nes` | 1 | 1 | 1 |
+| `Blue Marlin, The (U).nes` | 4 | 4 | 25 |
 | `Blues Brothers, The (U).nes` | 2 | 0 | 0 |
-| `Bo Jackson Baseball (U).nes` | 4 | 21 | 80 |
+| `Bo Jackson Baseball (U).nes` | 4 | 16 | 84 |
 | `Bomberman (U).nes` | 0 | 0 | 1 |
-| `Bomberman 2 (U).nes` | 1 | 9 | 10 |
-| `Bonk's Adventure (U).nes` | 4 | 9 | 20 |
+| `Bomberman 2 (U).nes` | 1 | 5 | 14 |
+| `Bonk's Adventure (U).nes` | 4 | 2 | 22 |
 | `Boulder Dash (U).nes` | 1 | 0 | 13 |
 | `Boy and His Blob - Trouble on Blobolonia, A (U).nes` | 1 | 2 | 14 |
 | `Bram Stoker's Dracula (U).nes` | 4 | 0 | 7 |
 | `Break Time (U).nes` | 1 | 1 | 6 |
-| `Breakthru (U).nes` | 1 | 10 | 85 |
-| `Bubble Bobble (U).nes` | 1 | 8 | 12 |
+| `Breakthru (U).nes` | 1 | 0 | 87 |
+| `Bubble Bobble (U).nes` | 1 | 7 | 12 |
 | `Bubble Bobble Part 2 (U).nes` | 4 | 0 | 6 |
-| `Bucky O'Hare (U) [!].nes` | 4 | 2 | 46 |
-| `Bugs Bunny Birthday Bash (Prototype) (U).nes` | 4 | 1 | 8 |
-| `Bugs Bunny Birthday Blowout, The (U).nes` | 4 | 0 | 12 |
-| `Bugs Bunny Crazy Castle, The (U).nes` | 1 | 2 | 22 |
-| `Bugs Bunny Fun House (Prototype) (U).nes` | 1 | 4 | 26 |
+| `Bucky O'Hare (U) [!].nes` | 4 | 2 | 44 |
+| `Bugs Bunny Birthday Bash (Prototype) (U).nes` | 4 | 0 | 8 |
+| `Bugs Bunny Birthday Blowout, The (U).nes` | 4 | 0 | 10 |
+| `Bugs Bunny Crazy Castle, The (U).nes` | 1 | 0 | 24 |
+| `Bugs Bunny Fun House (Prototype) (U).nes` | 1 | 0 | 30 |
 | `Bump'n'Jump (U).nes` | 3 | 0 | 12 |
-| `Burai Fighter (U).nes` | 4 | 8 | 4 |
+| `Burai Fighter (U).nes` | 4 | 7 | 4 |
 | `Burger Time (U) [!].nes` | 0 | 0 | 0 |
 | `Cabal (U) [a1].nes` | 7 | 18 | 0 |
 | `Cabal (U).nes` | 7 | 18 | 0 |
-| `Caesar's Palace (U).nes` | 7 | 18 | 7 |
+| `Caesar's Palace (U).nes` | 7 | 14 | 11 |
 | `California Games (U) [a1].nes` | 2 | 4 | 6 |
 | `California Games (U).nes` | 2 | 4 | 6 |
-| `Captain America and the Avengers (U).nes` | 4 | 97 | 346 |
+| `Captain America and the Avengers (U).nes` | 4 | 12 | 356 |
 | `Captain Planet and the Planeteers (U).nes` | 4 | 0 | 15 |
 | `Captain SkyHawk (U).nes` | 7 | 5 | 62 |
-| `Casino Kid (U).nes` | 2 | 47 | 50 |
-| `Casino Kid 2 (U).nes` | 2 | 36 | 66 |
+| `Casino Kid (U).nes` | 2 | 33 | 50 |
+| `Casino Kid 2 (U).nes` | 2 | 28 | 64 |
 | `Castelian (U).nes` | 2 | 2 | 4 |
-| `Castle of Dragon (U).nes` | 2 | 2 | 21 |
+| `Castle of Dragon (U).nes` | 2 | 1 | 21 |
 | `Castlequest (U).nes` | 3 | 17 | 77 |
 | `Castlevania (U) (PRG 0).nes` | 2 | 0 | 11 |
 | `Castlevania (U) (PRG 1).nes` | 2 | 0 | 9 |
 | `Castlevania 2 - Simon's Quest (U).nes` | 1 | 2 | 14 |
-| `Caveman Games (U).nes` | 1 | 10 | 13 |
+| `Caveman Games (U).nes` | 1 | 3 | 13 |
 | `Challenge of the Dragon (U).nes` | 11 | 0 | 4 |
-| `Championship Bowling (U) [!].nes` | 3 | 2 | 15 |
-| `Championship Pool (U).nes` | 2 | 9 | 13 |
-| `Chessmaster, The (U).nes` | 1 | 10 | 22 |
+| `Championship Bowling (U) [!].nes` | 3 | 1 | 15 |
+| `Championship Pool (U).nes` | 2 | 7 | 11 |
+| `Chessmaster, The (U).nes` | 1 | 5 | 22 |
 | `Chiller (U) [!].nes` | 11 | 2 | 0 |
-| `Chip 'n Dale Rescue Rangers (U) [!].nes` | 1 | 2 | 6 |
-| `Chip 'n Dale Rescue Rangers 2 (U).nes` | 1 | 9 | 20 |
-| `Chubby Cherub (U).nes` | 0 | 1 | 49 |
+| `Chip 'n Dale Rescue Rangers (U) [!].nes` | 1 | 0 | 6 |
+| `Chip 'n Dale Rescue Rangers 2 (U).nes` | 1 | 5 | 24 |
+| `Chubby Cherub (U).nes` | 0 | 0 | 45 |
 | `Circus Caper (U).nes` | 1 | 19 | 12 |
 | `Circus Charlie.nes` | 0 | 0 | 0 |
 | `CIRCUS.NES` | 0 | 0 | 0 |
 | `City Connection (U).nes` | 3 | 1 | 0 |
-| `Clash At Demonhead (U) [a1].nes` | 1 | 4 | 10 |
-| `Clash At Demonhead (U).nes` | 1 | 4 | 10 |
+| `Clash At Demonhead (U) [a1].nes` | 1 | 1 | 10 |
+| `Clash At Demonhead (U).nes` | 1 | 1 | 10 |
 | `Classic Concentration (U).nes` | 7 | 19 | 32 |
-| `Cliffhanger (U).nes` | 4 | 2 | 6 |
+| `Cliffhanger (U).nes` | 4 | 1 | 6 |
 | `Cobra Command (U).nes` | 1 | 1 | 28 |
 | `Cobra Triangle (U).nes` | 7 | 3 | 4 |
 | `Code Name Viper (U).nes` | 4 | 0 | 0 |
@@ -649,118 +654,118 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Commando (U).nes` | 2 | 1 | 4 |
 | `Conan (U).nes` | 2 | 1 | 13 |
 | `Conflict (U) [!].nes` | 1 | 4 | 25 |
-| `Conquest of the Crystal Palace (U).nes` | 4 | 17 | 33 |
+| `Conquest of the Crystal Palace (U).nes` | 4 | 7 | 37 |
 | `Contra (U).nes` | 2 | 0 | 0 |
-| `Contra Force (U).nes` | 4 | 10 | 39 |
+| `Contra Force (U).nes` | 4 | 6 | 39 |
 | `Cool World (U).nes` | 1 | 0 | 0 |
-| `Cowboy Kid (U).nes` | 4 | 4 | 57 |
-| `Crash'n The Boys Street Challenge (U).nes` | 4 | 3 | 22 |
+| `Cowboy Kid (U).nes` | 4 | 4 | 55 |
+| `Crash'n The Boys Street Challenge (U).nes` | 4 | 3 | 18 |
 | `Crystal Mines (U).nes` | 11 | 0 | 39 |
-| `Crystalis (Prototype) (U) [a1].nes` | 4 | 4 | 81 |
-| `Crystalis (Prototype) (U).nes` | 4 | 4 | 81 |
-| `Crystalis (U) [a1].nes` | 4 | 3 | 73 |
-| `Crystalis (U) [a2].nes` | 4 | 4 | 73 |
-| `Crystalis (U).nes` | 4 | 3 | 73 |
+| `Crystalis (Prototype) (U) [a1].nes` | 4 | 1 | 79 |
+| `Crystalis (Prototype) (U).nes` | 4 | 1 | 79 |
+| `Crystalis (U) [a1].nes` | 4 | 1 | 73 |
+| `Crystalis (U) [a2].nes` | 4 | 2 | 73 |
+| `Crystalis (U).nes` | 4 | 1 | 73 |
 | `Cyberball (U).nes` | 4 | 2 | 43 |
-| `Cybernoid - The Fighting Machine (U).nes` | 3 | 3 | 0 |
+| `Cybernoid - The Fighting Machine (U).nes` | 3 | 2 | 0 |
 | `Dance Aerobics (U).nes` | 1 | 0 | 2 |
-| `Danny Sullivan's Indy Heat (U).nes` | 7 | 1 | 4 |
+| `Danny Sullivan's Indy Heat (U).nes` | 7 | 0 | 4 |
 | `Darkman (U).nes` | 1 | 2 | 0 |
-| `Darkwing Duck (U) (Prototype).nes` | 1 | 2 | 6 |
-| `Darkwing Duck (U).nes` | 1 | 2 | 6 |
+| `Darkwing Duck (U) (Prototype).nes` | 1 | 0 | 6 |
+| `Darkwing Duck (U).nes` | 1 | 0 | 6 |
 | `Dash Galaxy in the Alien Asylum (U).nes` | 3 | 0 | 0 |
 | `Day Dreamin' Davey (U).nes` | 1 | 1 | 2 |
 | `Days of Thunder (U).nes` | 4 | 2 | 0 |
-| `Deadly Towers (U).nes` | 7 | 3 | 6 |
+| `Deadly Towers (U).nes` | 7 | 1 | 6 |
 | `Death Race (U).nes` | 11 | 0 | 12 |
 | `Defender 2 (U).nes` | 0 | 3 | 0 |
 | `Defender of the Crown (U).nes` | 1 | 0 | 9 |
 | `Defenders of Dynatron City (U).nes` | 4 | 0 | 1 |
 | `Deja Vu (U).nes` | 4 | 0 | 2 |
-| `Demon Sword (U).nes` | 1 | 9 | 37 |
-| `Desert Commander (U).nes` | 1 | 16 | 66 |
-| `Destination Earthstar (U).nes` | 3 | 1 | 0 |
-| `Destiny of an Emperor (U).nes` | 1 | 4 | 13 |
+| `Demon Sword (U).nes` | 1 | 5 | 41 |
+| `Desert Commander (U).nes` | 1 | 4 | 66 |
+| `Destination Earthstar (U).nes` | 3 | 0 | 0 |
+| `Destiny of an Emperor (U).nes` | 1 | 0 | 13 |
 | `Dick Tracy (U).nes` | 2 | 0 | 0 |
 | `Die Hard (U).nes` | 1 | 0 | 3 |
 | `Dig Dug II (U) [!].nes` | 0 | 0 | 0 |
 | `Digger - The Legend of the Lost City (U).nes` | 7 | 0 | 0 |
-| `Dirty Harry (U).nes` | 4 | 9 | 62 |
+| `Dirty Harry (U).nes` | 4 | 6 | 62 |
 | `Donkey Kong Jr. Math (U).nes` | 0 | 0 | 8 |
 | `Double Dare (U).nes` | 7 | 1 | 2 |
 | `Double Dragon (U).nes` | 1 | 0 | 7 |
 | `Double Dragon 2 - The Revenge (U).nes` | 4 | 0 | 2 |
 | `Double Dragon 3 - The Sacred Stones (U).nes` | 4 | 0 | 16 |
-| `Double Dribble (U) (PRG 0).nes` | 2 | 4 | 11 |
-| `Double Dribble (U) (PRG 1) [!].nes` | 2 | 4 | 11 |
+| `Double Dribble (U) (PRG 0).nes` | 2 | 2 | 13 |
+| `Double Dribble (U) (PRG 1) [!].nes` | 2 | 2 | 13 |
 | `Dr Chaos (U).nes` | 2 | 1 | 2 |
-| `Dr Jekyll and Mr Hyde (U).nes` | 1 | 15 | 25 |
+| `Dr Jekyll and Mr Hyde (U).nes` | 1 | 11 | 29 |
 | `Drac's Night Out (Prototype) (U) [!].nes` | 1 | 3 | 11 |
-| `Dragon Fighter (U).nes` | 1 | 2 | 4 |
+| `Dragon Fighter (U).nes` | 1 | 1 | 4 |
 | `Dragon Spirit - The New Legend (U).nes` | 4 | 0 | 2 |
 | `Dragon Warrior (U) (PRG 0).nes` | 1 | 1 | 2 |
 | `Dragon Warrior (U) (PRG 1).nes` | 1 | 1 | 2 |
-| `Dragon Warrior 2 (U).nes` | 1 | 8 | 24 |
+| `Dragon Warrior 2 (U).nes` | 1 | 5 | 26 |
 | `Dragon's Lair (U).nes` | 2 | 5 | 21 |
-| `Duck Tales (U) (Prototype).nes` | 2 | 4 | 14 |
-| `Duck Tales (U).nes` | 2 | 4 | 14 |
-| `Duck Tales 2 (U).nes` | 2 | 4 | 12 |
+| `Duck Tales (U) (Prototype).nes` | 2 | 0 | 14 |
+| `Duck Tales (U).nes` | 2 | 0 | 14 |
+| `Duck Tales 2 (U).nes` | 2 | 1 | 12 |
 | `Dungeon Magic - Sword of the Elements (U).nes` | 1 | 1 | 2 |
-| `Dusty Diamond's All-Star Softball (U).nes` | 1 | 3 | 12 |
+| `Dusty Diamond's All-Star Softball (U).nes` | 1 | 1 | 14 |
 | `Dynowarz - Destruction of Spondylus (U).nes` | 1 | 2 | 5 |
-| `Earth Bound (Prototype) (U).nes` | 4 | 32 | 68 |
-| `Earth Bound Zero (Neo Demiforce v1.01 Hack-1) (U).nes` | 4 | 32 | 68 |
-| `Earth Bound Zero (Neo Demiforce v1.01 Hack-2) (U).nes` | 4 | 32 | 68 |
+| `Earth Bound (Prototype) (U).nes` | 4 | 7 | 32 |
+| `Earth Bound Zero (Neo Demiforce v1.01 Hack-1) (U).nes` | 4 | 7 | 32 |
+| `Earth Bound Zero (Neo Demiforce v1.01 Hack-2) (U).nes` | 4 | 7 | 32 |
 | `Elevator Action (U).nes` | 0 | 2 | 1 |
 | `Eliminator Boat Duel (U).nes` | 1 | 1 | 0 |
 | `Evert & Lendl Top Player's Tennis (U).nes` | 1 | 10 | 15 |
 | `Exodus (U) (V4.0) [!].nes` | 11 | 8 | 45 |
-| `F-117a Stealth Fighter (U) [!].nes` | 4 | 23 | 251 |
-| `F-15 Strike Eagle (U).nes` | 4 | 7 | 31 |
+| `F-117a Stealth Fighter (U) [!].nes` | 4 | 5 | 257 |
+| `F-15 Strike Eagle (U).nes` | 4 | 5 | 31 |
 | `Family Feud (U).nes` | 1 | 7 | 0 |
 | `Fantastic Adventures of Dizzy, The (1993 Version) (U).nes` | 2 | 2 | 43 |
 | `Fantasy Zone (U).nes` | 4 | 2 | 2 |
 | `Faria (U).nes` | 1 | 2 | 29 |
 | `Faxanadu (U).nes` | 1 | 0 | 8 |
-| `Felix the Cat (U).nes` | 4 | 2 | 17 |
+| `Felix the Cat (U).nes` | 4 | 0 | 17 |
 | `Ferrari - Grand Prix Challenge (U) [!].nes` | 1 | 0 | 6 |
 | `Fester's Quest (U) (Prototype).nes` | 1 | 0 | 6 |
 | `Fester's Quest (U).nes` | 1 | 0 | 6 |
-| `Final Fantasy (U) [a1].nes` | 1 | 8 | 17 |
-| `Final Fantasy (U).nes` | 1 | 8 | 17 |
-| `Fire 'n Ice (U).nes` | 4 | 10 | 69 |
+| `Final Fantasy (U) [a1].nes` | 1 | 2 | 15 |
+| `Final Fantasy (U).nes` | 1 | 2 | 15 |
+| `Fire 'n Ice (U).nes` | 4 | 4 | 69 |
 | `Firehouse Rescue (U).nes` | 3 | 0 | 2 |
 | `Fist of the North Star (U).nes` | 2 | 0 | 3 |
 | `Flight of the Intruder (U).nes` | 2 | 0 | 1 |
-| `Flintstones - The Rescue of Dino & Hoppy, The (U).nes` | 4 | 3 | 5 |
+| `Flintstones - The Rescue of Dino & Hoppy, The (U).nes` | 4 | 2 | 5 |
 | `Flintstones 2 - The Surprise at Dinosaur Peak!, The (U).nes` | 4 | 0 | 1 |
-| `Flying Dragon - The Secret Scroll (U).nes` | 2 | 5 | 10 |
-| `Flying Warriors (U).nes` | 1 | 10 | 26 |
+| `Flying Dragon - The Secret Scroll (U).nes` | 2 | 5 | 8 |
+| `Flying Warriors (U).nes` | 1 | 8 | 26 |
 | `Formula One Built To Win (U) [!].nes` | 1 | 6 | 30 |
-| `Frankenstein - The Monster Returns (U).nes` | 1 | 10 | 56 |
+| `Frankenstein - The Monster Returns (U).nes` | 1 | 6 | 60 |
 | `Free Fall (U) (Prototype) [!].nes` | 11 | 1 | 0 |
 | `Freedom Force (U) [!].nes` | 1 | 0 | 3 |
-| `Friday the 13th (U).nes` | 3 | 5 | 46 |
+| `Friday the 13th (U).nes` | 3 | 1 | 46 |
 | `Fun House (U).nes` | 2 | 0 | 0 |
 | `Galactic Crusader (Sachen) (U).nes` | 11 | 3 | 13 |
 | `Galaga (U).nes` | 0 | 0 | 0 |
-| `Galaxy 5000 (U).nes` | 4 | 9 | 19 |
-| `Gargoyle's Quest 2 - The Demon Darkness (U).nes` | 4 | 5 | 15 |
-| `Gauntlet (U).nes` | 4 | 2 | 5 |
+| `Galaxy 5000 (U).nes` | 4 | 4 | 19 |
+| `Gargoyle's Quest 2 - The Demon Darkness (U).nes` | 4 | 0 | 15 |
+| `Gauntlet (U).nes` | 4 | 1 | 5 |
 | `Gauntlet 2 (U).nes` | 4 | 1 | 11 |
 | `Genghis Khan (U).nes` | 1 | 0 | 6 |
 | `George Foreman's KO Boxing (U).nes` | 4 | 19 | 25 |
 | `Ghostbusters (U).nes` | 3 | 1 | 9 |
-| `Ghostbusters 2 (U).nes` | 1 | 5 | 2 |
-| `Ghosts'n Goblins (U).nes` | 2 | 4 | 7 |
+| `Ghostbusters 2 (U).nes` | 1 | 3 | 2 |
+| `Ghosts'n Goblins (U).nes` | 2 | 3 | 7 |
 | `Ghoul School (U).nes` | 1 | 0 | 0 |
-| `GI Joe (U).nes` | 4 | 7 | 17 |
+| `GI Joe (U).nes` | 4 | 1 | 17 |
 | `GI Joe - The Atlantis Factor (U).nes` | 4 | 0 | 2 |
 | `Gilligan's Island (U).nes` | 2 | 1 | 9 |
 | `Goal! (U).nes` | 1 | 7 | 0 |
 | `Godzilla - Monster of Monsters! (U).nes` | 1 | 0 | 39 |
 | `Godzilla 2 - War of the Monsters (U).nes` | 1 | 1 | 0 |
-| `Gold Medal Challenge '92 (U).nes` | 4 | 13 | 60 |
+| `Gold Medal Challenge '92 (U).nes` | 4 | 11 | 60 |
 | `Golf Grand Slam (U).nes` | 1 | 1 | 0 |
 | `Golgo 13 - Top Secret Episode (U).nes` | 1 | 0 | 7 |
 | `Goonies 2, The (U) [a1].nes` | 2 | 0 | 26 |
@@ -768,131 +773,131 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Gotcha! (U).nes` | 3 | 6 | 0 |
 | `Gradius (U).nes` | 3 | 3 | 4 |
 | `Great Waldo Search, The (U).nes` | 1 | 1 | 5 |
-| `Greg Norman's Golf Power (U).nes` | 1 | 18 | 54 |
+| `Greg Norman's Golf Power (U).nes` | 1 | 17 | 49 |
 | `Gremlins 2 - The New Batch (U).nes` | 4 | 0 | 2 |
-| `Guardian Legend, The (U).nes` | 2 | 14 | 77 |
+| `Guardian Legend, The (U).nes` | 2 | 4 | 72 |
 | `Guerrilla War (U).nes` | 1 | 1 | 0 |
 | `Gun Nac (U).nes` | 4 | 0 | 9 |
 | `Gun Smoke (U).nes` | 2 | 1 | 2 |
-| `Harlem Globetrotters (U).nes` | 1 | 10 | 42 |
+| `Harlem Globetrotters (U).nes` | 1 | 3 | 46 |
 | `Hatris (U).nes` | 1 | 2 | 7 |
 | `Heavy Barrel (U).nes` | 4 | 0 | 15 |
 | `Heavy Shreddin' (U).nes` | 1 | 0 | 0 |
-| `Hero Quest (U) (Prototype) [!].nes` | 2 | 4 | 6 |
+| `Hero Quest (U) (Prototype) [!].nes` | 2 | 2 | 6 |
 | `Hollywood Squares (U).nes` | 7 | 0 | 14 |
 | `Home Alone (U) [!].nes` | 4 | 10 | 8 |
-| `Home Alone 2 - Lost in New York (U).nes` | 4 | 1 | 7 |
-| `Hook (U).nes` | 1 | 4 | 0 |
+| `Home Alone 2 - Lost in New York (U).nes` | 4 | 1 | 5 |
+| `Hook (U).nes` | 1 | 2 | 2 |
 | `Hoops (U).nes` | 1 | 1 | 1 |
-| `Hudson Hawk (U).nes` | 1 | 1 | 1 |
-| `Hudson's Adventure Island (U).nes` | 3 | 23 | 54 |
-| `Hudson's Adventure Island 2 (U).nes` | 4 | 16 | 27 |
-| `Hudson's Adventure Island 3 (U).nes` | 4 | 10 | 84 |
+| `Hudson Hawk (U).nes` | 1 | 0 | 1 |
+| `Hudson's Adventure Island (U).nes` | 3 | 0 | 24 |
+| `Hudson's Adventure Island 2 (U).nes` | 4 | 11 | 29 |
+| `Hudson's Adventure Island 3 (U).nes` | 4 | 4 | 84 |
 | `Hunt for Red October, The (U).nes` | 4 | 3 | 2 |
 | `Hydlide (U).nes` | 0 | 0 | 0 |
-| `I Can Remember (U).nes` | 3 | 1 | 3 |
+| `I Can Remember (U).nes` | 3 | 0 | 3 |
 | `Ice Climber (U).nes` | 0 | 7 | 0 |
 | `Ice Hockey (U).nes` | 0 | 0 | 0 |
 | `Ikari 3 - The Rescue (U).nes` | 1 | 8 | 12 |
 | `Ikari Warriors (U) (PRG 0).nes` | 2 | 3 | 8 |
 | `Ikari Warriors (U) (PRG 1) [!].nes` | 2 | 3 | 8 |
-| `Ikari Warriors 2 - Victory Road (U).nes` | 1 | 5 | 6 |
+| `Ikari Warriors 2 - Victory Road (U).nes` | 1 | 3 | 6 |
 | `Image Fight (U).nes` | 4 | 2 | 16 |
-| `Immortal, The (U).nes` | 4 | 21 | 16 |
+| `Immortal, The (U).nes` | 4 | 13 | 16 |
 | `Incredible Crash Dummies, The (U).nes` | 4 | 2 | 2 |
 | `Indiana Jones and the Last Crusade (Taito) (U).nes` | 1 | 0 | 0 |
-| `Indiana Jones and the Last Crusade (UBI Soft) (U).nes` | 2 | 10 | 12 |
-| `Indiana Jones and the Temple of Doom (Tengen) (U).nes` | 4 | 4 | 6 |
-| `Indiana Jones and the Temple of Doom (U).nes` | 4 | 4 | 6 |
+| `Indiana Jones and the Last Crusade (UBI Soft) (U).nes` | 2 | 4 | 12 |
+| `Indiana Jones and the Temple of Doom (Tengen) (U).nes` | 4 | 2 | 8 |
+| `Indiana Jones and the Temple of Doom (U).nes` | 4 | 2 | 8 |
 | `Infiltrator (U).nes` | 4 | 0 | 9 |
 | `Iron Tank (U).nes` | 1 | 2 | 0 |
 | `Ironsword - Wizards & Warriors 2 (U).nes` | 7 | 1 | 14 |
-| `Isolated Warrior (U).nes` | 4 | 2 | 10 |
+| `Isolated Warrior (U).nes` | 4 | 0 | 10 |
 | `Ivan Ironman Stewart's Super Offroad (U).nes` | 7 | 0 | 0 |
 | `Jack Nicklaus' Greatest 18 Holes of Champ. Golf (U).nes` | 2 | 0 | 0 |
 | `Jackal (U) [a1].nes` | 2 | 0 | 0 |
 | `Jackal (U).nes` | 2 | 1 | 0 |
 | `Jackie Chan's Action Kung Fu (U).nes` | 4 | 0 | 1 |
-| `James Bond Jr (U).nes` | 4 | 1 | 15 |
-| `Jaws (U) [!].nes` | 3 | 5 | 12 |
-| `Jaws (U) [a1].nes` | 3 | 6 | 12 |
-| `Jaws (U) [a2].nes` | 3 | 5 | 12 |
+| `James Bond Jr (U).nes` | 4 | 0 | 15 |
+| `Jaws (U) [!].nes` | 3 | 2 | 14 |
+| `Jaws (U) [a1].nes` | 3 | 3 | 14 |
+| `Jaws (U) [a2].nes` | 3 | 2 | 14 |
 | `Jeopardy! (U).nes` | 7 | 0 | 0 |
 | `Jeopardy! 25th Anniversary Edition (U).nes` | 7 | 0 | 0 |
 | `Jeopardy! Junior Edition (U).nes` | 7 | 0 | 0 |
-| `Jetsons - Cogswell's Caper!, The (U).nes` | 4 | 17 | 73 |
+| `Jetsons - Cogswell's Caper!, The (U).nes` | 4 | 9 | 77 |
 | `Jimmy Connor's Tennis (U).nes` | 2 | 0 | 1 |
 | `Joe & Mac (U).nes` | 4 | 1 | 1 |
 | `John Elway's Quarterback (U).nes` | 3 | 0 | 0 |
 | `Jordan Vs Bird - One On One (U).nes` | 2 | 0 | 0 |
-| `Joshua (U) (Ver 5.0 CHR 6.0).nes` | 11 | 13 | 56 |
-| `Joshua (U) (Ver 6.0) [!].nes` | 11 | 12 | 63 |
-| `Journey to Silius (U).nes` | 1 | 4 | 9 |
+| `Joshua (U) (Ver 5.0 CHR 6.0).nes` | 11 | 5 | 64 |
+| `Joshua (U) (Ver 6.0) [!].nes` | 11 | 4 | 71 |
+| `Journey to Silius (U).nes` | 1 | 2 | 9 |
 | `Joust (U).nes` | 3 | 1 | 0 |
 | `Joypad Test Cartridge (U).nes` | 0 | 2 | 7 |
-| `Jungle Book, The (U).nes` | 4 | 1 | 8 |
-| `Jurassic Park (U).nes` | 4 | 7 | 18 |
+| `Jungle Book, The (U).nes` | 4 | 0 | 8 |
+| `Jurassic Park (U).nes` | 4 | 5 | 18 |
 | `Kabuki - Quantum Fighter (U).nes` | 4 | 0 | 0 |
 | `Karate Champ (U).nes` | 3 | 2 | 17 |
 | `Karate Kid, The (U).nes` | 3 | 2 | 5 |
-| `Karnov (U).nes` | 4 | 1 | 69 |
-| `Kick Master (U).nes` | 4 | 19 | 83 |
-| `Kickle Cubicle (U).nes` | 4 | 8 | 31 |
-| `Kid Klown (U).nes` | 4 | 13 | 17 |
+| `Karnov (U).nes` | 4 | 0 | 69 |
+| `Kick Master (U).nes` | 4 | 12 | 83 |
+| `Kickle Cubicle (U).nes` | 4 | 4 | 35 |
+| `Kid Klown (U).nes` | 4 | 9 | 21 |
 | `Kid Kool (U).nes` | 2 | 2 | 0 |
-| `Kid Niki - Radical Ninja (U) (PRG 0).nes` | 1 | 9 | 61 |
-| `Kid Niki - Radical Ninja (U) (PRG 1) [!].nes` | 1 | 10 | 56 |
+| `Kid Niki - Radical Ninja (U) (PRG 0).nes` | 1 | 9 | 57 |
+| `Kid Niki - Radical Ninja (U) (PRG 1) [!].nes` | 1 | 10 | 52 |
 | `King Neptune's Adventure (U).nes` | 11 | 1 | 63 |
-| `King of Kings, The (U) (V1.1).nes` | 11 | 2 | 13 |
-| `King of Kings, The (U) (V1.2) [!].nes` | 11 | 4 | 11 |
-| `King of Kings, The (U) (V1.3).nes` | 11 | 2 | 15 |
-| `King of Kings, The (U) (V5.0 CHR 1.3).nes` | 11 | 2 | 13 |
+| `King of Kings, The (U) (V1.1).nes` | 11 | 0 | 13 |
+| `King of Kings, The (U) (V1.2) [!].nes` | 11 | 2 | 11 |
+| `King of Kings, The (U) (V1.3).nes` | 11 | 0 | 15 |
+| `King of Kings, The (U) (V5.0 CHR 1.3).nes` | 11 | 0 | 13 |
 | `King's Knight (U).nes` | 3 | 0 | 0 |
-| `King's Quest V (U).nes` | 4 | 3 | 17 |
+| `King's Quest V (U).nes` | 4 | 1 | 17 |
 | `Kings of the Beach (U).nes` | 3 | 5 | 0 |
-| `Kirby's Adventure (U) (PRG 0).nes` | 4 | 14 | 41 |
-| `Kirby's Adventure (U) (PRG 1) [!].nes` | 4 | 14 | 37 |
-| `Kiwi Kraze (U).nes` | 4 | 9 | 34 |
-| `Klash Ball (U).nes` | 2 | 142 | 212 |
+| `Kirby's Adventure (U) (PRG 0).nes` | 4 | 1 | 33 |
+| `Kirby's Adventure (U) (PRG 1) [!].nes` | 4 | 1 | 29 |
+| `Kiwi Kraze (U).nes` | 4 | 8 | 34 |
+| `Klash Ball (U).nes` | 2 | 62 | 210 |
 | `Knight Rider (U).nes` | 1 | 12 | 0 |
-| `Krazy Kreatures (U) [a1].nes` | 3 | 9 | 0 |
-| `Krion Conquest, The (U) [a1].nes` | 4 | 2 | 15 |
-| `Krion Conquest, The (U).nes` | 4 | 2 | 15 |
+| `Krazy Kreatures (U) [a1].nes` | 3 | 4 | 0 |
+| `Krion Conquest, The (U) [a1].nes` | 4 | 1 | 13 |
+| `Krion Conquest, The (U).nes` | 4 | 1 | 13 |
 | `Krusty's Fun House (U).nes` | 4 | 2 | 12 |
 | `Kung Fu (U) [a1].nes` | 0 | 0 | 0 |
 | `Kung Fu (U).nes` | 0 | 0 | 0 |
 | `Kung-Fu Heroes (U).nes` | 3 | 0 | 2 |
-| `Last Action Hero (U) [!].nes` | 4 | 20 | 24 |
-| `Last Ninja, The (U).nes` | 4 | 25 | 32 |
+| `Last Action Hero (U) [!].nes` | 4 | 17 | 26 |
+| `Last Ninja, The (U).nes` | 4 | 24 | 32 |
 | `Last Starfighter, The (U).nes` | 3 | 0 | 11 |
-| `Lee Trevino's Fighting Golf (U).nes` | 1 | 8 | 19 |
+| `Lee Trevino's Fighting Golf (U).nes` | 1 | 5 | 21 |
 | `Legacy of the Wizard (U).nes` | 4 | 1 | 35 |
 | `Legend of Kage, The (U).nes` | 3 | 3 | 2 |
 | `Legend of the Ghost Lion (U).nes` | 1 | 0 | 24 |
-| `Legend of Zelda, The (U) (PRG 0).nes` | 1 | 13 | 27 |
-| `Legend of Zelda, The (U) (PRG 1).nes` | 1 | 5 | 20 |
+| `Legend of Zelda, The (U) (PRG 0).nes` | 1 | 12 | 25 |
+| `Legend of Zelda, The (U) (PRG 1).nes` | 1 | 4 | 16 |
 | `Legendary Wings (U).nes` | 2 | 3 | 7 |
-| `Legends of the Diamond (U).nes` | 4 | 16 | 91 |
+| `Legends of the Diamond (U).nes` | 4 | 7 | 91 |
 | `Lemmings (U).nes` | 1 | 0 | 78 |
 | `Lethal Weapon (U).nes` | 1 | 0 | 0 |
-| `Lifeforce (U).nes` | 2 | 9 | 20 |
+| `Lifeforce (U).nes` | 2 | 8 | 20 |
 | `Little League Baseball - Championship Series (U).nes` | 1 | 4 | 14 |
-| `Little Mermaid, The (U).nes` | 2 | 3 | 6 |
-| `Little Nemo - The Dream Master (U).nes` | 4 | 10 | 25 |
-| `Little Ninja Brothers (U).nes` | 4 | 19 | 56 |
-| `Little Samson (U).nes` | 4 | 7 | 31 |
+| `Little Mermaid, The (U).nes` | 2 | 1 | 6 |
+| `Little Nemo - The Dream Master (U).nes` | 4 | 2 | 25 |
+| `Little Ninja Brothers (U).nes` | 4 | 15 | 60 |
+| `Little Samson (U).nes` | 4 | 4 | 31 |
 | `Lode Runner (U).nes` | 0 | 0 | 0 |
-| `Lone Ranger, The (U).nes` | 4 | 39 | 142 |
+| `Lone Ranger, The (U).nes` | 4 | 27 | 146 |
 | `Loopz (U).nes` | 2 | 2 | 9 |
-| `Low G Man (U).nes` | 4 | 10 | 26 |
+| `Low G Man (U).nes` | 4 | 4 | 22 |
 | `Lunar Pool (U).nes` | 0 | 0 | 4 |
 | `M.U.L.E. (U).nes` | 1 | 2 | 11 |
 | `M.U.S.C.L.E. (U).nes` | 0 | 2 | 0 |
 | `Mad Max (U) [!].nes` | 4 | 0 | 13 |
 | `Mafat Conspiracy - Golgo 13 (U).nes` | 4 | 0 | 1 |
 | `Magic Darts (U).nes` | 1 | 1 | 0 |
-| `Magic Johnson's Fast Break (U).nes` | 1 | 10 | 33 |
-| `Magic of Scheherazade, The (U).nes` | 1 | 8 | 21 |
+| `Magic Johnson's Fast Break (U).nes` | 1 | 8 | 33 |
+| `Magic of Scheherazade, The (U).nes` | 1 | 5 | 21 |
 | `Magician (U) (Prototype).nes` | 4 | 5 | 6 |
 | `Magician (U).nes` | 4 | 5 | 6 |
 | `Magmax (U) (Prototype).nes` | 0 | 0 | 0 |
@@ -900,7 +905,7 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Major League Baseball (U) [a1].nes` | 3 | 2 | 0 |
 | `Major League Baseball (U).nes` | 3 | 2 | 0 |
 | `Maniac Mansion (U).nes` | 1 | 7 | 0 |
-| `Mappy-Land (U).nes` | 4 | 4 | 5 |
+| `Mappy-Land (U).nes` | 4 | 3 | 5 |
 | `Marble Madness (U).nes` | 7 | 3 | 34 |
 | `Mario is Missing! (U).nes` | 4 | 0 | 0 |
 | `Mario's Time Machine! (U) [a1].nes` | 4 | 0 | 3 |
@@ -911,33 +916,33 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `MC Kids (U).nes` | 4 | 1 | 16 |
 | `Mechanized Attack (U).nes` | 1 | 0 | 2 |
 | `Mega Man (U).nes` | 2 | 1 | 2 |
-| `Mega Man 2 (U).nes` | 1 | 1 | 313 |
-| `Mega Man 3 (Prototype) (U) [!].nes` | 4 | 10 | 61 |
-| `Mega Man 3 (U) [!].nes` | 4 | 7 | 61 |
-| `Mega Man 4 (U).nes` | 4 | 5 | 18 |
-| `Mega Man 5 (U).nes` | 4 | 4 | 27 |
-| `Mega Man 6 (U).nes` | 4 | 2 | 10 |
+| `Mega Man 2 (U).nes` | 1 | 1 | 311 |
+| `Mega Man 3 (Prototype) (U) [!].nes` | 4 | 1 | 59 |
+| `Mega Man 3 (U) [!].nes` | 4 | 0 | 57 |
+| `Mega Man 4 (U).nes` | 4 | 2 | 18 |
+| `Mega Man 5 (U).nes` | 4 | 2 | 25 |
+| `Mega Man 6 (U).nes` | 4 | 0 | 10 |
 | `Menace Beach (U).nes` | 11 | 0 | 5 |
-| `Mendel Palace (U).nes` | 4 | 4 | 13 |
+| `Mendel Palace (U).nes` | 4 | 4 | 11 |
 | `Metal Fighter (U) [a1].nes` | 11 | 1 | 4 |
 | `Metal Fighter (U).nes` | 11 | 1 | 4 |
 | `Metal Gear (U).nes` | 2 | 8 | 14 |
-| `Metal Mech (U).nes` | 1 | 7 | 9 |
+| `Metal Mech (U).nes` | 1 | 5 | 9 |
 | `Metal Storm (U).nes` | 4 | 0 | 6 |
-| `Metroid (U).nes` | 1 | 4 | 16 |
+| `Metroid (U).nes` | 1 | 3 | 16 |
 | `Michael Andretti's World Grand Prix (U).nes` | 4 | 0 | 0 |
 | `Mickey Mousecapade (U).nes` | 3 | 1 | 0 |
 | `Mickey's Adventures in Numberland (U).nes` | 4 | 3 | 25 |
-| `Mickey's Safari in Letterland (U).nes` | 4 | 5 | 15 |
+| `Mickey's Safari in Letterland (U).nes` | 4 | 3 | 17 |
 | `Micro Machines (U).nes` | 2 | 4 | 1 |
-| `Might and Magic (U).nes` | 4 | 4 | 10 |
+| `Might and Magic (U).nes` | 4 | 2 | 10 |
 | `Mighty Bomb Jack (U).nes` | 3 | 0 | 6 |
-| `Mighty Final Fight (U).nes` | 4 | 3 | 13 |
+| `Mighty Final Fight (U).nes` | 4 | 1 | 11 |
 | `Millipede (U).nes` | 0 | 2 | 0 |
-| `Milon's Secret Castle (U).nes` | 3 | 1 | 11 |
+| `Milon's Secret Castle (U).nes` | 3 | 0 | 11 |
 | `Miracle Piano Teaching System, The (U).nes` | 1 | 0 | 1 |
 | `Mission Cobra (U).nes` | 11 | 0 | 0 |
-| `Mission Impossible (U).nes` | 4 | 2 | 5 |
+| `Mission Impossible (U).nes` | 4 | 1 | 5 |
 | `Monopoly (U).nes` | 1 | 0 | 0 |
 | `Monster in My Pocket (U).nes` | 4 | 0 | 0 |
 | `Monster Party (U).nes` | 1 | 1 | 13 |
@@ -945,31 +950,31 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Moon Ranger (U).nes` | 11 | 0 | 2 |
 | `Motor City Patrol (U).nes` | 1 | 4 | 6 |
 | `Ms Pac-Man (Namco) (U).nes` | 0 | 0 | 6 |
-| `Ms Pac-Man (U).nes` | 0 | 5 | 0 |
+| `Ms Pac-Man (U).nes` | 0 | 0 | 0 |
 | `Muppet Adventure - Chaos at the Carnival (U).nes` | 1 | 2 | 0 |
 | `Mutant Virus, The (U).nes` | 1 | 0 | 0 |
 | `NARC (U).nes` | 7 | 0 | 8 |
 | `NES Open Tournament Golf (U) [a1].nes` | 1 | 2 | 2 |
 | `NES Open Tournament Golf (U).nes` | 1 | 2 | 2 |
-| `NES Play Action Football (U).nes` | 4 | 16 | 36 |
+| `NES Play Action Football (U).nes` | 4 | 13 | 36 |
 | `NES PowerPad Test Cart (U) [!].nes` | 0 | 0 | 0 |
-| `NES Test Cart (Official Nintendo) (U) [!].nes` | 0 | 5 | 7 |
+| `NES Test Cart (Official Nintendo) (U) [!].nes` | 0 | 2 | 7 |
 | `NFL Football (U).nes` | 2 | 2 | 5 |
 | `Nigel Mansell's World Championship Challenge (U).nes` | 1 | 0 | 0 |
 | `Nightmare On Elm Street, A (U).nes` | 7 | 2 | 33 |
-| `Nightshade (U) [a1].nes` | 4 | 25 | 52 |
-| `Nightshade (U).nes` | 4 | 25 | 52 |
-| `Ninja Crusaders (U).nes` | 4 | 14 | 6 |
+| `Nightshade (U) [a1].nes` | 4 | 23 | 52 |
+| `Nightshade (U).nes` | 4 | 23 | 52 |
+| `Ninja Crusaders (U).nes` | 4 | 13 | 6 |
 | `Ninja Gaiden (U) [a1].nes` | 1 | 3 | 10 |
 | `Ninja Gaiden (U) [a2].nes` | 1 | 3 | 10 |
 | `Ninja Gaiden (U).nes` | 1 | 3 | 10 |
 | `Ninja Gaiden 2 - The Dark Sword of Chaos (U) (Prototype).nes` | 4 | 0 | 2 |
 | `Ninja Gaiden 2 - The Dark Sword of Chaos (U).nes` | 4 | 0 | 2 |
-| `Ninja Gaiden 3 - The Ancient Ship of Doom (U).nes` | 4 | 5 | 29 |
+| `Ninja Gaiden 3 - The Ancient Ship of Doom (U).nes` | 4 | 1 | 29 |
 | `Ninja Kid (U).nes` | 3 | 0 | 5 |
 | `Nintendo World Cup (U).nes` | 4 | 6 | 7 |
 | `Nobunaga's Ambition (U).nes` | 1 | 1 | 0 |
-| `North & South (U).nes` | 4 | 3 | 13 |
+| `North & South (U).nes` | 4 | 0 | 11 |
 | `Operation Secret Storm (U).nes` | 11 | 0 | 2 |
 | `Operation Wolf (U).nes` | 1 | 2 | 24 |
 | `Orb 3D (U).nes` | 1 | 0 | 0 |
@@ -983,7 +988,7 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Palamedes (U).nes` | 1 | 0 | 0 |
 | `Panic Restaurant (U).nes` | 4 | 2 | 24 |
 | `Paperboy (U).nes` | 3 | 0 | 9 |
-| `Paperboy 2 (U).nes` | 2 | 2 | 2 |
+| `Paperboy 2 (U).nes` | 2 | 1 | 2 |
 | `Perfect Fit (U).nes` | 3 | 0 | 0 |
 | `Pesterminator (U).nes` | 11 | 0 | 0 |
 | `Peter Pan & The Pirates (U).nes` | 1 | 5 | 0 |
@@ -996,8 +1001,8 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Platoon (U) (PRG 1) [!].nes` | 1 | 2 | 7 |
 | `Port Test Cartridge (U).nes` | 0 | 1 | 0 |
 | `POW - Prisoners of War (U).nes` | 1 | 0 | 1 |
-| `Power Blade (U) [!].nes` | 4 | 4 | 10 |
-| `Power Blade 2 (U).nes` | 4 | 11 | 30 |
+| `Power Blade (U) [!].nes` | 4 | 2 | 12 |
+| `Power Blade 2 (U).nes` | 4 | 8 | 32 |
 | `Power Punch 2 (U).nes` | 4 | 11 | 10 |
 | `Predator (U).nes` | 1 | 1 | 0 |
 | `Prince of Persia (U) [a1].nes` | 2 | 3 | 2 |
@@ -1017,34 +1022,34 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Pyramid (U) (Sachen-Hacker).nes` | 3 | 0 | 5 |
 | `Q-bert (U).nes` | 3 | 4 | 10 |
 | `Qix (U).nes` | 1 | 2 | 66 |
-| `Quattro Adventure (Aladdin) (U).nes` | 2 | 6 | 12 |
+| `Quattro Adventure (Aladdin) (U).nes` | 2 | 5 | 12 |
 | `Race America (U).nes` | 1 | 0 | 2 |
 | `Racket Attack (U).nes` | 1 | 0 | 2 |
 | `Rad Racer (U).nes` | 1 | 1 | 2 |
-| `Rad Racer 2 (U) [!].nes` | 4 | 13 | 96 |
+| `Rad Racer 2 (U) [!].nes` | 4 | 0 | 0 |
 | `Raid 2020 (U) [!].nes` | 11 | 3 | 6 |
 | `Raid on Bungeling Bay (U) [a2].nes` | 0 | 0 | 0 |
 | `Raid on Bungeling Bay (U).nes` | 0 | 0 | 0 |
-| `Rainbow Islands - The Story of Bubble Bobble 2 (U).nes` | 2 | 2 | 7 |
+| `Rainbow Islands - The Story of Bubble Bobble 2 (U).nes` | 2 | 1 | 7 |
 | `Rally Bike (U).nes` | 2 | 0 | 2 |
-| `Rambo (U).nes` | 2 | 3 | 0 |
-| `Rampage (U).nes` | 4 | 6 | 19 |
-| `Rampart (U).nes` | 4 | 18 | 16 |
-| `RBI Baseball (U).nes` | 4 | 17 | 91 |
-| `RBI Baseball 2 (U).nes` | 4 | 31 | 119 |
-| `RBI Baseball 3 (U).nes` | 4 | 47 | 149 |
+| `Rambo (U).nes` | 2 | 1 | 0 |
+| `Rampage (U).nes` | 4 | 1 | 19 |
+| `Rampart (U).nes` | 4 | 17 | 16 |
+| `RBI Baseball (U).nes` | 4 | 1 | 17 |
+| `RBI Baseball 2 (U).nes` | 4 | 0 | 23 |
+| `RBI Baseball 3 (U).nes` | 4 | 12 | 23 |
 | `RC Pro-Am (U) (PRG 1).nes` | 1 | 10 | 0 |
-| `RC Pro-Am 2 (U).nes` | 7 | 2 | 9 |
-| `Remote Control (U).nes` | 1 | 14 | 31 |
+| `RC Pro-Am 2 (U).nes` | 7 | 0 | 11 |
+| `Remote Control (U).nes` | 1 | 3 | 31 |
 | `Ren & Stimpy Show, The (U).nes` | 4 | 2 | 11 |
 | `Renegade (U).nes` | 2 | 2 | 4 |
 | `Rescue - The Embassy Mission (U).nes` | 1 | 1 | 30 |
 | `Ring King (U).nes` | 4 | 0 | 2 |
-| `River City Ransom (U).nes` | 4 | 4 | 49 |
-| `Road Runner (U).nes` | 4 | 3 | 3 |
+| `River City Ransom (U).nes` | 4 | 3 | 49 |
+| `Road Runner (U).nes` | 4 | 1 | 3 |
 | `RoadBlasters (U).nes` | 1 | 1 | 17 |
-| `Robin Hood - Prince of Thieves (U).nes` | 1 | 14 | 36 |
-| `Robo Warrior (U).nes` | 2 | 15 | 31 |
+| `Robin Hood - Prince of Thieves (U).nes` | 1 | 13 | 36 |
+| `Robo Warrior (U).nes` | 2 | 10 | 31 |
 | `Robocop (U).nes` | 4 | 2 | 25 |
 | `Robocop 2 (U).nes` | 1 | 0 | 0 |
 | `Robocop 3 (U).nes` | 1 | 1 | 0 |
@@ -1052,67 +1057,67 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Robocop Vs The Terminator (Prototype) (U).nes` | 4 | 1 | 1 |
 | `Robodemons (U).nes` | 11 | 0 | 8 |
 | `Rock 'n' Ball (U).nes` | 4 | 0 | 8 |
-| `Rocket Ranger (U) [!].nes` | 1 | 3 | 14 |
+| `Rocket Ranger (U) [!].nes` | 1 | 2 | 14 |
 | `Rocketeer, The (U).nes` | 1 | 0 | 0 |
 | `Rockin' Kats (U) [!].nes` | 4 | 2 | 8 |
-| `Roger Clemens MVP Baseball (U).nes` | 4 | 14 | 39 |
+| `Roger Clemens MVP Baseball (U).nes` | 4 | 9 | 39 |
 | `Rollerball (U).nes` | 1 | 2 | 6 |
 | `Rollerblade Racer (U).nes` | 4 | 0 | 8 |
-| `Rollergames (U) [!].nes` | 4 | 6 | 15 |
+| `Rollergames (U) [!].nes` | 4 | 5 | 15 |
 | `Rolling Thunder (U).nes` | 4 | 0 | 0 |
-| `Romance of the Three Kingdoms (U).nes` | 1 | 4 | 40 |
-| `Roundball - 2-on-2 Challenge (U).nes` | 4 | 8 | 24 |
+| `Romance of the Three Kingdoms (U).nes` | 1 | 2 | 40 |
+| `Roundball - 2-on-2 Challenge (U).nes` | 4 | 5 | 24 |
 | `Rush'n Attack (U).nes` | 2 | 1 | 8 |
 | `Rygar (U).nes` | 2 | 0 | 0 |
 | `SCAT - Special Cybernetic Attack Team (U).nes` | 1 | 2 | 2 |
 | `Secret Scout (U).nes` | 11 | 0 | 2 |
 | `Section Z (U).nes` | 2 | 2 | 2 |
 | `Seicross (U).nes` | 0 | 0 | 0 |
-| `Sesame Street 123 (U).nes` | 1 | 3 | 2 |
+| `Sesame Street 123 (U).nes` | 1 | 1 | 2 |
 | `Sesame Street ABC (U) [a1].nes` | 1 | 1 | 0 |
 | `Sesame Street ABC (U) [a2].nes` | 1 | 1 | 0 |
 | `Sesame Street ABC (U).nes` | 1 | 0 | 0 |
 | `Sesame Street ABC - 123 (U).nes` | 1 | 0 | 2 |
-| `Sesame Street Countdown (U).nes` | 1 | 3 | 5 |
+| `Sesame Street Countdown (U).nes` | 1 | 1 | 5 |
 | `Shadow of the Ninja (U).nes` | 4 | 7 | 22 |
 | `Shadowgate (U).nes` | 4 | 1 | 0 |
-| `Shatterhand (U).nes` | 4 | 19 | 89 |
-| `Shingen The Ruler (U) [a1].nes` | 1 | 4 | 14 |
-| `Shingen The Ruler (U).nes` | 1 | 4 | 14 |
+| `Shatterhand (U).nes` | 4 | 19 | 87 |
+| `Shingen The Ruler (U) [a1].nes` | 1 | 1 | 14 |
+| `Shingen The Ruler (U).nes` | 1 | 1 | 14 |
 | `Shockwave (U).nes` | 11 | 0 | 0 |
-| `Shooting Range (U).nes` | 3 | 9 | 10 |
+| `Shooting Range (U).nes` | 3 | 1 | 10 |
 | `Short Order - Eggsplode (U).nes` | 1 | 12 | 10 |
 | `Side Pocket (U).nes` | 2 | 2 | 8 |
 | `Silent Assault (U).nes` | 11 | 0 | 0 |
 | `Silent Service (U) [a1].nes` | 2 | 2 | 14 |
 | `Silent Service (U).nes` | 2 | 2 | 14 |
 | `Silk Worm (U).nes` | 1 | 3 | 99 |
-| `Silver Surfer (U).nes` | 4 | 5 | 27 |
+| `Silver Surfer (U).nes` | 4 | 2 | 29 |
 | `Simpsons - Bart Vs the Space Mutants, The (U).nes` | 1 | 2 | 0 |
 | `Simpsons - Bart Vs the World, The (U).nes` | 4 | 1 | 2 |
-| `Simpsons - Bartman Meets Radioactive Man, The (U).nes` | 4 | 6 | 48 |
-| `Skate or Die 2 - The Search for Double Trouble (U).nes` | 1 | 2 | 24 |
+| `Simpsons - Bartman Meets Radioactive Man, The (U).nes` | 4 | 4 | 42 |
+| `Skate or Die 2 - The Search for Double Trouble (U).nes` | 1 | 0 | 24 |
 | `Skate or Die! (U) [a1].nes` | 2 | 0 | 0 |
 | `Skate or Die! (U).nes` | 2 | 1 | 0 |
-| `Ski or Die (U).nes` | 1 | 5 | 5 |
+| `Ski or Die (U).nes` | 1 | 4 | 5 |
 | `Sky Kid (U).nes` | 1 | 0 | 0 |
 | `Sky Shark (U).nes` | 1 | 3 | 15 |
 | `Slalom (U).nes` | 0 | 0 | 0 |
-| `Smash TV (U) [!].nes` | 4 | 17 | 8 |
-| `Snake Rattle'n Roll (U).nes` | 1 | 7 | 8 |
+| `Smash TV (U) [!].nes` | 4 | 16 | 8 |
+| `Snake Rattle'n Roll (U).nes` | 1 | 3 | 8 |
 | `Snake's Revenge (U).nes` | 1 | 10 | 24 |
 | `Snoopy's Silly Sports Spectacular (U).nes` | 1 | 0 | 190 |
 | `Snow Bros (U).nes` | 1 | 0 | 13 |
 | `Solar Jetman - Hunt for the Golden Warpship (U).nes` | 7 | 2 | 10 |
 | `Solomon's Key (U) [!].nes` | 3 | 0 | 2 |
-| `Solstice (U) [a1].nes` | 7 | 11 | 50 |
-| `Solstice (U).nes` | 7 | 10 | 50 |
-| `Space Shuttle Project (U).nes` | 1 | 1 | 0 |
+| `Solstice (U) [a1].nes` | 7 | 10 | 50 |
+| `Solstice (U).nes` | 7 | 9 | 50 |
+| `Space Shuttle Project (U).nes` | 1 | 0 | 0 |
 | `Spelunker (U) [!].nes` | 0 | 0 | 0 |
 | `Spider-Man - Return of the Sinister Six (U) [!].nes` | 4 | 1 | 0 |
 | `Spiritual Warfare (U) (Ver 6.0).nes` | 11 | 7 | 41 |
-| `Spiritual Warfare (U) (Ver 6.1).nes` | 11 | 20 | 59 |
-| `Spot (U).nes` | 1 | 3 | 7 |
+| `Spiritual Warfare (U) (Ver 6.1).nes` | 11 | 4 | 59 |
+| `Spot (U).nes` | 1 | 1 | 7 |
 | `Spy Hunter (U).nes` | 3 | 2 | 0 |
 | `Spy Vs Spy (U).nes` | 0 | 0 | 0 |
 | `Sqoon (U).nes` | 0 | 0 | 0 |
@@ -1120,162 +1125,162 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Stanley - The Search for Dr Livingston (U).nes` | 4 | 0 | 0 |
 | `Star Force (U).nes` | 3 | 0 | 1 |
 | `Star Soldier (U).nes` | 3 | 2 | 0 |
-| `Star Trek - 25th Anniversary (U).nes` | 4 | 104 | 185 |
+| `Star Trek - 25th Anniversary (U).nes` | 4 | 39 | 189 |
 | `Star Trek - The Next Generation (U).nes` | 2 | 7 | 5 |
 | `Star Voyager (U).nes` | 3 | 0 | 2 |
 | `Star Wars (U).nes` | 4 | 1 | 0 |
 | `Star Wars - The Empire Strikes Back (U).nes` | 4 | 0 | 5 |
-| `Starship Hector (U).nes` | 2 | 5 | 38 |
-| `Startropics (U).nes` | 4 | 5 | 18 |
+| `Starship Hector (U).nes` | 2 | 1 | 38 |
+| `Startropics (U).nes` | 4 | 5 | 14 |
 | `Startropics 2 - Zoda's Revenge (U) [a1].nes` | 4 | 2 | 4 |
 | `Startropics 2 - Zoda's Revenge (U).nes` | 4 | 2 | 4 |
 | `Stealth ATF (U).nes` | 1 | 4 | 4 |
-| `Stinger (U).nes` | 2 | 1 | 0 |
+| `Stinger (U).nes` | 2 | 0 | 0 |
 | `Street Cop (U).nes` | 1 | 0 | 3 |
-| `Street Fighter 2010 (U).nes` | 4 | 5 | 16 |
+| `Street Fighter 2010 (U).nes` | 4 | 5 | 14 |
 | `Strider (U).nes` | 1 | 4 | 50 |
 | `Sunday Funday (U).nes` | 11 | 4 | 8 |
 | `Super C (U).nes` | 4 | 3 | 6 |
 | `Super Cars (U).nes` | 2 | 7 | 12 |
 | `Super Dodge Ball (U).nes` | 1 | 3 | 24 |
-| `Super Glove Ball (U).nes` | 2 | 0 | 2 |
+| `Super Glove Ball (U).nes` | 2 | 0 | 0 |
 | `Super Jeopardy! (U).nes` | 1 | 0 | 0 |
 | `Super Mario Bros - Duck Hunt - Track Meet (U).nes` | 1 | 11 | 22 |
 | `Super Mario Bros 2 (U) (PRG 0).nes` | 4 | 7 | 4 |
 | `Super Mario Bros 2 (U) (PRG 1).nes` | 4 | 7 | 2 |
-| `Super Mario Bros 3 (U) (PRG 0).nes` | 4 | 15 | 55 |
-| `Super Mario Bros 3 (U) (PRG 1) [a1].nes` | 4 | 15 | 55 |
-| `Super Mario Bros 3 (U) (PRG 1) [a2].nes` | 4 | 15 | 68 |
-| `Super Mario Bros 3 (U) (PRG 1) [a3].nes` | 4 | 15 | 55 |
-| `Super Mario Bros 3 (U) (PRG 1).nes` | 4 | 15 | 68 |
+| `Super Mario Bros 3 (U) (PRG 0).nes` | 4 | 10 | 55 |
+| `Super Mario Bros 3 (U) (PRG 1) [a1].nes` | 4 | 10 | 55 |
+| `Super Mario Bros 3 (U) (PRG 1) [a2].nes` | 4 | 10 | 66 |
+| `Super Mario Bros 3 (U) (PRG 1) [a3].nes` | 4 | 10 | 55 |
+| `Super Mario Bros 3 (U) (PRG 1).nes` | 4 | 10 | 66 |
 | `Super Pitfall (U).nes` | 2 | 4 | 4 |
 | `Super Spike V'Ball (U).nes` | 4 | 0 | 10 |
 | `Super Sprint (U).nes` | 4 | 0 | 0 |
-| `Super Spy Hunter (U).nes` | 4 | 7 | 23 |
+| `Super Spy Hunter (U).nes` | 4 | 6 | 23 |
 | `Super Team Games (U).nes` | 3 | 0 | 10 |
-| `Superman (U).nes` | 1 | 11 | 73 |
+| `Superman (U).nes` | 1 | 7 | 73 |
 | `Swamp Thing (U) [!].nes` | 1 | 1 | 1 |
-| `Sword Master (U).nes` | 4 | 5 | 27 |
+| `Sword Master (U).nes` | 4 | 4 | 25 |
 | `Swords and Serpents (U) [a1].nes` | 2 | 1 | 9 |
 | `Swords and Serpents (U).nes` | 2 | 1 | 9 |
-| `T&C 2 - Thrilla's Surfari (U).nes` | 4 | 4 | 11 |
+| `T&C 2 - Thrilla's Surfari (U).nes` | 4 | 3 | 9 |
 | `T&C Surf Design (U).nes` | 3 | 3 | 5 |
 | `Taboo - The Sixth Sense (U).nes` | 1 | 1 | 0 |
 | `Tag Team Wrestling (U).nes` | 0 | 0 | 0 |
 | `Tagin' Dragon (U).nes` | 11 | 0 | 0 |
-| `TaleSpin (U).nes` | 1 | 3 | 11 |
+| `TaleSpin (U).nes` | 1 | 0 | 11 |
 | `Target Renegade (U).nes` | 1 | 1 | 5 |
 | `Tecmo Baseball (U).nes` | 1 | 0 | 0 |
-| `Tecmo Bowl (U) (PRG 0).nes` | 1 | 4 | 2 |
-| `Tecmo Bowl (U) (PRG 1).nes` | 1 | 6 | 2 |
-| `Tecmo Bowl (U) (Prototype).nes` | 1 | 4 | 2 |
+| `Tecmo Bowl (U) (PRG 0).nes` | 1 | 3 | 2 |
+| `Tecmo Bowl (U) (PRG 1).nes` | 1 | 5 | 2 |
+| `Tecmo Bowl (U) (Prototype).nes` | 1 | 3 | 2 |
 | `Tecmo Cup - Soccer Game (U) [a1].nes` | 1 | 4 | 10 |
 | `Tecmo Cup - Soccer Game (U).nes` | 1 | 4 | 10 |
-| `Tecmo NBA Basketball (U).nes` | 4 | 1 | 17 |
-| `Tecmo Super Bowl (U).nes` | 4 | 19 | 75 |
+| `Tecmo NBA Basketball (U).nes` | 4 | 0 | 17 |
+| `Tecmo Super Bowl (U).nes` | 4 | 14 | 75 |
 | `Tecmo World Wrestling (U).nes` | 1 | 6 | 16 |
-| `Teenage Mutant Ninja Turtles (U).nes` | 1 | 8 | 12 |
-| `Teenage Mutant Ninja Turtles 2 (U).nes` | 4 | 13 | 60 |
-| `Teenage Mutant Ninja Turtles 3 (U).nes` | 4 | 53 | 127 |
+| `Teenage Mutant Ninja Turtles (U).nes` | 1 | 5 | 10 |
+| `Teenage Mutant Ninja Turtles 2 (U).nes` | 4 | 12 | 56 |
+| `Teenage Mutant Ninja Turtles 3 (U).nes` | 4 | 35 | 125 |
 | `Teenage Mutant Ninja Turtles Tournament Fighters (U).nes` | 4 | 3 | 14 |
 | `Terminator 2 - Judgement Day (U) (Prototype).nes` | 4 | 0 | 9 |
-| `Terminator 2 - Judgement Day (U).nes` | 4 | 8 | 15 |
+| `Terminator 2 - Judgement Day (U).nes` | 4 | 0 | 13 |
 | `Terminator, The (U).nes` | 4 | 5 | 20 |
-| `Terra Cresta (U).nes` | 2 | 4 | 7 |
-| `Tetris (U) [!].nes` | 1 | 5 | 7 |
-| `Tetris 2 (U) [!].nes` | 4 | 27 | 22 |
+| `Terra Cresta (U).nes` | 2 | 3 | 7 |
+| `Tetris (U) [!].nes` | 1 | 2 | 7 |
+| `Tetris 2 (U) [!].nes` | 4 | 6 | 28 |
 | `Three Stooges (U) (Prototype).nes` | 1 | 2 | 12 |
 | `Three Stooges (U).nes` | 1 | 4 | 24 |
 | `Thunderbirds (U).nes` | 1 | 3 | 282 |
-| `Thundercade (U).nes` | 2 | 2 | 11 |
-| `Tiger-Heli (U).nes` | 3 | 4 | 8 |
-| `Time Lord (U).nes` | 7 | 19 | 9 |
-| `Times of Lore (U).nes` | 2 | 9 | 49 |
+| `Thundercade (U).nes` | 2 | 1 | 11 |
+| `Tiger-Heli (U).nes` | 3 | 3 | 8 |
+| `Time Lord (U).nes` | 7 | 17 | 9 |
+| `Times of Lore (U).nes` | 2 | 0 | 49 |
 | `Tiny Toon Adventures (U).nes` | 4 | 7 | 41 |
-| `Tiny Toon Adventures 2 - Trouble in Wackyland (U).nes` | 4 | 20 | 67 |
-| `Tiny Toon Adventures Cartoon Workshop (U).nes` | 4 | 7 | 36 |
+| `Tiny Toon Adventures 2 - Trouble in Wackyland (U).nes` | 4 | 19 | 67 |
+| `Tiny Toon Adventures Cartoon Workshop (U).nes` | 4 | 2 | 36 |
 | `To The Earth (U).nes` | 4 | 0 | 1 |
 | `Toki (U).nes` | 4 | 1 | 11 |
 | `Tom & Jerry (and Tuffy) (U).nes` | 4 | 1 | 4 |
 | `Tombs and Treasure (U).nes` | 1 | 0 | 47 |
-| `Toobin (U) [a1].nes` | 4 | 23 | 31 |
-| `Toobin (U).nes` | 4 | 23 | 31 |
+| `Toobin (U) [a1].nes` | 4 | 6 | 21 |
+| `Toobin (U).nes` | 4 | 6 | 21 |
 | `Top Gun (U).nes` | 2 | 0 | 0 |
 | `Top Gun - The Second Mission (U).nes` | 4 | 0 | 0 |
 | `Total Recall (U).nes` | 2 | 0 | 0 |
 | `Totally Rad (U).nes` | 4 | 0 | 0 |
-| `Touch Down Fever (U).nes` | 1 | 7 | 4 |
+| `Touch Down Fever (U).nes` | 1 | 6 | 4 |
 | `Toxic Crusaders (U).nes` | 4 | 0 | 12 |
 | `Track & Field (U).nes` | 3 | 0 | 0 |
-| `Track & Field 2 (U).nes` | 1 | 11 | 25 |
-| `Treasure Master (U).nes` | 1 | 4 | 5 |
+| `Track & Field 2 (U).nes` | 1 | 10 | 25 |
+| `Treasure Master (U).nes` | 1 | 2 | 5 |
 | `Trog (U).nes` | 2 | 1 | 38 |
 | `Trojan (U).nes` | 2 | 1 | 14 |
 | `Twin Cobra (U).nes` | 4 | 2 | 12 |
 | `Twin Eagle (U).nes` | 2 | 2 | 9 |
-| `U-Force Test Cartridge (U).nes` | 0 | 3 | 6 |
+| `U-Force Test Cartridge (U).nes` | 0 | 1 | 6 |
 | `Ultima - Exodus (U).nes` | 1 | 0 | 46 |
 | `Ultima - Quest of the Avatar (U).nes` | 1 | 3 | 22 |
-| `Ultima - Warriors of Destiny (U).nes` | 1 | 10 | 19 |
-| `Ultimate Air Combat (U).nes` | 4 | 5 | 24 |
+| `Ultima - Warriors of Destiny (U).nes` | 1 | 5 | 19 |
+| `Ultimate Air Combat (U).nes` | 4 | 3 | 22 |
 | `Ultimate Basketball (U).nes` | 4 | 0 | 1 |
 | `Ultimate Stuntman (U).nes` | 2 | 2 | 35 |
 | `Uninvited (U).nes` | 4 | 0 | 0 |
 | `Untouchables, The (U).nes` | 1 | 0 | 0 |
 | `Vegas Dream (U).nes` | 1 | 5 | 10 |
 | `Vice - Project Doom (U).nes` | 4 | 3 | 3 |
-| `Vindicators (U).nes` | 4 | 5 | 6 |
+| `Vindicators (U).nes` | 4 | 4 | 6 |
 | `Volleyball (U).nes` | 0 | 0 | 0 |
 | `Wacky Races (U).nes` | 4 | 2 | 19 |
-| `Wall Street Kid (U) [a1].nes` | 2 | 9 | 28 |
-| `Wall Street Kid (U) [a2].nes` | 2 | 9 | 28 |
-| `Wall Street Kid (U).nes` | 2 | 9 | 28 |
+| `Wall Street Kid (U) [a1].nes` | 2 | 2 | 28 |
+| `Wall Street Kid (U) [a2].nes` | 2 | 2 | 28 |
+| `Wall Street Kid (U).nes` | 2 | 2 | 28 |
 | `Wally Bear and the No Gang (U).nes` | 11 | 1 | 6 |
-| `Wario's Woods (U).nes` | 4 | 52 | 289 |
+| `Wario's Woods (U).nes` | 4 | 48 | 287 |
 | `Wayne Gretzky Hockey (U).nes` | 2 | 0 | 2 |
 | `Wayne's World (U).nes` | 4 | 0 | 4 |
 | `WCW World Championship Wrestling (U).nes` | 4 | 14 | 73 |
-| `Werewolf - The Last Warrior (U).nes` | 4 | 2 | 28 |
+| `Werewolf - The Last Warrior (U).nes` | 4 | 1 | 28 |
 | `Wheel of Fortune (U).nes` | 7 | 0 | 0 |
 | `Wheel of Fortune - Starring Vanna White (U).nes` | 7 | 0 | 1 |
 | `Wheel of Fortune Family Edition (U).nes` | 7 | 0 | 0 |
 | `Wheel of Fortune Junior Edition (U).nes` | 7 | 0 | 0 |
 | `Where in Time is Carmen Sandiego (U).nes` | 4 | 4 | 14 |
 | `Where's Waldo (U).nes` | 4 | 3 | 5 |
-| `Who Framed Roger Rabbit (U) [a1].nes` | 7 | 2 | 2 |
-| `Who Framed Roger Rabbit (U).nes` | 7 | 2 | 2 |
+| `Who Framed Roger Rabbit (U) [a1].nes` | 7 | 1 | 2 |
+| `Who Framed Roger Rabbit (U).nes` | 7 | 1 | 2 |
 | `Whomp'Em (U).nes` | 4 | 2 | 10 |
 | `Widget (U).nes` | 4 | 0 | 0 |
 | `Wild Gunman (U) [!].nes` | 0 | 0 | 2 |
 | `Wild Gunman (U).nes` | 0 | 0 | 2 |
-| `Willow (U).nes` | 1 | 4 | 2 |
-| `Win, Lose or Draw (U).nes` | 1 | 3 | 5 |
+| `Willow (U).nes` | 1 | 3 | 2 |
+| `Win, Lose or Draw (U).nes` | 1 | 1 | 5 |
 | `Winter Games (U).nes` | 2 | 0 | 0 |
 | `Wizardry - Proving Grounds of the Mad Overlord (U).nes` | 1 | 0 | 4 |
 | `Wizardry - The Knight of Diamonds (U).nes` | 4 | 1 | 145 |
-| `Wizards & Warriors (U).nes` | 7 | 4 | 6 |
+| `Wizards & Warriors (U).nes` | 7 | 3 | 6 |
 | `Wizards & Warriors 3 (U).nes` | 7 | 8 | 20 |
-| `Wolverine (U).nes` | 4 | 2 | 4 |
+| `Wolverine (U).nes` | 4 | 0 | 6 |
 | `World Champ (U) [!].nes` | 4 | 1 | 6 |
 | `World Class Track Meet (U).nes` | 3 | 0 | 24 |
 | `World Games (U).nes` | 7 | 6 | 24 |
 | `Wrath of the Black Manta (U).nes` | 1 | 3 | 10 |
-| `Wurm (U).nes` | 4 | 1 | 7 |
-| `WWF King of the Ring (U).nes` | 4 | 2 | 2 |
+| `Wurm (U).nes` | 4 | 0 | 7 |
+| `WWF King of the Ring (U).nes` | 4 | 1 | 2 |
 | `WWF Steel Cage Challenge (U).nes` | 4 | 3 | 0 |
 | `WWF Wrestlemania (U).nes` | 7 | 0 | 0 |
 | `WWF Wrestlemania Challenge (U).nes` | 2 | 0 | 9 |
 | `Xenophobe (U).nes` | 1 | 1 | 6 |
 | `Xevious (U).nes` | 0 | 2 | 7 |
-| `Xexyz (U).nes` | 1 | 14 | 52 |
-| `Yo! Noid (U).nes` | 1 | 4 | 12 |
+| `Xexyz (U).nes` | 1 | 11 | 52 |
+| `Yo! Noid (U).nes` | 1 | 0 | 12 |
 | `Yoshi (U).nes` | 1 | 0 | 0 |
-| `Yoshi's Cookie (U).nes` | 4 | 22 | 66 |
-| `Young Indiana Jones Chronicles, The (U).nes` | 4 | 2 | 6 |
-| `Zanac (U).nes` | 2 | 6 | 41 |
-| `Zelda 2 - The Adventure of Link (U).nes` | 1 | 5 | 7 |
-| `Zen Intergalactic Ninja (U).nes` | 4 | 13 | 86 |
-| `Zombie Nation (U).nes` | 4 | 9 | 60 |
+| `Yoshi's Cookie (U).nes` | 4 | 1 | 27 |
+| `Young Indiana Jones Chronicles, The (U).nes` | 4 | 1 | 6 |
+| `Zanac (U).nes` | 2 | 4 | 43 |
+| `Zelda 2 - The Adventure of Link (U).nes` | 1 | 4 | 7 |
+| `Zen Intergalactic Ninja (U).nes` | 4 | 8 | 86 |
+| `Zombie Nation (U).nes` | 4 | 2 | 62 |
 
 </details>
 
@@ -1289,16 +1294,16 @@ Run `python3 tools/batch_check.py` to refresh these tables from your own `source
 | `Bubble Bath Babes (UE) [!].nes` | 3 | 0 | 0 |
 | `Clu Clu Land (JU).nes` | 0 | 2 | 5 |
 | `Donkey Kong (JU).nes` | 0 | 0 | 0 |
-| `Donkey Kong 3 (JUE).nes` | 0 | 2 | 8 |
+| `Donkey Kong 3 (JUE).nes` | 0 | 0 | 8 |
 | `Donkey Kong Jr. (JU).nes` | 0 | 1 | 1 |
-| `Dr Mario (JU) [a1].nes` | 1 | 6 | 10 |
-| `Dr Mario (JU).nes` | 1 | 6 | 10 |
+| `Dr Mario (JU) [a1].nes` | 1 | 2 | 10 |
+| `Dr Mario (JU).nes` | 1 | 2 | 10 |
 | `Duck Hunt (JUE).nes` | 0 | 0 | 0 |
-| `Excitebike (JU).nes` | 0 | 2 | 0 |
+| `Excitebike (JU).nes` | 0 | 0 | 2 |
 | `Fantastic Adventures of Dizzy, The (Aladdin) (UE).nes` | 2 | 3 | 6 |
 | `Golf (JU).nes` | 0 | 0 | 0 |
 | `Gyromite (JUE).nes` | 0 | 0 | 0 |
-| `Hogan's Alley (JU).nes` | 0 | 9 | 10 |
+| `Hogan's Alley (JU).nes` | 0 | 2 | 7 |
 | `Ice Climber (JE).nes` | 0 | 7 | 0 |
 | `Kid Icarus (UE).nes` | 1 | 1 | 5 |
 | `Mach Rider (JU) [a1].nes` | 0 | 2 | 3 |

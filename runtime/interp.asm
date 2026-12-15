@@ -695,7 +695,63 @@ x_las:  call mem_rd
         ld a, d
         jp il
 
-; Unsupported or jam opcode. bad_addr = the opcode's address.
+; Unstable immediate opcodes. Use the $EE model from the NES 6502
+; single-step tests. Preserve carry and update only N/Z.
+x_xaa:  call mem_rd
+        push af
+        or $ee
+        and c
+        and l
+        jr x_unstable_nz
+x_lxa:  call mem_rd
+        push af
+        or $ee
+        and l
+        ld c, a
+x_unstable_nz:
+        ld d, a
+        pop af
+        ld a, d
+        jp il
+
+; Masked stores. HL already includes the index. If the low byte is
+; smaller than the index, H already equals the base high byte plus one
+; and the masked value replaces the high byte of the write address.
+x_tas:  push af
+        and c
+        ld (s6_ptr), a          ; S = A & X before applying the address mask
+        jr x_mask_y
+x_ahx:  push af
+        and c
+        jr x_mask_y
+x_shx:  push af
+        ld a, c
+x_mask_y:
+        ld b, a
+        ld a, l
+        cp e
+        jr x_mask_store
+x_shy:  push af
+        ld b, e
+        ld a, l
+        cp c
+x_mask_store:
+        ld a, h
+        jr c, x_mask_cross
+        inc a
+        and b
+        jr x_mask_write
+x_mask_cross:
+        and b
+        ld h, a
+x_mask_write:
+        ld b, 0
+        ld (wr_val), a
+        pop af
+        call mem_wr_v
+        jp il
+
+; Jam opcode. bad_addr = the opcode's address.
 x_bad:  push iy
         pop hl
         dec hl

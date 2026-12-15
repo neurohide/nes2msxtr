@@ -1,0 +1,536 @@
+﻿ROM,Mapper ID,Address,Path start,Byte,Mnemonic,Reason,Untraced jump
+Dig Dug (Japan) (En).nes,0,$CACE,$CAC8,$22,JAM,CPU halt,yes
+Europe/3-in-1 (E) [!].nes,4,$D706,$D706,$37,RLA,Interpreter-only opcode,no
+Europe/3-in-1 (E) [!].nes,4,$E196,$E196,$52,JAM,CPU halt,yes
+Europe/3-in-1 (E) [!].nes,4,$B8000,$B8000,$FF,ISC,Interpreter-only opcode,no
+Europe/3-in-1 (E) [!].nes,4,$B8003,$B8003,$FF,ISC,Interpreter-only opcode,no
+"Europe/Adventures of Bayou Billy, The (E).nes",1,$1800A,$18005,$02,JAM,CPU halt,yes
+"Europe/Adventures of Bayou Billy, The (E).nes",1,$18085,$18085,$22,JAM,CPU halt,yes
+"Europe/Adventures of Bayou Billy, The (E).nes",1,$18083,$18083,$32,JAM,CPU halt,yes
+"Europe/Adventures of Bayou Billy, The (E).nes",1,$18081,$18081,$62,JAM,CPU halt,yes
+Europe/Aladdin (E) [!].nes,7,$3FBCB,$3FBBD,$02,JAM,CPU halt,yes
+Europe/Aladdin (E) [!].nes,7,$2FBBD,$2FBBD,$52,JAM,CPU halt,yes
+Europe/Aladdin (E) [!].nes,7,$4FE1E,$4FE1C,$D2,JAM,CPU halt,yes
+Europe/BadDudes Vs DragonNinja (E) [!].nes,4,$8BDE0,$8BDE0,$03,SLO,Interpreter-only opcode,no
+Europe/BadDudes Vs DragonNinja (E) [!].nes,4,$8BB1C,$8BB1C,$5B,SRE,Interpreter-only opcode,no
+"Europe/Battle of Olympus, The (E).nes",1,$196B5,$196B3,$02,JAM,CPU halt,yes
+Europe/Battletoads (E).nes,7,$89961,$89961,$CF,DCP,Interpreter-only opcode,no
+Europe/Battletoads (E).nes,7,$89978,$89978,$EF,ISC,Interpreter-only opcode,no
+Europe/Battletoads Double Dragon (E).nes,7,$49003,$49003,$02,JAM,CPU halt,yes
+Europe/Battletoads Double Dragon (E).nes,7,$4903E,$4902D,$92,JAM,CPU halt,yes
+Europe/Battletoads Double Dragon (E).nes,7,$49096,$4908A,$92,JAM,CPU halt,yes
+Europe/Battletoads Double Dragon (E).nes,7,$3C506,$3C506,$F7,ISC,Interpreter-only opcode,no
+Europe/Blades of Steel (E).nes,2,$5B14F,$5B14D,$02,JAM,CPU halt,yes
+Europe/Blue Shadow (E).nes,4,$B9F87,$B9F87,$3F,RLA,Interpreter-only opcode,no
+Europe/Bucky O'Hare (E).nes,4,$18FF2,$18FF2,$02,JAM,CPU halt,no
+Europe/Crackout (E).nes,2,$FFF9,$FFF7,$32,JAM,CPU halt,yes
+Europe/Crackout (E).nes,2,$FFFF,$FFFF,$C4,CPY,Instruction crosses $FFFF,no
+Europe/Crackout (E).nes,2,$FEFE,$FEFE,$FF,ISC,Interpreter-only opcode,no
+Europe/Crackout (E).nes,2,$FEFF,$FEFF,$FF,ISC,Interpreter-only opcode,no
+Europe/Dragon's Lair (E).nes,4,$B95B4,$B95B4,$4B,ALR,Interpreter-only opcode,no
+Europe/Dynablaster (E).nes,1,$D1AF,$D1AF,$AB,LXA,Interpreter-only opcode,no
+Europe/Four Players Tennis (E) [!].nes,1,$5A060,$5A060,$02,JAM,CPU halt,yes
+Europe/Galaxy 5000 (E).nes,4,$2ABCE,$2ABCC,$32,JAM,CPU halt,yes
+Europe/Galaxy 5000 (E).nes,4,$D2EC,$D2E4,$52,JAM,CPU halt,yes
+Europe/Gradius (E).nes,3,$C520,$C520,$AF,LAX,Interpreter-only opcode,no
+Europe/Gradius (E).nes,3,$C62D,$C62D,$AF,LAX,Interpreter-only opcode,no
+Europe/Gradius (E).nes,3,$C74C,$C74C,$AF,LAX,Interpreter-only opcode,no
+Europe/Hook (E).nes,1,$58696,$58696,$5F,SRE,Interpreter-only opcode,no
+Europe/Hudson's Adventure Island 2 (E).nes,4,$CABA3,$CABA3,$D2,JAM,CPU halt,yes
+"Europe/Hunt for Red October, The (E) [!].nes",4,$D9D51,$D9D4D,$42,JAM,CPU halt,yes
+Europe/Kickle Cubicle (E) [!].nes,4,$1BB43,$1BB2C,$52,JAM,CPU halt,yes
+Europe/Little Ninja Brothers (E).nes,4,$38BAA,$38BA7,$02,JAM,CPU halt,yes
+Europe/Low G Man (E).nes,4,$480F0,$4800C,$02,JAM,CPU halt,yes
+Europe/Low G Man (E).nes,4,$4A0F0,$4A000,$02,JAM,CPU halt,yes
+Europe/Mach Rider (E) [!].nes,0,$89A6,$8999,$22,JAM,CPU halt,yes
+Europe/Metroid (E) [!].nes,1,$78C01,$78C01,$03,SLO,Interpreter-only opcode,no
+Europe/Probotector 2 - Return of the Evil Forces (E).nes,4,$2BBA2,$2BB9A,$32,JAM,CPU halt,yes
+Europe/Rackets & Rivals (E) [!].nes,4,$C48F,$C48D,$52,JAM,CPU halt,yes
+Europe/Rackets & Rivals (E) [!].nes,4,$DDD2,$DDD2,$F2,JAM,CPU halt,yes
+Europe/Rainbow Islands - The Story of Bubble Bobble 2 (E) [!].nes,1,$E1B0,$E1AE,$32,JAM,CPU halt,yes
+Europe/Rescue - The Embassy Mission (E) [!].nes,1,$5A027,$5A027,$FF,ISC,Interpreter-only opcode,no
+Europe/Rod Land (E) [!].nes,2,$58ECF,$58EC5,$02,JAM,CPU halt,yes
+Europe/Rod Land (E) [!].nes,2,$5AD04,$5AD04,$AB,LXA,Interpreter-only opcode,no
+Europe/Rod Land (E) [!].nes,2,$FF09,$FF09,$FF,ISC,Interpreter-only opcode,no
+Europe/Shatterhand (E) [!].nes,4,$E9FB2,$E9FB2,$02,JAM,CPU halt,yes
+Europe/Shatterhand (E) [!].nes,4,$D1DB,$D1DB,$0F,SLO,Interpreter-only opcode,no
+Europe/Shatterhand (E) [!].nes,4,$3AE31,$3AE27,$92,JAM,CPU halt,yes
+Europe/Shatterhand (E) [!].nes,4,$3BE2B,$3BE2B,$D2,JAM,CPU halt,yes
+Europe/Silent Service (E).nes,2,$48135,$480DA,$12,JAM,CPU halt,yes
+Europe/Smash TV (E) [!].nes,4,$58489,$58489,$02,JAM,CPU halt,yes
+Europe/Smash TV (E) [!].nes,4,$C025,$C007,$02,JAM,CPU halt,yes
+Europe/Smash TV (E) [!].nes,4,$C03B,$C03B,$02,JAM,CPU halt,yes
+Europe/Solstice (E) [!].nes,7,$1BD5C,$1BD49,$42,JAM,CPU halt,yes
+Europe/Super Mario Bros 2 (E) [!].nes,4,$E018,$E018,$12,JAM,CPU halt,no
+Europe/Super Mario Bros 2 (E) [!].nes,4,$FFF0,$FFF0,$DF,DCP,Interpreter-only opcode,no
+Europe/Super Mario Bros 2 (E) [!].nes,4,$2B8B8,$2B8B8,$FF,ISC,Interpreter-only opcode,no
+Europe/Super Mario Bros 2 (E) [!].nes,4,$C8C0,$C8C0,$FF,ISC,Interpreter-only opcode,no
+Europe/Super Mario Bros 2 (E) [!].nes,4,$FF01,$FF01,$FF,ISC,Interpreter-only opcode,no
+Europe/Super Mario Bros 3 (E).nes,4,$D6B8,$D6B8,$02,JAM,CPU halt,yes
+Europe/Super Mario Bros 3 (E).nes,4,$1A841D,$1A841D,$33,RLA,Interpreter-only opcode,no
+Europe/Super Mario Bros 3 (E).nes,4,$C3C5,$C3C3,$62,JAM,CPU halt,yes
+Europe/Super Mario Bros 3 (E).nes,4,$CB61,$CB61,$F2,JAM,CPU halt,yes
+Europe/Super Turrican (E).nes,4,$8AC6F,$8AC6F,$02,JAM,CPU halt,yes
+Europe/Tecmo World Wrestling (E).nes,1,$C701,$C701,$0F,SLO,Interpreter-only opcode,no
+Europe/Tecmo World Wrestling (E).nes,1,$CE03,$CDFF,$F2,JAM,CPU halt,yes
+Europe/Teenage Mutant Hero Turtles (E).nes,1,$7A260,$7A260,$B2,JAM,CPU halt,no
+Europe/Tiger-Heli (E) [!].nes,3,$EECA,$EEAB,$D2,JAM,CPU halt,yes
+Europe/Track & Field 2 (E).nes,1,$28B43,$28B3B,$02,JAM,CPU halt,yes
+Europe/Track & Field 2 (E).nes,1,$EB54,$EB50,$D2,JAM,CPU halt,yes
+Europe/Ufouria (E).nes,4,$78A57,$78A57,$1F,SLO,Interpreter-only opcode,no
+Europe/Ufouria (E).nes,4,$78693,$78693,$52,JAM,CPU halt,yes
+Europe/Ufouria (E).nes,4,$EA5A3,$EA5A3,$62,JAM,CPU halt,yes
+Europe/Wrath of the Black Manta (E) [!].nes,1,$68070,$68070,$42,JAM,CPU halt,yes
+Europe/Zelda 2 - The Adventure of Link (E) (PRG 0).nes,1,$D000,$D000,$07,SLO,Interpreter-only opcode,no
+Europe/Zelda 2 - The Adventure of Link (E) (PRG 2).nes,1,$D000,$D000,$07,SLO,Interpreter-only opcode,no
+Maniac Mansion (USA).nes,1,$FFFF,$FFFF,$FF,ISC,Instruction crosses $FFFF,no
+Mickey Mouse III - Yume Fuusen (Japan).nes,4,$C856,$C850,$32,JAM,CPU halt,yes
+Mickey Mouse III - Yume Fuusen (Japan).nes,4,$C868,$C862,$32,JAM,CPU halt,yes
+Mickey Mouse III - Yume Fuusen (Japan).nes,4,$C8D4,$C8D4,$FF,ISC,Interpreter-only opcode,no
+nova.nes,1,$F8B9B,$F8B99,$12,JAM,CPU halt,yes
+Super Mario Bros. 2 (USA) (Rev 1).nes,4,$E018,$E018,$12,JAM,CPU halt,no
+Super Mario Bros. 2 (USA) (Rev 1).nes,4,$FFF0,$FFF0,$DF,DCP,Interpreter-only opcode,no
+Super Mario Bros. 2 (USA) (Rev 1).nes,4,$2B8B8,$2B8B8,$FF,ISC,Interpreter-only opcode,no
+Super Mario Bros. 2 (USA) (Rev 1).nes,4,$C8C0,$C8C0,$FF,ISC,Interpreter-only opcode,no
+Super Mario Bros. 2 (USA) (Rev 1).nes,4,$FF01,$FF01,$FF,ISC,Interpreter-only opcode,no
+Super Mario Bros. 3 (USA) (Rev 1).nes,4,$1A841D,$1A841D,$33,RLA,Interpreter-only opcode,no
+Super Mario Bros. 3 (USA) (Rev 1).nes,4,$C3C5,$C3C3,$62,JAM,CPU halt,yes
+USA/AD&D Heroes of the Lance (U).nes,1,$7A4EC,$7A4EC,$23,RLA,Interpreter-only opcode,no
+USA/AD&D Heroes of the Lance (U).nes,1,$7A6CC,$7A6CC,$23,RLA,Interpreter-only opcode,no
+USA/AD&D Heroes of the Lance (U).nes,1,$7A744,$7A744,$23,RLA,Interpreter-only opcode,no
+USA/AD&D Heroes of the Lance (U).nes,1,$7A4B8,$7A4B8,$E3,ISC,Interpreter-only opcode,no
+USA/AD&D Heroes of the Lance (U).nes,1,$7A530,$7A530,$E3,ISC,Interpreter-only opcode,no
+USA/AD&D Heroes of the Lance (U).nes,1,$7A698,$7A698,$E3,ISC,Interpreter-only opcode,no
+USA/AD&D Hillsfar (U) [!].nes,1,$FB37,$FB30,$52,JAM,CPU halt,yes
+USA/AD&D Hillsfar (U) [!].nes,1,$18006,$18006,$B7,LAX,Interpreter-only opcode,no
+"USA/Adventures of Bayou Billy, The (U).nes",1,$18009,$18004,$02,JAM,CPU halt,yes
+"USA/Adventures of Bayou Billy, The (U).nes",1,$18084,$18084,$22,JAM,CPU halt,yes
+"USA/Adventures of Bayou Billy, The (U).nes",1,$18082,$18082,$32,JAM,CPU halt,yes
+"USA/Adventures of Bayou Billy, The (U).nes",1,$18080,$18080,$62,JAM,CPU halt,yes
+USA/Adventures of Lolo (U) [!].nes,1,$FF2E,$FF2E,$B2,JAM,CPU halt,no
+USA/Adventures of Lolo 3 (U).nes,1,$69C8D,$69C81,$02,JAM,CPU halt,yes
+USA/Adventures of Lolo 3 (U).nes,1,$6A331,$6A317,$02,JAM,CPU halt,yes
+USA/Adventures of Lolo 3 (U).nes,1,$DDBC,$DD81,$02,JAM,CPU halt,yes
+USA/Arch Rivals (U).nes,7,$48095,$48095,$62,JAM,CPU halt,no
+USA/Arch Rivals (U).nes,7,$28095,$28095,$BB,LAS,Interpreter-only opcode,no
+USA/Baby Boomer (U).nes,11,$2850E,$2850E,$B3,LAX,Interpreter-only opcode,no
+USA/Bad Dudes (U).nes,4,$8BDE0,$8BDE0,$03,SLO,Interpreter-only opcode,no
+USA/Bad Dudes (U).nes,4,$8BB1C,$8BB1C,$5B,SRE,Interpreter-only opcode,no
+USA/Bad News Baseball (U).nes,1,$6A246,$6A246,$02,JAM,CPU halt,yes
+USA/Baseball Simulator 1.000 (U).nes,1,$2804F,$28047,$02,JAM,CPU halt,yes
+USA/Baseball Simulator 1.000 (U).nes,1,$28078,$28074,$02,JAM,CPU halt,yes
+USA/Baseball Simulator 1.000 (U).nes,1,$4806A,$48062,$02,JAM,CPU halt,yes
+USA/Baseball Simulator 1.000 (U).nes,1,$280EA,$280E7,$12,JAM,CPU halt,yes
+USA/Baseball Simulator 1.000 (U).nes,1,$6899B,$6899B,$22,JAM,CPU halt,no
+USA/Baseball Simulator 1.000 (U).nes,1,$2808E,$28088,$72,JAM,CPU halt,yes
+USA/Baseball Simulator 1.000 (U).nes,1,$280D4,$280CE,$72,JAM,CPU halt,yes
+USA/Baseball Simulator 1.000 (U).nes,1,$28106,$28100,$72,JAM,CPU halt,yes
+USA/Baseball Stars (U).nes,1,$4B23E,$4B23E,$02,JAM,CPU halt,no
+USA/Baseball Stars (U).nes,1,$5A886,$5A884,$02,JAM,CPU halt,yes
+USA/Baseball Stars (U).nes,1,$5B7E9,$5B7E9,$12,JAM,CPU halt,no
+USA/Baseball Stars (U).nes,1,$2B197,$2B187,$42,JAM,CPU halt,yes
+USA/Bases Loaded (U).nes,1,$38ED5,$38ED5,$02,JAM,CPU halt,yes
+USA/Bases Loaded (U).nes,1,$58600,$58600,$02,JAM,CPU halt,yes
+USA/Bases Loaded (U).nes,1,$5A167,$5A164,$02,JAM,CPU halt,yes
+USA/Bases Loaded (U).nes,1,$59E55,$59E55,$D7,DCP,Interpreter-only opcode,no
+USA/Bases Loaded 4 (U).nes,4,$1D8046,$1D8040,$12,JAM,CPU halt,yes
+USA/Batman Returns (U).nes,4,$88158,$88156,$12,JAM,CPU halt,yes
+USA/Batman Returns (U).nes,4,$A81EC,$A81EA,$12,JAM,CPU halt,yes
+USA/Batman Returns (U).nes,4,$19A69,$19A66,$D2,JAM,CPU halt,yes
+"USA/Battle of Olympus, The (U).nes",1,$196B5,$196B3,$02,JAM,CPU halt,yes
+USA/Big Bird's Hide and Speak (U).nes,1,$3B24B,$3B24B,$5B,SRE,Interpreter-only opcode,no
+USA/Bo Jackson Baseball (U).nes,4,$C722,$C722,$02,JAM,CPU halt,yes
+USA/Bo Jackson Baseball (U).nes,4,$DB1C,$DB1C,$02,JAM,CPU halt,yes
+USA/Bo Jackson Baseball (U).nes,4,$DB95,$DB95,$92,JAM,CPU halt,yes
+USA/Bomberman 2 (U).nes,1,$D1BC,$D1B5,$92,JAM,CPU halt,yes
+USA/Bomberman 2 (U).nes,1,$D1C3,$D1BE,$92,JAM,CPU halt,yes
+USA/Caesar's Palace (U).nes,7,$48026,$48026,$02,JAM,CPU halt,yes
+USA/Caesar's Palace (U).nes,7,$38004,$38004,$32,JAM,CPU halt,yes
+USA/Caesar's Palace (U).nes,7,$88004,$88004,$32,JAM,CPU halt,yes
+USA/California Games (U) [a1].nes,2,$3BE5C,$3BE52,$02,JAM,CPU halt,yes
+USA/California Games (U).nes,2,$3BE5C,$3BE52,$02,JAM,CPU halt,yes
+USA/Casino Kid (U).nes,2,$68481,$6847E,$02,JAM,CPU halt,yes
+USA/Casino Kid (U).nes,2,$D799,$D799,$52,JAM,CPU halt,yes
+USA/Casino Kid 2 (U).nes,2,$681F8,$681F0,$02,JAM,CPU halt,yes
+USA/Casino Kid 2 (U).nes,2,$DB96,$DB96,$52,JAM,CPU halt,yes
+USA/Casino Kid 2 (U).nes,2,$6916E,$69120,$92,JAM,CPU halt,yes
+"USA/Chessmaster, The (U).nes",1,$5B003,$5B001,$02,JAM,CPU halt,yes
+USA/Chiller (U) [!].nes,11,$1FB86,$1FB00,$42,JAM,CPU halt,yes
+USA/Chip 'n Dale Rescue Rangers 2 (U).nes,1,$D719,$D719,$02,JAM,CPU halt,no
+USA/Chip 'n Dale Rescue Rangers 2 (U).nes,1,$D0EB,$D0E6,$B2,JAM,CPU halt,yes
+USA/Chip 'n Dale Rescue Rangers 2 (U).nes,1,$D0C8,$D0C3,$D2,JAM,CPU halt,yes
+USA/Circus Caper (U).nes,1,$CAF9,$CAF9,$02,JAM,CPU halt,no
+USA/Circus Caper (U).nes,1,$CB73,$CB73,$02,JAM,CPU halt,no
+USA/Circus Caper (U).nes,1,$ED91,$ED8B,$02,JAM,CPU halt,yes
+USA/Circus Caper (U).nes,1,$48012,$48004,$12,JAM,CPU halt,yes
+USA/Circus Caper (U).nes,1,$48012,$48012,$12,JAM,CPU halt,yes
+USA/Circus Caper (U).nes,1,$CB29,$CB21,$92,JAM,CPU halt,yes
+USA/Circus Caper (U).nes,1,$CB29,$CB29,$92,JAM,CPU halt,yes
+USA/Circus Caper (U).nes,1,$CBB3,$CBAB,$92,JAM,CPU halt,yes
+USA/Circus Caper (U).nes,1,$CBB3,$CBB3,$92,JAM,CPU halt,yes
+USA/Circus Caper (U).nes,1,$CBC3,$CBC3,$CF,DCP,Interpreter-only opcode,no
+USA/Circus Caper (U).nes,1,$CA49,$CA49,$FF,ISC,Interpreter-only opcode,no
+USA/City Connection (U).nes,3,$EF41,$EF41,$FF,ISC,Interpreter-only opcode,no
+USA/Classic Concentration (U).nes,7,$1D9BB,$1D9B0,$02,JAM,CPU halt,yes
+USA/Contra Force (U).nes,4,$889A1,$889A1,$02,JAM,CPU halt,yes
+USA/Contra Force (U).nes,4,$89085,$89085,$22,JAM,CPU halt,yes
+USA/Crash'n The Boys Street Challenge (U).nes,4,$FF00,$FF00,$FF,ISC,Interpreter-only opcode,no
+USA/Crash'n The Boys Street Challenge (U).nes,4,$FFFF,$FFFF,$FF,ISC,Instruction crosses $FFFF,no
+USA/Darkman (U).nes,1,$586C2,$586C2,$0B,ANC,Interpreter-only opcode,no
+USA/Demon Sword (U).nes,1,$7B518,$7B50B,$22,JAM,CPU halt,yes
+USA/Demon Sword (U).nes,1,$69147,$6912D,$92,JAM,CPU halt,yes
+USA/Dirty Harry (U).nes,4,$A868F,$A868C,$92,JAM,CPU halt,yes
+USA/Dr Jekyll and Mr Hyde (U).nes,1,$EFF3,$EFCA,$02,JAM,CPU halt,yes
+USA/Dr Jekyll and Mr Hyde (U).nes,1,$EAE2,$EAC9,$12,JAM,CPU halt,yes
+USA/Dr Jekyll and Mr Hyde (U).nes,1,$C940,$C92D,$22,JAM,CPU halt,yes
+USA/Dr Jekyll and Mr Hyde (U).nes,1,$D348,$D345,$52,JAM,CPU halt,yes
+USA/Drac's Night Out (Prototype) (U) [!].nes,1,$68017,$68017,$CF,DCP,Interpreter-only opcode,no
+USA/Dragon Warrior (U) (PRG 0).nes,1,$C9CD,$C9CD,$17,SLO,Interpreter-only opcode,no
+USA/Dragon Warrior (U) (PRG 1).nes,1,$C9CD,$C9CD,$17,SLO,Interpreter-only opcode,no
+USA/Dragon Warrior 2 (U).nes,1,$C69B,$C69B,$FF,ISC,Interpreter-only opcode,no
+USA/Dragon's Lair (U).nes,2,$5A964,$5A960,$02,JAM,CPU halt,yes
+USA/Dragon's Lair (U).nes,2,$EBAF,$EBAF,$07,SLO,Interpreter-only opcode,no
+USA/Dragon's Lair (U).nes,2,$5AB20,$5AB20,$FF,ISC,Interpreter-only opcode,no
+USA/Earth Bound (Prototype) (U).nes,4,$18A7EF,$18A7DA,$02,JAM,CPU halt,yes
+USA/Earth Bound Zero (Neo Demiforce v1.01 Hack-1) (U).nes,4,$18A7EF,$18A7DA,$02,JAM,CPU halt,yes
+USA/Earth Bound Zero (Neo Demiforce v1.01 Hack-2) (U).nes,4,$18A7EF,$18A7DA,$02,JAM,CPU halt,yes
+USA/Evert & Lendl Top Player's Tennis (U).nes,1,$5A060,$5A060,$02,JAM,CPU halt,yes
+USA/Exodus (U) (V4.0) [!].nes,11,$3814A,$38147,$72,JAM,CPU halt,yes
+USA/F-15 Strike Eagle (U).nes,4,$13BA45,$13BA45,$42,JAM,CPU halt,yes
+"USA/Flintstones - The Rescue of Dino & Hoppy, The (U).nes",4,$B87FC,$B87F8,$02,JAM,CPU halt,yes
+USA/Flying Dragon - The Secret Scroll (U).nes,2,$5B11D,$5B11D,$62,JAM,CPU halt,yes
+USA/Flying Warriors (U).nes,1,$3BB4A,$3BB4A,$02,JAM,CPU halt,yes
+USA/Flying Warriors (U).nes,1,$4803B,$4803B,$02,JAM,CPU halt,no
+USA/Flying Warriors (U).nes,1,$C51B,$C51B,$02,JAM,CPU halt,no
+USA/Flying Warriors (U).nes,1,$3BAFE,$3BAF9,$32,JAM,CPU halt,yes
+USA/Flying Warriors (U).nes,1,$2B12C,$2B127,$D2,JAM,CPU halt,yes
+USA/Formula One Built To Win (U) [!].nes,1,$FFFF,$FFFF,$FF,ISC,Instruction crosses $FFFF,no
+USA/Frankenstein - The Monster Returns (U).nes,1,$6AD52,$6AD52,$12,JAM,CPU halt,yes
+USA/Frankenstein - The Monster Returns (U).nes,1,$79700,$796FB,$12,JAM,CPU halt,yes
+USA/Godzilla 2 - War of the Monsters (U).nes,1,$FF48,$FF48,$0F,SLO,Interpreter-only opcode,no
+USA/Gradius (U).nes,3,$C526,$C526,$AF,LAX,Interpreter-only opcode,no
+USA/Gradius (U).nes,3,$C633,$C633,$AF,LAX,Interpreter-only opcode,no
+USA/Gradius (U).nes,3,$C752,$C752,$AF,LAX,Interpreter-only opcode,no
+USA/Harlem Globetrotters (U).nes,1,$DFE4,$DFE1,$02,JAM,CPU halt,yes
+USA/Hatris (U).nes,1,$69ECC,$69E3E,$12,JAM,CPU halt,yes
+USA/Hook (U).nes,1,$58696,$58696,$5F,SRE,Interpreter-only opcode,no
+USA/Hudson's Adventure Island 2 (U).nes,4,$CB074,$CB074,$02,JAM,CPU halt,yes
+USA/Hudson's Adventure Island 2 (U).nes,4,$CB063,$CB063,$72,JAM,CPU halt,yes
+USA/Hudson's Adventure Island 2 (U).nes,4,$CABA3,$CABA3,$D2,JAM,CPU halt,yes
+USA/Hudson's Adventure Island 3 (U).nes,4,$CB905,$CB8FE,$42,JAM,CPU halt,yes
+USA/Hudson's Adventure Island 3 (U).nes,4,$CBD86,$CBD81,$92,JAM,CPU halt,yes
+"USA/Hunt for Red October, The (U).nes",4,$D9F57,$D9F57,$FF,ISC,Interpreter-only opcode,no
+USA/Image Fight (U).nes,4,$EA396,$EA390,$B2,JAM,CPU halt,yes
+USA/Iron Tank (U).nes,1,$4862C,$4862C,$FF,ISC,Interpreter-only opcode,no
+USA/Jaws (U) [!].nes,3,$8711,$8711,$02,JAM,CPU halt,yes
+USA/Jaws (U) [a1].nes,3,$8711,$8711,$02,JAM,CPU halt,yes
+USA/Jaws (U) [a2].nes,3,$8711,$8711,$02,JAM,CPU halt,yes
+"USA/Jetsons - Cogswell's Caper!, The (U).nes",4,$78556,$7852C,$D2,JAM,CPU halt,yes
+"USA/Jetsons - Cogswell's Caper!, The (U).nes",4,$CDB4,$CDAC,$D2,JAM,CPU halt,yes
+USA/Journey to Silius (U).nes,1,$2B320,$2B320,$0F,SLO,Interpreter-only opcode,no
+USA/Jurassic Park (U).nes,4,$680F4,$680F4,$02,JAM,CPU halt,yes
+USA/Jurassic Park (U).nes,4,$680D7,$680D7,$22,JAM,CPU halt,yes
+USA/Kickle Cubicle (U).nes,4,$1BB43,$1BB2C,$52,JAM,CPU halt,yes
+USA/Kid Klown (U).nes,4,$C862,$C85C,$32,JAM,CPU halt,yes
+USA/Kid Klown (U).nes,4,$C874,$C86E,$32,JAM,CPU halt,yes
+USA/Kid Klown (U).nes,4,$C80F,$C80D,$B2,JAM,CPU halt,yes
+USA/Kid Klown (U).nes,4,$C8E0,$C8E0,$FF,ISC,Interpreter-only opcode,no
+USA/Kid Niki - Radical Ninja (U) (PRG 0).nes,1,$CE69,$CE69,$02,JAM,CPU halt,no
+USA/Kid Niki - Radical Ninja (U) (PRG 0).nes,1,$E99B,$E998,$02,JAM,CPU halt,yes
+USA/Kid Niki - Radical Ninja (U) (PRG 0).nes,1,$EA84,$EA77,$02,JAM,CPU halt,yes
+USA/Kid Niki - Radical Ninja (U) (PRG 0).nes,1,$F0FD,$F0FD,$02,JAM,CPU halt,yes
+USA/Kid Niki - Radical Ninja (U) (PRG 0).nes,1,$2871A,$2871A,$AF,LAX,Interpreter-only opcode,no
+USA/Kid Niki - Radical Ninja (U) (PRG 0).nes,1,$28759,$28759,$C7,DCP,Interpreter-only opcode,no
+USA/Kid Niki - Radical Ninja (U) (PRG 1) [!].nes,1,$285DC,$285DC,$02,JAM,CPU halt,yes
+USA/Kid Niki - Radical Ninja (U) (PRG 1) [!].nes,1,$CE69,$CE69,$02,JAM,CPU halt,no
+USA/Kid Niki - Radical Ninja (U) (PRG 1) [!].nes,1,$E9D0,$E9CC,$02,JAM,CPU halt,yes
+USA/Kid Niki - Radical Ninja (U) (PRG 1) [!].nes,1,$EA76,$EA76,$02,JAM,CPU halt,yes
+USA/Kid Niki - Radical Ninja (U) (PRG 1) [!].nes,1,$F0FD,$F0FC,$02,JAM,CPU halt,yes
+USA/King Neptune's Adventure (U).nes,11,$2822C,$2822C,$B3,LAX,Interpreter-only opcode,no
+"USA/King of Kings, The (U) (V1.2) [!].nes",11,$4822C,$4822C,$02,JAM,CPU halt,yes
+USA/Kings of the Beach (U).nes,3,$E552,$E550,$12,JAM,CPU halt,yes
+USA/Kiwi Kraze (U).nes,4,$CA804,$CA7D5,$12,JAM,CPU halt,yes
+USA/Klash Ball (U).nes,2,$CA9C,$CA9C,$02,JAM,CPU halt,no
+USA/Klash Ball (U).nes,2,$DC8D,$DC8D,$02,JAM,CPU halt,no
+USA/Klash Ball (U).nes,2,$3B804,$3B804,$03,SLO,Interpreter-only opcode,no
+USA/Klash Ball (U).nes,2,$686BD,$686BD,$03,SLO,Interpreter-only opcode,no
+USA/Klash Ball (U).nes,2,$6B604,$6B604,$03,SLO,Interpreter-only opcode,no
+USA/Klash Ball (U).nes,2,$C404,$C404,$03,SLO,Interpreter-only opcode,no
+USA/Klash Ball (U).nes,2,$EC92,$EC92,$0F,SLO,Interpreter-only opcode,no
+USA/Klash Ball (U).nes,2,$DE04,$DE04,$2F,RLA,Interpreter-only opcode,no
+USA/Klash Ball (U).nes,2,$29586,$29586,$3F,RLA,Interpreter-only opcode,no
+USA/Klash Ball (U).nes,2,$DDBF,$DDBF,$42,JAM,CPU halt,no
+USA/Klash Ball (U).nes,2,$DE87,$DE87,$42,JAM,CPU halt,no
+USA/Klash Ball (U).nes,2,$D887,$D887,$43,SRE,Interpreter-only opcode,no
+USA/Klash Ball (U).nes,2,$CB9C,$CB9C,$E3,ISC,Interpreter-only opcode,no
+USA/Last Action Hero (U) [!].nes,4,$9911D,$9911A,$B2,JAM,CPU halt,yes
+USA/Last Action Hero (U) [!].nes,4,$194B7,$194B7,$DB,DCP,Interpreter-only opcode,no
+USA/Last Action Hero (U) [!].nes,4,$B9B0F,$B9B0F,$FF,ISC,Interpreter-only opcode,no
+"USA/Last Ninja, The (U).nes",4,$D8F65,$D8F2C,$B2,JAM,CPU halt,yes
+"USA/Last Ninja, The (U).nes",4,$B911C,$B9115,$F2,JAM,CPU halt,yes
+"USA/Legend of Zelda, The (U) (PRG 0).nes",1,$FFF0,$FFF0,$D7,DCP,Interpreter-only opcode,no
+"USA/Legend of Zelda, The (U) (PRG 0).nes",1,$1A440,$1A440,$FF,ISC,Interpreter-only opcode,no
+"USA/Legend of Zelda, The (U) (PRG 0).nes",1,$2A440,$2A440,$FF,ISC,Interpreter-only opcode,no
+"USA/Legend of Zelda, The (U) (PRG 0).nes",1,$4B4AC,$4B4AC,$FF,ISC,Interpreter-only opcode,no
+"USA/Legend of Zelda, The (U) (PRG 0).nes",1,$CA7C,$CA7C,$FF,ISC,Interpreter-only opcode,no
+"USA/Legend of Zelda, The (U) (PRG 0).nes",1,$CC7A,$CC7A,$FF,ISC,Interpreter-only opcode,no
+"USA/Legend of Zelda, The (U) (PRG 1).nes",1,$1A440,$1A440,$FF,ISC,Interpreter-only opcode,no
+"USA/Legend of Zelda, The (U) (PRG 1).nes",1,$2A440,$2A440,$FF,ISC,Interpreter-only opcode,no
+"USA/Legend of Zelda, The (U) (PRG 1).nes",1,$4B4AC,$4B4AC,$FF,ISC,Interpreter-only opcode,no
+USA/Legends of the Diamond (U).nes,4,$F766,$F75A,$22,JAM,CPU halt,yes
+USA/Little League Baseball - Championship Series (U).nes,1,$5A122,$5A122,$FF,ISC,Interpreter-only opcode,no
+USA/Little Ninja Brothers (U).nes,4,$38B9E,$38B9B,$02,JAM,CPU halt,yes
+USA/Little Ninja Brothers (U).nes,4,$B8062,$B805E,$02,JAM,CPU halt,yes
+USA/Little Ninja Brothers (U).nes,4,$B8067,$B8063,$02,JAM,CPU halt,yes
+USA/Little Ninja Brothers (U).nes,4,$39B56,$39B4E,$62,JAM,CPU halt,yes
+USA/Little Ninja Brothers (U).nes,4,$3817B,$38169,$B2,JAM,CPU halt,yes
+USA/Little Samson (U).nes,4,$1C911A,$1C9110,$92,JAM,CPU halt,yes
+USA/Little Samson (U).nes,4,$1C824E,$1C8249,$B2,JAM,CPU halt,yes
+"USA/Lone Ranger, The (U).nes",4,$12AA00,$12AA00,$02,JAM,CPU halt,yes
+"USA/Lone Ranger, The (U).nes",4,$19C97,$19C92,$02,JAM,CPU halt,yes
+"USA/Lone Ranger, The (U).nes",4,$49C9F,$49C92,$12,JAM,CPU halt,yes
+"USA/Lone Ranger, The (U).nes",4,$E9F84,$E9F84,$2F,RLA,Interpreter-only opcode,no
+"USA/Lone Ranger, The (U).nes",4,$49CB4,$49CB0,$32,JAM,CPU halt,yes
+"USA/Lone Ranger, The (U).nes",4,$49F84,$49F84,$52,JAM,CPU halt,yes
+"USA/Lone Ranger, The (U).nes",4,$C16F,$C16F,$62,JAM,CPU halt,no
+"USA/Lone Ranger, The (U).nes",4,$39D55,$39D55,$92,JAM,CPU halt,yes
+"USA/Lone Ranger, The (U).nes",4,$E9268,$E9268,$9E,SHX,Interpreter-only opcode,no
+USA/Low G Man (U).nes,4,$480F0,$4800C,$02,JAM,CPU halt,yes
+USA/Low G Man (U).nes,4,$4A0F0,$4A000,$02,JAM,CPU halt,yes
+USA/M.U.L.E. (U).nes,1,$CF16,$CEB6,$D2,JAM,CPU halt,yes
+USA/Magic Johnson's Fast Break (U).nes,1,$D532,$D52F,$02,JAM,CPU halt,yes
+USA/Magic Johnson's Fast Break (U).nes,1,$DEA6,$DE88,$22,JAM,CPU halt,yes
+USA/Magic Johnson's Fast Break (U).nes,1,$E01C,$E010,$22,JAM,CPU halt,yes
+USA/Maniac Mansion (U).nes,1,$FFFF,$FFFF,$FF,ISC,Instruction crosses $FFFF,no
+USA/Mega Man 5 (U).nes,4,$B84BF,$B84BF,$02,JAM,CPU halt,yes
+USA/Metroid (U).nes,1,$78C01,$78C01,$03,SLO,Interpreter-only opcode,no
+USA/Mickey's Adventures in Numberland (U).nes,4,$C20B,$C20B,$22,JAM,CPU halt,yes
+USA/Mickey's Safari in Letterland (U).nes,4,$D766,$D766,$02,JAM,CPU halt,yes
+USA/Millipede (U).nes,0,$FB43,$FB37,$22,JAM,CPU halt,yes
+USA/NES Open Tournament Golf (U) [a1].nes,1,$D93A,$D932,$62,JAM,CPU halt,yes
+USA/NES Open Tournament Golf (U).nes,1,$D93A,$D932,$62,JAM,CPU halt,yes
+USA/NES Play Action Football (U).nes,4,$C32E,$C32C,$22,JAM,CPU halt,yes
+USA/NES Play Action Football (U).nes,4,$F3F5,$F3F0,$72,JAM,CPU halt,yes
+USA/NES Play Action Football (U).nes,4,$880FB,$880FB,$F2,JAM,CPU halt,yes
+USA/Nightshade (U) [a1].nes,4,$98C8C,$98C83,$02,JAM,CPU halt,yes
+USA/Nightshade (U) [a1].nes,4,$C500,$C500,$12,JAM,CPU halt,yes
+USA/Nightshade (U) [a1].nes,4,$CF92,$CF90,$22,JAM,CPU halt,yes
+USA/Nightshade (U) [a1].nes,4,$D838,$D837,$92,JAM,CPU halt,yes
+USA/Nightshade (U) [a1].nes,4,$B8B9F,$B8B9F,$B2,JAM,CPU halt,yes
+USA/Nightshade (U).nes,4,$98C8C,$98C83,$02,JAM,CPU halt,yes
+USA/Nightshade (U).nes,4,$C500,$C500,$12,JAM,CPU halt,yes
+USA/Nightshade (U).nes,4,$CF92,$CF90,$22,JAM,CPU halt,yes
+USA/Nightshade (U).nes,4,$D838,$D837,$92,JAM,CPU halt,yes
+USA/Nightshade (U).nes,4,$B8B9F,$B8B9F,$B2,JAM,CPU halt,yes
+USA/Ninja Crusaders (U).nes,4,$B8003,$B8003,$02,JAM,CPU halt,no
+USA/Ninja Crusaders (U).nes,4,$C8003,$C8003,$03,SLO,Interpreter-only opcode,no
+USA/Ninja Crusaders (U).nes,4,$18003,$18003,$FF,ISC,Interpreter-only opcode,no
+USA/Ninja Gaiden (U) [a1].nes,1,$5A9D8,$5A9D8,$FF,ISC,Interpreter-only opcode,no
+USA/Ninja Gaiden (U) [a1].nes,1,$FF00,$FF00,$FF,ISC,Interpreter-only opcode,no
+USA/Ninja Gaiden (U) [a2].nes,1,$5A9D8,$5A9D8,$FF,ISC,Interpreter-only opcode,no
+USA/Ninja Gaiden (U) [a2].nes,1,$FF00,$FF00,$FF,ISC,Interpreter-only opcode,no
+USA/Ninja Gaiden (U).nes,1,$5A9D8,$5A9D8,$FF,ISC,Interpreter-only opcode,no
+USA/Ninja Gaiden (U).nes,1,$FF00,$FF00,$FF,ISC,Interpreter-only opcode,no
+USA/Operation Wolf (U).nes,1,$6ABD6,$6ABD6,$72,JAM,CPU halt,no
+USA/Overlord (U).nes,1,$BBC01,$BBC01,$0F,SLO,Interpreter-only opcode,no
+USA/Pacmania (U).nes,4,$ED34,$ED34,$02,JAM,CPU halt,yes
+USA/Panic Restaurant (U).nes,4,$7974B,$7974B,$12,JAM,CPU halt,yes
+USA/Phantom Fighter (U).nes,1,$1A85D,$1A85D,$1F,SLO,Interpreter-only opcode,no
+USA/Pictionary (U).nes,1,$7B155,$7B153,$02,JAM,CPU halt,yes
+USA/Pictionary (U).nes,1,$1A666,$1A660,$22,JAM,CPU halt,yes
+USA/Pictionary (U).nes,1,$189A1,$18991,$42,JAM,CPU halt,yes
+USA/Power Blade (U) [!].nes,4,$1802C,$18027,$72,JAM,CPU halt,yes
+USA/Power Blade 2 (U).nes,4,$9A17B,$9A17A,$02,JAM,CPU halt,yes
+USA/Power Blade 2 (U).nes,4,$B8080,$B807A,$42,JAM,CPU halt,yes
+USA/Power Blade 2 (U).nes,4,$185A2,$1859D,$D2,JAM,CPU halt,yes
+USA/Predator (U).nes,1,$FEFE,$FEFE,$FF,ISC,Interpreter-only opcode,no
+USA/Prince of Persia (U) [a1].nes,2,$3AF17,$3AF07,$02,JAM,CPU halt,yes
+USA/Prince of Persia (U) [a2].nes,2,$3AF17,$3AF07,$02,JAM,CPU halt,yes
+USA/Prince of Persia (U).nes,2,$3AF17,$3AF07,$02,JAM,CPU halt,yes
+"USA/Punisher, The (U).nes",4,$C9232,$C9230,$02,JAM,CPU halt,yes
+USA/Q-bert (U).nes,3,$9DFA,$9DFA,$02,JAM,CPU halt,no
+USA/Q-bert (U).nes,3,$9DE6,$9DE6,$03,SLO,Interpreter-only opcode,no
+USA/Q-bert (U).nes,3,$9DEB,$9DEB,$03,SLO,Interpreter-only opcode,no
+USA/Q-bert (U).nes,3,$9DF2,$9DF2,$03,SLO,Interpreter-only opcode,no
+USA/Qix (U).nes,1,$1960C,$1960C,$3B,RLA,Interpreter-only opcode,no
+USA/Raid 2020 (U) [!].nes,11,$1FC0D,$1FC0B,$B2,JAM,CPU halt,yes
+USA/Rampart (U).nes,4,$E9493,$E948C,$22,JAM,CPU halt,yes
+USA/Rescue - The Embassy Mission (U).nes,1,$5A027,$5A027,$FF,ISC,Interpreter-only opcode,no
+USA/Robin Hood - Prince of Thieves (U).nes,1,$3B5D8,$3B5D7,$12,JAM,CPU halt,yes
+USA/Robin Hood - Prince of Thieves (U).nes,1,$1800D,$1800B,$52,JAM,CPU halt,yes
+USA/Robin Hood - Prince of Thieves (U).nes,1,$DADCB,$DADCB,$FF,ISC,Interpreter-only opcode,no
+USA/Rocket Ranger (U) [!].nes,1,$D4F7,$D4F7,$0F,SLO,Interpreter-only opcode,no
+USA/Rockin' Kats (U) [!].nes,4,$D864C,$D8643,$02,JAM,CPU halt,yes
+USA/Rollerball (U).nes,1,$7A017,$79FEE,$52,JAM,CPU halt,yes
+USA/Rollergames (U) [!].nes,4,$5911C,$59110,$02,JAM,CPU halt,yes
+USA/Roundball - 2-on-2 Challenge (U).nes,4,$7A1A8,$7A1A6,$02,JAM,CPU halt,yes
+USA/Roundball - 2-on-2 Challenge (U).nes,4,$7A638,$7A62C,$22,JAM,CPU halt,yes
+USA/Section Z (U).nes,2,$D0D2,$D0CA,$D2,JAM,CPU halt,yes
+USA/Shadow of the Ninja (U).nes,4,$39F38,$39F32,$02,JAM,CPU halt,yes
+USA/Shadow of the Ninja (U).nes,4,$39FB2,$39FB2,$02,JAM,CPU halt,yes
+USA/Shadow of the Ninja (U).nes,4,$B9F6C,$B9F6C,$0F,SLO,Interpreter-only opcode,no
+USA/Shatterhand (U).nes,4,$E9FB2,$E9FB2,$02,JAM,CPU halt,yes
+USA/Shatterhand (U).nes,4,$D1C9,$D1C9,$0F,SLO,Interpreter-only opcode,no
+USA/Shatterhand (U).nes,4,$3AE31,$3AE2A,$92,JAM,CPU halt,yes
+USA/Shatterhand (U).nes,4,$3A201,$3A1FD,$B2,JAM,CPU halt,yes
+USA/Silent Service (U) [a1].nes,2,$48135,$480DA,$12,JAM,CPU halt,yes
+USA/Silent Service (U).nes,2,$48135,$480DA,$12,JAM,CPU halt,yes
+USA/Silk Worm (U).nes,1,$38104,$38104,$0F,SLO,Interpreter-only opcode,no
+USA/Silk Worm (U).nes,1,$799E8,$799E5,$12,JAM,CPU halt,yes
+"USA/Simpsons - Bartman Meets Radioactive Man, The (U).nes",4,$4811F,$4800F,$12,JAM,CPU halt,yes
+USA/Ski or Die (U).nes,1,$19641,$1963F,$22,JAM,CPU halt,yes
+USA/Sky Shark (U).nes,1,$292B3,$2929E,$12,JAM,CPU halt,yes
+USA/Smash TV (U) [!].nes,4,$58489,$58489,$02,JAM,CPU halt,yes
+USA/Smash TV (U) [!].nes,4,$C025,$C007,$02,JAM,CPU halt,yes
+USA/Smash TV (U) [!].nes,4,$C03B,$C03B,$02,JAM,CPU halt,yes
+USA/Smash TV (U) [!].nes,4,$E8547,$E8544,$52,JAM,CPU halt,yes
+USA/Snake's Revenge (U).nes,1,$6BD6D,$6BD6B,$12,JAM,CPU halt,yes
+USA/Snake's Revenge (U).nes,1,$1B089,$1B084,$F2,JAM,CPU halt,yes
+USA/Solstice (U) [a1].nes,7,$2C1E6,$2C1E6,$02,JAM,CPU halt,yes
+USA/Solstice (U) [a1].nes,7,$2C246,$2C246,$02,JAM,CPU halt,yes
+USA/Solstice (U) [a1].nes,7,$1BD27,$1BD14,$42,JAM,CPU halt,yes
+USA/Solstice (U).nes,7,$2C1E6,$2C1E6,$02,JAM,CPU halt,yes
+USA/Solstice (U).nes,7,$2C246,$2C246,$02,JAM,CPU halt,yes
+USA/Solstice (U).nes,7,$1BD27,$1BD14,$42,JAM,CPU halt,yes
+USA/Spiritual Warfare (U) (Ver 6.0).nes,11,$3ED67,$3ED64,$72,JAM,CPU halt,yes
+USA/Spiritual Warfare (U) (Ver 6.0).nes,11,$4ED64,$4ED64,$72,JAM,CPU halt,yes
+USA/Spiritual Warfare (U) (Ver 6.1).nes,11,$19EE2,$19EE2,$92,JAM,CPU halt,yes
+USA/Spiritual Warfare (U) (Ver 6.1).nes,11,$19EF1,$19ED8,$D2,JAM,CPU halt,yes
+USA/Stadium Events (U).nes,3,$8023,$8004,$22,JAM,CPU halt,yes
+USA/Star Trek - 25th Anniversary (U).nes,4,$1DAA93,$1DAA93,$02,JAM,CPU halt,yes
+USA/Star Trek - 25th Anniversary (U).nes,4,$1DB722,$1DB722,$02,JAM,CPU halt,yes
+USA/Star Trek - The Next Generation (U).nes,2,$18000,$18000,$0F,SLO,Interpreter-only opcode,no
+USA/Star Trek - The Next Generation (U).nes,2,$58000,$58000,$0F,SLO,Interpreter-only opcode,no
+USA/Star Trek - The Next Generation (U).nes,2,$18006,$18006,$27,RLA,Interpreter-only opcode,no
+USA/Star Trek - The Next Generation (U).nes,2,$5800F,$5800F,$27,RLA,Interpreter-only opcode,no
+USA/Star Trek - The Next Generation (U).nes,2,$28006,$28006,$E7,ISC,Interpreter-only opcode,no
+USA/Startropics (U).nes,4,$1981D,$1981D,$8F,SAX,Interpreter-only opcode,no
+USA/Startropics (U).nes,4,$19A96,$19A96,$FF,ISC,Interpreter-only opcode,no
+USA/Startropics 2 - Zoda's Revenge (U) [a1].nes,4,$15964F,$15964F,$13,SLO,Interpreter-only opcode,no
+USA/Startropics 2 - Zoda's Revenge (U).nes,4,$15964F,$15964F,$13,SLO,Interpreter-only opcode,no
+USA/Strider (U).nes,1,$C586,$C573,$92,JAM,CPU halt,yes
+USA/Sunday Funday (U).nes,11,$28146,$2813A,$72,JAM,CPU halt,yes
+USA/Super C (U).nes,4,$2BB7F,$2BB7F,$0B,ANC,Interpreter-only opcode,no
+USA/Super Dodge Ball (U).nes,1,$78024,$78024,$5B,SRE,Interpreter-only opcode,no
+USA/Super Mario Bros - Duck Hunt - Track Meet (U).nes,1,$D1FF,$D1FF,$FF,ISC,Interpreter-only opcode,no
+USA/Super Mario Bros - Duck Hunt - Track Meet (U).nes,1,$D2E4,$D2E4,$FF,ISC,Interpreter-only opcode,no
+USA/Super Mario Bros - Duck Hunt - Track Meet (U).nes,1,$D309,$D309,$FF,ISC,Interpreter-only opcode,no
+USA/Super Mario Bros - Duck Hunt - Track Meet (U).nes,1,$DCFF,$DCFF,$FF,ISC,Interpreter-only opcode,no
+USA/Super Mario Bros - Duck Hunt - Track Meet (U).nes,1,$DED8,$DED8,$FF,ISC,Interpreter-only opcode,no
+USA/Super Mario Bros - Duck Hunt - Track Meet (U).nes,1,$DEE1,$DEE1,$FF,ISC,Interpreter-only opcode,no
+USA/Super Mario Bros - Duck Hunt - Track Meet (U).nes,1,$DFE4,$DFE4,$FF,ISC,Interpreter-only opcode,no
+USA/Super Mario Bros - Duck Hunt - Track Meet (U).nes,1,$E920,$E920,$FF,ISC,Interpreter-only opcode,no
+USA/Super Mario Bros - Duck Hunt - Track Meet (U).nes,1,$EAE2,$EAE2,$FF,ISC,Interpreter-only opcode,no
+USA/Super Mario Bros - Duck Hunt - Track Meet (U).nes,1,$FFDA,$FFDA,$FF,ISC,Interpreter-only opcode,no
+USA/Super Mario Bros 2 (U) (PRG 0).nes,4,$E018,$E018,$12,JAM,CPU halt,no
+USA/Super Mario Bros 2 (U) (PRG 0).nes,4,$FFF0,$FFF0,$DF,DCP,Interpreter-only opcode,no
+USA/Super Mario Bros 2 (U) (PRG 0).nes,4,$2B8B8,$2B8B8,$FF,ISC,Interpreter-only opcode,no
+USA/Super Mario Bros 2 (U) (PRG 0).nes,4,$C8C0,$C8C0,$FF,ISC,Interpreter-only opcode,no
+USA/Super Mario Bros 2 (U) (PRG 0).nes,4,$FF01,$FF01,$FF,ISC,Interpreter-only opcode,no
+USA/Super Mario Bros 2 (U) (PRG 1).nes,4,$E018,$E018,$12,JAM,CPU halt,no
+USA/Super Mario Bros 2 (U) (PRG 1).nes,4,$FFF0,$FFF0,$DF,DCP,Interpreter-only opcode,no
+USA/Super Mario Bros 2 (U) (PRG 1).nes,4,$2B8B8,$2B8B8,$FF,ISC,Interpreter-only opcode,no
+USA/Super Mario Bros 2 (U) (PRG 1).nes,4,$C8C0,$C8C0,$FF,ISC,Interpreter-only opcode,no
+USA/Super Mario Bros 2 (U) (PRG 1).nes,4,$FF01,$FF01,$FF,ISC,Interpreter-only opcode,no
+USA/Super Mario Bros 3 (U) (PRG 0).nes,4,$1A841D,$1A841D,$33,RLA,Interpreter-only opcode,no
+USA/Super Mario Bros 3 (U) (PRG 0).nes,4,$C3C5,$C3C3,$62,JAM,CPU halt,yes
+USA/Super Mario Bros 3 (U) (PRG 1) [a1].nes,4,$1A841D,$1A841D,$33,RLA,Interpreter-only opcode,no
+USA/Super Mario Bros 3 (U) (PRG 1) [a1].nes,4,$C3C5,$C3C3,$62,JAM,CPU halt,yes
+USA/Super Mario Bros 3 (U) (PRG 1) [a2].nes,4,$1A841D,$1A841D,$33,RLA,Interpreter-only opcode,no
+USA/Super Mario Bros 3 (U) (PRG 1) [a2].nes,4,$C3C5,$C3C3,$62,JAM,CPU halt,yes
+USA/Super Mario Bros 3 (U) (PRG 1) [a3].nes,4,$1A841D,$1A841D,$33,RLA,Interpreter-only opcode,no
+USA/Super Mario Bros 3 (U) (PRG 1) [a3].nes,4,$C3C5,$C3C3,$62,JAM,CPU halt,yes
+USA/Super Mario Bros 3 (U) (PRG 1).nes,4,$1A841D,$1A841D,$33,RLA,Interpreter-only opcode,no
+USA/Super Mario Bros 3 (U) (PRG 1).nes,4,$C3C5,$C3C3,$62,JAM,CPU halt,yes
+USA/Super Spy Hunter (U).nes,4,$B9250,$B9250,$0F,SLO,Interpreter-only opcode,no
+USA/Super Spy Hunter (U).nes,4,$B8DBD,$B8DBD,$8B,XAA,Interpreter-only opcode,no
+USA/Superman (U).nes,1,$38648,$38648,$22,JAM,CPU halt,no
+USA/Superman (U).nes,1,$7B0B0,$7B0AD,$62,JAM,CPU halt,yes
+USA/Superman (U).nes,1,$38691,$3866C,$92,JAM,CPU halt,yes
+USA/T&C 2 - Thrilla's Surfari (U).nes,4,$1A96E,$1A96E,$52,JAM,CPU halt,yes
+USA/Tecmo Cup - Soccer Game (U) [a1].nes,1,$C003,$C000,$E2,NOP,Guarded unofficial opcode,no
+USA/Tecmo Cup - Soccer Game (U).nes,1,$C003,$C000,$E2,NOP,Guarded unofficial opcode,no
+USA/Tecmo Super Bowl (U).nes,4,$11B573,$11B573,$02,JAM,CPU halt,yes
+USA/Tecmo Super Bowl (U).nes,4,$15BA09,$15BA09,$22,JAM,CPU halt,yes
+USA/Tecmo Super Bowl (U).nes,4,$15A111,$15A108,$92,JAM,CPU halt,yes
+USA/Tecmo Super Bowl (U).nes,4,$15A113,$15A113,$92,JAM,CPU halt,yes
+USA/Tecmo Super Bowl (U).nes,4,$48138,$48039,$D2,JAM,CPU halt,yes
+USA/Tecmo World Wrestling (U).nes,1,$C701,$C701,$0F,SLO,Interpreter-only opcode,no
+USA/Tecmo World Wrestling (U).nes,1,$CE03,$CDFF,$F2,JAM,CPU halt,yes
+USA/Teenage Mutant Ninja Turtles (U).nes,1,$7A260,$7A260,$B2,JAM,CPU halt,no
+USA/Teenage Mutant Ninja Turtles 2 (U).nes,4,$E33A,$E338,$02,JAM,CPU halt,yes
+USA/Teenage Mutant Ninja Turtles 2 (U).nes,4,$58675,$58675,$12,JAM,CPU halt,no
+USA/Teenage Mutant Ninja Turtles 2 (U).nes,4,$11AC6B,$11AC6B,$22,JAM,CPU halt,yes
+USA/Teenage Mutant Ninja Turtles 2 (U).nes,4,$1AA4F6,$1AA4F4,$92,JAM,CPU halt,yes
+USA/Teenage Mutant Ninja Turtles 2 (U).nes,4,$1AA4FA,$1AA4F8,$92,JAM,CPU halt,yes
+USA/Teenage Mutant Ninja Turtles 2 (U).nes,4,$1AA4FA,$1AA4FA,$92,JAM,CPU halt,yes
+USA/Teenage Mutant Ninja Turtles 3 (U).nes,4,$D90C8,$D90C8,$02,JAM,CPU halt,yes
+USA/Teenage Mutant Ninja Turtles 3 (U).nes,4,$D9207,$D9201,$02,JAM,CPU halt,yes
+USA/Teenage Mutant Ninja Turtles 3 (U).nes,4,$DB6A,$DB6A,$02,JAM,CPU halt,yes
+USA/Teenage Mutant Ninja Turtles 3 (U).nes,4,$FA04,$F9F8,$12,JAM,CPU halt,yes
+USA/Teenage Mutant Ninja Turtles 3 (U).nes,4,$D81A9,$D817E,$22,JAM,CPU halt,yes
+USA/Teenage Mutant Ninja Turtles 3 (U).nes,4,$98569,$98567,$92,JAM,CPU halt,yes
+USA/Teenage Mutant Ninja Turtles 3 (U).nes,4,$D825A,$D825A,$92,JAM,CPU halt,yes
+USA/Teenage Mutant Ninja Turtles Tournament Fighters (U).nes,4,$CA50A,$CA50A,$FF,ISC,Interpreter-only opcode,no
+USA/Three Stooges (U).nes,1,$DF35,$DF35,$A3,LAX,Interpreter-only opcode,no
+USA/Tiger-Heli (U).nes,3,$EECA,$EEAB,$D2,JAM,CPU halt,yes
+USA/Tiny Toon Adventures (U).nes,4,$BB16D,$BB16D,$22,JAM,CPU halt,yes
+USA/Tiny Toon Adventures 2 - Trouble in Wackyland (U).nes,4,$4A936,$4A914,$02,JAM,CPU halt,yes
+USA/Tiny Toon Adventures 2 - Trouble in Wackyland (U).nes,4,$7972E,$79725,$02,JAM,CPU halt,yes
+USA/Tiny Toon Adventures 2 - Trouble in Wackyland (U).nes,4,$4A80D,$4A808,$32,JAM,CPU halt,yes
+USA/Tiny Toon Adventures 2 - Trouble in Wackyland (U).nes,4,$4AA69,$4AA15,$32,JAM,CPU halt,yes
+USA/Tiny Toon Adventures 2 - Trouble in Wackyland (U).nes,4,$4AB52,$4AB30,$32,JAM,CPU halt,yes
+USA/Tiny Toon Adventures 2 - Trouble in Wackyland (U).nes,4,$4ADBA,$4AD59,$32,JAM,CPU halt,yes
+USA/Tiny Toon Adventures 2 - Trouble in Wackyland (U).nes,4,$4AE9E,$4AE5A,$32,JAM,CPU halt,yes
+USA/Touch Down Fever (U).nes,1,$3B315,$3B315,$07,SLO,Interpreter-only opcode,no
+USA/Touch Down Fever (U).nes,1,$3B596,$3B596,$3F,RLA,Interpreter-only opcode,no
+USA/Track & Field 2 (U).nes,1,$28B43,$28B3B,$02,JAM,CPU halt,yes
+USA/Track & Field 2 (U).nes,1,$EB54,$EB50,$D2,JAM,CPU halt,yes
+USA/Ultimate Air Combat (U).nes,4,$FFA2,$FFA2,$B2,JAM,CPU halt,no
+USA/Ultimate Air Combat (U).nes,4,$FFA6,$FFA6,$B3,LAX,Interpreter-only opcode,no
+USA/Vegas Dream (U).nes,1,$48767,$48767,$87,SAX,Interpreter-only opcode,no
+USA/Wacky Races (U).nes,4,$F85B,$F800,$02,JAM,CPU halt,yes
+USA/Wall Street Kid (U) [a1].nes,2,$C001,$C001,$EF,ISC,Interpreter-only opcode,no
+USA/Wall Street Kid (U) [a2].nes,2,$C001,$C001,$EF,ISC,Interpreter-only opcode,no
+USA/Wall Street Kid (U).nes,2,$C001,$C001,$EF,ISC,Interpreter-only opcode,no
+USA/Wario's Woods (U).nes,4,$581F6,$581F0,$02,JAM,CPU halt,yes
+USA/Wario's Woods (U).nes,4,$58232,$5822A,$02,JAM,CPU halt,yes
+USA/Wario's Woods (U).nes,4,$5826E,$5825A,$02,JAM,CPU halt,yes
+USA/Wario's Woods (U).nes,4,$5828C,$58278,$02,JAM,CPU halt,yes
+USA/Wario's Woods (U).nes,4,$582AA,$58296,$02,JAM,CPU halt,yes
+USA/Wario's Woods (U).nes,4,$5834C,$58346,$02,JAM,CPU halt,yes
+USA/Wario's Woods (U).nes,4,$58F12,$58F0C,$02,JAM,CPU halt,yes
+USA/Wario's Woods (U).nes,4,$58F4E,$58F4A,$02,JAM,CPU halt,yes
+USA/Wario's Woods (U).nes,4,$58F4E,$58F4E,$02,JAM,CPU halt,yes
+USA/Wario's Woods (U).nes,4,$58F6C,$58F6C,$02,JAM,CPU halt,yes
+USA/Wario's Woods (U).nes,4,$58F8A,$58F88,$02,JAM,CPU halt,yes
+USA/Wario's Woods (U).nes,4,$58F8A,$58F8A,$02,JAM,CPU halt,yes
+USA/Wario's Woods (U).nes,4,$58FA8,$58FA4,$02,JAM,CPU halt,yes
+USA/Wario's Woods (U).nes,4,$E424,$E421,$02,JAM,CPU halt,yes
+USA/Wario's Woods (U).nes,4,$E42D,$E42A,$02,JAM,CPU halt,yes
+USA/Wario's Woods (U).nes,4,$590B0,$59098,$04,NOP,Guarded unofficial opcode,no
+USA/Wario's Woods (U).nes,4,$BB24C,$BB24C,$12,JAM,CPU halt,yes
+USA/Wario's Woods (U).nes,4,$1C914D,$1C914B,$32,JAM,CPU halt,yes
+USA/WCW World Championship Wrestling (U).nes,4,$D064,$D05A,$02,JAM,CPU halt,yes
+USA/WCW World Championship Wrestling (U).nes,4,$D166,$D15C,$12,JAM,CPU halt,yes
+USA/WCW World Championship Wrestling (U).nes,4,$C922,$C914,$D2,JAM,CPU halt,yes
+USA/WCW World Championship Wrestling (U).nes,4,$383E4,$383E1,$F2,JAM,CPU halt,yes
+USA/Willow (U).nes,1,$7B078,$7B078,$03,SLO,Interpreter-only opcode,no
+USA/Wizards & Warriors 3 (U).nes,7,$78CC2,$78CBD,$12,JAM,CPU halt,yes
+USA/Wrath of the Black Manta (U).nes,1,$68073,$68070,$42,JAM,CPU halt,yes
+USA/Xenophobe (U).nes,1,$D424,$D424,$FF,ISC,Interpreter-only opcode,no
+USA/Xexyz (U).nes,1,$C0AB,$C0A7,$02,JAM,CPU halt,yes
+USA/Xexyz (U).nes,1,$CA28,$CA28,$02,JAM,CPU halt,yes
+USA/Xexyz (U).nes,1,$D13C,$D130,$22,JAM,CPU halt,yes
+USA/Xexyz (U).nes,1,$D58A,$D586,$22,JAM,CPU halt,yes
+USA/Xexyz (U).nes,1,$C385,$C385,$6B,ARR,Interpreter-only opcode,no
+USA/Zanac (U).nes,2,$E15B,$E10D,$22,JAM,CPU halt,yes
+USA/Zelda 2 - The Adventure of Link (U).nes,1,$FFF1,$FFF0,$F2,JAM,CPU halt,yes
+USA/Zen Intergalactic Ninja (U).nes,4,$D7DE,$D7D7,$F2,JAM,CPU halt,yes
+Wacky Races (USA).nes,4,$F85B,$F800,$02,JAM,CPU halt,yes
+World/Baseball (UE) [!].nes,0,$C434,$C40B,$22,JAM,CPU halt,yes
+World/Baseball (UE) [!].nes,0,$9F9D,$9F9D,$DF,DCP,Interpreter-only opcode,no
+World/Baseball (UE) [!].nes,0,$C4B7,$C49C,$F2,JAM,CPU halt,yes
+World/Mach Rider (JU) [a1].nes,0,$89A6,$8999,$22,JAM,CPU halt,yes
+World/Mach Rider (JU).nes,0,$89A6,$8999,$22,JAM,CPU halt,yes
+Yie Ar Kung-Fu (Japan) (En) (Rev 1.4).nes,0,$80A2,$80A0,$02,JAM,CPU halt,yes
