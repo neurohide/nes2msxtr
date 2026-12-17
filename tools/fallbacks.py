@@ -37,6 +37,11 @@ def classify_missing(T, P, missing, prg_len, interp, wram_banks):
             T.recovered.add(warning + " (resolved at run time via interpreter)")
             continue
         match = re.match(r"(?:invalid opcode \$..|overlapping instruction) at \$([0-9A-F]+)", warning)
-        if match and int(match[1], 16) in handled:
+        if not match: continue
+        at = int(match[1], 16)
+        # The tracer stopped here and left the address out of the code, so
+        # any jump or fall-through into it is a missing target: the
+        # interpreter runs the bytes as the game does.
+        if interp and (at in handled or at not in P.code):
             T.warn.remove(warning)
             T.recovered.add(warning + " (interpreter entry)")

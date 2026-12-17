@@ -1016,7 +1016,7 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
 
     roots = [P.vectors["NMI"], P.vectors["RESET"]]
     roots.extend(t for t in P.nmis[1:] if inrom(t))
-    if (mem.mmc3 or mem.mmc1) and inrom(P.vectors["IRQ"]): roots.append(P.vectors["IRQ"])   # scanline IRQ / BRK
+    if inrom(P.vectors["IRQ"]): roots.append(P.vectors["IRQ"])   # scanline IRQ / BRK
     P.roots = roots
     entries = roots + [a for a in extra if inrom(a)]
     P.extra = set(entries[len(roots):])
@@ -1840,7 +1840,7 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
         if m in ("LDA", "LDX", "LDY") and (mode == "zp" or (mode == "abs" and arg < 0x2000)):
             tracked.add(arg & 0x7FF)
         work += [(b, d + 1) for b in preds.get(a, ())]
-    tracked |= {"sel", "stk", "sr"}
+    tracked |= {"sel", "stk", "sr", "z"}
 
     # per routine entry: (switches banks or calls into the switchable half,
     # registers written), through everything it calls
@@ -2117,8 +2117,10 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
                     bits, cnt = getm(s, "sr") or (0, 0)
                     if v is not None and v & 0x80:
                         bits, cnt = 0, 0
+                    elif v is None or cnt is None:
+                        bits, cnt = None, None      # may have been a reset: alignment unknown
                     else:
-                        bits = None if bits is None or v is None else bits | (v & 1) << cnt
+                        bits = None if bits is None else bits | (v & 1) << cnt
                         cnt += 1
                     if cnt == 5:
                         reg = (arg >> 13) & 3
@@ -2161,8 +2163,23 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
             r = ram_addr(mode, arg, s)
             if r is not None: s = setm(s, r, None)
 
+        # Z of the last instruction that set it, when its result is known:
+        # a loop's exit branch can only go one way (LDX #n / DEX / BNE)
+        reg = {"LDA": 0, "AND": 0, "ORA": 0, "EOR": 0, "TXA": 0, "TYA": 0, "PLA": 0,
+               "LDX": 1, "INX": 1, "DEX": 1, "TAX": 1, "LDY": 2, "INY": 2, "DEY": 2, "TAY": 2}.get(m)
+        if reg is not None:
+            val = s[reg]
+            s = setm(s, "z", int(val == 0) if isinstance(val, int) else None)
+        elif m in ("CMP", "CPX", "CPY", "ADC", "SBC", "BIT", "ASL", "LSR", "ROL", "ROR",
+                   "INC", "DEC", "PLP", "TSX"):
+            s = setm(s, "z", None)
         if mode == "rel":
-            return [(branch_target(a, arg), s)] + ([] if a in P.nofall else [(fall, s)]), None
+            z = getm(s, "z")
+            go = [(branch_target(a, arg), s)]
+            stay = [] if a in P.nofall else [(fall, s)]
+            if z is not None and m in ("BEQ", "BNE"):
+                return (go if (m == "BEQ") == bool(z) else stay), None
+            return go + stay, None
         if m == "JSR":
             if mem.at(a, arg) in engines:
                 return [], each(tables.get(a, []), s)

@@ -46,7 +46,7 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True, 
     for multi in ((True,) if bank_kb < 32 or c.ux else (False, True)):
         T = Translator(P, multi, c.wram_banks > 0, interp, force_faithful)
         if rom[7:16] in (b"DiskDude!", b"DisNi0330"):
-            T.warn.append(f"legacy header signature, assuming mapper {c.mapper} from byte 6")
+            T.recovered.add(f"legacy header signature, assuming mapper {c.mapper} from byte 6 (bytes 7-15 ignored)")
         # multi-bank: leave room in each bank for copies of hot routines
         banks = pack(T.translate(), cap - cap // 10 if multi else 0x7F00, multi)
         if len(banks) == 1 or multi: break
@@ -67,7 +67,7 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True, 
     # 4. assemble and report
     blob_end, name, size = assemble(out_dir, rom_path)
     write_report(P, T, banks, blob_end, jit, multi, name, plan, profile, rom_path, size, w, c)
-    return P.mem, set(plan.dyn), set(T.warn)
+    return P.mem, set(plan.dyn), T.raw_warn
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

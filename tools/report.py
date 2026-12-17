@@ -11,6 +11,14 @@ def write_report(P, T, banks, blob_end, jit, multi, name, plan, profile, rom_pat
     if getattr(P, "m1mode", None):
         T.warn.append("MMC1 PRG mode other than 3 selected at " + ", ".join(f"${a:04X}" for a in sorted(P.m1mode))
                       + "; only mode 3 (16K at $8000, last bank fixed) is supported")
+    # The learner compares this raw set across trial builds, so keep it whole.
+    # Only I/O warnings stay visible: everything else is a known limitation,
+    # kept in fallbacks.txt where the tracer or translator could not settle it.
+    T.raw_warn = set(T.warn)
+    for warning in list(T.warn):
+        if not (warning.startswith("access to") or "unmapped I/O" in warning):
+            T.warn.remove(warning)
+            T.recovered.add("limitation: " + warning)
     title = {"uxrom": "UxROM", "axrom": "AxROM", "colordreams": "Color Dreams"}.get(c.kind, c.kind.upper())
     mirroring = "single-screen" if c.mapper == 7 else "vertical" if c.mirror_v else "horizontal"
     report = [f"input: {rom_path}", f"{title}, PRG {len(c.prg) // 1024}K, "
