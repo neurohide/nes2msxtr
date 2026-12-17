@@ -134,9 +134,8 @@ def main(rom, out, seconds="90"):
     original = path.read_bytes() if path.exists() else b""
     name = rom.stem + ".rom"
     splash = os.getenv("DISCOVER_SPLASH", "")
-    nes2msxtr.FORCE_FAITHFUL = bool(os.getenv("DISCOVER_FAITHFUL"))
     unresolved = set() if os.getenv("LEARN_UNRESOLVED") == "1" else None
-    options = dict(splash=splash, jit=os.getenv("JIT") != "0")
+    options = dict(splash=splash, jit=os.getenv("JIT") != "0", force_faithful=bool(os.getenv("DISCOVER_FAITHFUL")))
     mem, native, warnings = nes2msxtr.build(rom, out, 16, 32, unresolved=unresolved, **options)
     if unresolved is not None and not unresolved:
         print("No unresolved banked calls. Entries unchanged.")

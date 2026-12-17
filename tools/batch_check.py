@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 import nestrace
-from nes2msxtr import INTERP_OPS
+from interp_bank import INTERP_OPS
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "sourcerom"

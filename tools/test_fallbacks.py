@@ -4,7 +4,8 @@ import sys
 import unittest
 
 import nestrace
-from nes2msxtr import INTERP_OPS, Translator
+from interp_bank import INTERP_OPS
+from translator import Translator
 
 
 def cartridge():
