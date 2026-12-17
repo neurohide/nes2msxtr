@@ -8,19 +8,24 @@ several ROMs at once:
 
 - **Settings** panel: the project folder, the ROMs folder, the output folder
   (default `published/`) and a checklist of the dependencies (Python 3, z80asm,
-  openMSX, the FS-A1GT system ROMs). **Install missing** uses Homebrew, apt or
-  winget.
+  `make` for Play/replay, openMSX and the FS-A1GT system ROMs). **Install missing**
+  uses Homebrew, apt or winget where available. Direct conversion with discovery
+  off does not need openMSX or its system ROMs.
 - **ROMs** panel: every `*.nes` in the ROMs folder with its SHA-1 and mapper.
   Tick one or more. "published" marks a ROM already in the output folder, and a
   red "ready to fix (N)" marks one with crash traces in `build/<game>/`.
 - **Discover** offers **Stop on miss**, **Learn jumps**, or **Off**.
+  Seconds and play mode apply to both discovery scripts; rounds apply to
+  **Stop on miss**. Optional RAM pokes use the scripts' `DISCOVER_POKES` syntax.
   Learning records observed indirect targets and checks a trial build.
 - **Runtime JIT** on the **Convert** row enables experimental native code
   caching for every selected ROM, including when discovery is off. **Learn jumps**
-  uses the same setting. It defaults to off and stays fixed during conversion.
+  uses the same setting. It defaults to on and stays fixed during conversion.
 - **Convert**: for each ticked ROM it runs the selected discovery mode, then
   `tools/nes2msxtr.py`, then copies `<name>.rom` to the output folder. It can
   clean the crash traces and openMSX dumps afterwards.
+- **Replay** on a ROM row starts the latest saved crash recording. **Play** and
+  **Record** use `make run` and require `make`, openMSX and the system ROMs.
 - **Log** (right, closed until something is logged): open and close it with
   the `«` / `»` button on the right edge.
 
@@ -109,16 +114,16 @@ The icon is made from `assets/0-nes-to-msx-turbor.png` (the artwork left of
 the NOTICE panel, without the text above and below it) by `make icon` (`tools/make_icon.py`); it writes
 `Assets/icon.png`, `installer/icon.ico` and `installer/icon.icns`.
 
-- **macOS**: `make installer VERSION=1.6` (add `RID=osx-x64` for Intel) writes
-  `dist/nes2msxtr-1.6-osx-arm64.dmg`: drag `nes2msxtr.app` to Applications.
+- **macOS**: `make installer VERSION=1.7` (add `RID=osx-x64` for Intel) writes
+  `dist/nes2msxtr-1.7-osx-arm64.dmg`: drag `nes2msxtr.app` to Applications.
   The project ships inside the app; the first start copies it to
   `~/nes2msxtr`, where the ROMs and the builds go. The app is signed ad hoc
   only, so the first time open it with right-click, Open.
 - **Windows** (on Windows, with the .NET 8 SDK, Python 3 and Inno Setup 6:
   `winget install JRSoftware.InnoSetup`):
 
-      powershell -ExecutionPolicy Bypass -File installer\windows.ps1 1.6
+      powershell -ExecutionPolicy Bypass -File installer\windows.ps1 1.7
 
-  writes `dist\nes2msxtr-1.6-win-x64-setup.exe`. It installs for the current
+  writes `dist\nes2msxtr-1.7-win-x64-setup.exe`. It installs for the current
   user, without admin rights, into `%LOCALAPPDATA%\Programs\nes2msxtr`, with
   a Start menu entry (and optionally a desktop one) and an uninstaller.

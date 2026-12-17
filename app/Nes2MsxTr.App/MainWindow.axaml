@@ -163,6 +163,11 @@
                             VerticalAlignment="Center" ToolTip.Tip="Record video in openMSX">
                       <Ellipse Width="12" Height="12" Fill="#FF3030"/>
                     </Button>
+                    <Button Tag="replay" IsVisible="{Binding HasReplay}" Background="Transparent"
+                            BorderThickness="0" FontSize="12" Padding="4,0" MinHeight="0" MinWidth="0"
+                            VerticalAlignment="Center" ToolTip.Tip="Replay the latest saved crash">
+                      <TextBlock Text="Replay" Foreground="#F6C65B"/>
+                    </Button>
                   </StackPanel>
                   <TextBlock FontSize="11" Foreground="#9C9CD0" FontFamily="Menlo,Consolas,monospace">
                     <Run Text="{Binding Sha1}"/><Run Text="  "/><Run Text="{Binding Info}"/>
@@ -195,14 +200,17 @@
           <CheckBox Name="FaithfulChk" Content="faithful (slower, exact stack)" IsChecked="False" Margin="12,0,0,0"/>
           <CheckBox Name="CleanChk" Content="clean traces after build" IsChecked="True" Margin="12,0,0,0"/>
           <TextBlock Text="seconds" VerticalAlignment="Center" Margin="6,0"/>
-          <NumericUpDown Name="SecsNum" Value="100" Minimum="10" Maximum="600" Width="170" FontSize="9"/>
-          <TextBlock Text="rounds" VerticalAlignment="Center" Margin="12,0,6,0"/>
-          <NumericUpDown Name="RoundsNum" Value="14" Minimum="1" Maximum="60" Width="150" FontSize="9"/>
-          <TextBlock Text="play" VerticalAlignment="Center" Margin="12,0,6,0"/>
-          <ComboBox Name="PlayBox" SelectedIndex="1" Width="190">
+          <NumericUpDown Name="SecsNum" Value="90" Minimum="10" Maximum="600" Width="100" FontSize="9"/>
+          <TextBlock Name="RoundsLabel" Text="rounds" VerticalAlignment="Center" Margin="12,0,6,0"/>
+          <NumericUpDown Name="RoundsNum" Value="60" Minimum="1" Maximum="60" Width="90" FontSize="9"/>
+          <TextBlock Name="PlayLabel" Text="play" VerticalAlignment="Center" Margin="12,0,6,0"/>
+          <ComboBox Name="PlayBox" SelectedIndex="0" Width="190">
             <ComboBoxItem>1 - Start, run, jump, fire</ComboBoxItem>
             <ComboBoxItem>2 - menus first (Start every 4 s)</ComboBoxItem>
           </ComboBox>
+          <TextBlock Name="PokesLabel" Text="RAM pokes" VerticalAlignment="Center" Margin="12,0,6,0"/>
+          <TextBox Name="PokesBox" Width="210" Watermark="32=09,30=00;32=09,30=01"
+                   ToolTip.Tip="Optional DISCOVER_POKES: semicolon-separated runs, hex address=value pairs."/>
         </WrapPanel>
         <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
           <ProgressBar Name="Progress" VerticalAlignment="Center" Minimum="0" Maximum="1"/>

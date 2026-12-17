@@ -21,9 +21,10 @@ class Deps
     public Dep Project = new() { Name = "nes2msxtr project (tools/nes2msxtr.py)" };
     public Dep Python = new() { Name = "Python 3" };
     public Dep Z80Asm = new() { Name = "z80asm" };
+    public Dep Make = new() { Name = "make (Play/replay)" };
     public Dep OpenMsx = new() { Name = "openMSX" };
     public Dep Roms = new() { Name = "FS-A1GT system ROMs + GFX9000 (openMSX)" };
-    public IEnumerable<Dep> All => new[] { Project, Python, Z80Asm, OpenMsx, Roms };
+    public IEnumerable<Dep> All => new[] { Project, Python, Z80Asm, Make, OpenMsx, Roms };
 
     public string[] PythonCmd = { "python3" };
     public string OpenMsxPath = "openmsx";
@@ -90,6 +91,9 @@ class Deps
         var z = Proc.Which("z80asm");
         Z80Asm.Ok = z != null; Z80Asm.Detail = z ?? "not found";
 
+        var make = Proc.Which("make");
+        Make.Ok = make != null; Make.Detail = make ?? "needed only for Play/replay";
+
         var om = FindOpenMsx();
         OpenMsx.Ok = om != null; OpenMsx.Detail = om ?? "not found";
         if (om != null) OpenMsxPath = om;
@@ -132,6 +136,7 @@ class Deps
         if (Python.Ok != true) need.Add("python");
         if (Z80Asm.Ok != true) need.Add("z80asm");
         if (OpenMsx.Ok != true) need.Add("openmsx");
+        if (OperatingSystem.IsLinux() && Make.Ok != true) need.Add("make");
         if (need.Count == 0) { log("nothing to install"); }
         else if (OperatingSystem.IsMacOS() && Proc.Which("brew") is { } brew)
         {
@@ -162,5 +167,6 @@ class Deps
         }
         else log("no supported package manager (Homebrew, apt, winget): install " + string.Join(", ", need) + " by hand");
         if (Roms.Ok != true) log("FS-A1GT system ROMs are copyrighted: copy your own dumps into openMSX's systemroms folder");
+        if (Make.Ok != true) log("make is required for Play/replay; install it with your system package manager");
     }
 }

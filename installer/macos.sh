@@ -5,7 +5,7 @@
 # writes dist/nes2msxtr-<version>-<rid>.dmg
 set -e
 cd "$(dirname "$0")/.."
-VERSION=${1:-1.6}
+VERSION=${1:-1.7}
 RID=${2:-osx-arm64}
 STAGE=dist/mac-$RID
 APP=$STAGE/nes2msxtr.app
@@ -36,12 +36,16 @@ cat > "$APP/Contents/Info.plist" <<EOF
 EOF
 
 # ad-hoc signature: Apple silicon refuses to run unsigned code
+xattr -cr "$APP"
 codesign --force --deep -s - "$APP"
 codesign --verify --deep --strict "$APP"
 ditto -c -k --keepParent --norsrc "$APP" "dist/nes2msxtr-$VERSION-$RID.zip"
 
 ln -s /Applications "$STAGE/Applications"
 DMG=dist/nes2msxtr-$VERSION-$RID.dmg
-rm -f "$DMG"
-hdiutil create -volname "nes2msxtr $VERSION" -srcfolder "$STAGE" -format UDZO -ov "$DMG"
+LOCAL_DMG="${TMPDIR:-/tmp}/nes2msxtr-$VERSION-$RID-$$.dmg"
+rm -f "$DMG" "$LOCAL_DMG"
+hdiutil create -volname "nes2msxtr $VERSION" -srcfolder "$STAGE" -format UDZO -ov "$LOCAL_DMG"
+cp "$LOCAL_DMG" "$DMG"
+rm -f "$LOCAL_DMG"
 echo "wrote $DMG"

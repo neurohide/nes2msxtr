@@ -19,8 +19,8 @@
 #                                    40 s first, for games with an intro and menus)
 #   make test                        end-to-end check with the bundled test ROM
 #   make deps                        install the tools needed (tools/deps.sh)
-#   make itch VERSION=1.6            zip the tool (no ROMs) into dist/ for itch.io
-#   make installer VERSION=1.6       macOS .dmg into dist/ (Windows: installer/windows.ps1)
+#   make itch VERSION=1.7            zip the tool (no ROMs) into dist/ for itch.io
+#   make installer VERSION=1.7       macOS .dmg into dist/ (Windows: installer/windows.ps1)
 #   make icon                        regenerate the app icons from assets/
 
 ROM ?= testrom/testrom.nes
@@ -151,7 +151,7 @@ run: all
 # Play a saved session back headless: make replay ROM=... REPLAY=build/<game>/crash-1.omr
 # (uses the cartridge saved next to the replay, so later rebuilds don't matter)
 replay:
-	OPENMSX=$(OPENMSX) tools/omsx/view.sh $(REPLAY:.omr=.rom) $(OUT) $(REPLAY)
+	OPENMSX="$(OPENMSX)" tools/omsx/view.sh "$(REPLAY:.omr=.rom)" "$(OUT)" "$(REPLAY)"
 
 OPENMSX ?= $(firstword $(wildcard /Applications/openMSX.app/Contents/MacOS/openmsx) openmsx)
 
@@ -165,7 +165,7 @@ portable:
 	python3 tools/package_tool.py --win-portable $(VERSION) dist/app-win-x64
 
 # macOS disk image (RID=osx-x64 for Intel); the Windows setup is installer/windows.ps1
-VERSION ?= 1.6
+VERSION ?= 1.7
 RID ?= osx-arm64
 installer:
 	installer/macos.sh $(VERSION) $(RID)

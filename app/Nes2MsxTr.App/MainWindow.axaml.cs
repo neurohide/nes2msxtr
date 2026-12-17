@@ -67,6 +67,8 @@ public partial class MainWindow : Window
         InstallBtn.Click += async (_, _) => await InstallAsync();
         AllBtn.Click += (_, _) => { foreach (var r in _roms.Where(Match)) r.Selected = true; };
         FilterBox.SelectionChanged += (_, _) => Refilter();
+        DiscoveryMode.SelectionChanged += (_, _) => { UpdateDiscoveryControls(); UpdateRunEnabled(); };
+        UpdateDiscoveryControls();
         NoneBtn.Click += (_, _) => { foreach (var r in _roms) r.Selected = false; };
         RefreshBtn.Click += (_, _) => LoadRoms();
         CleanBuildBtn.Click += (_, _) => ClearBuild();
@@ -75,6 +77,7 @@ public partial class MainWindow : Window
             if (e.Source is Button { Tag: "browse", DataContext: RomItem folder }) LoadRoms(folder.Path);
             if (e.Source is Button { Tag: "play", DataContext: RomItem r }) Play(r);
             if (e.Source is Button { Tag: "record", DataContext: RomItem recordedRom }) RecordVideo(recordedRom);
+            if (e.Source is Button { Tag: "replay", DataContext: RomItem replayRom }) Replay(replayRom);
             if (e.Source is Button { Tag: "buildFolder", DataContext: RomItem game }) OpenFolder(game.BuildFolder);
         });
         ClearBtn.Click += (_, _) => { lock (_logLock) { _log.Clear(); _logDirty = true; } };
@@ -146,8 +149,21 @@ public partial class MainWindow : Window
         CheckBtn.IsEnabled = InstallBtn.IsEnabled = false;
         try { await _deps.CheckAsync(Root, Log, CancellationToken.None); }
         finally { CheckBtn.IsEnabled = InstallBtn.IsEnabled = true; }
-        RunBtn.IsEnabled = _deps.Project.Ok == true && _deps.Python.Ok == true && _deps.Z80Asm.Ok == true
-                           && _deps.OpenMsx.Ok == true && _deps.Roms.Ok == true;
+        UpdateRunEnabled();
+    }
+
+    void UpdateRunEnabled()
+    {
+        var core = _deps.Project.Ok == true && _deps.Python.Ok == true && _deps.Z80Asm.Ok == true;
+        var needsEmulator = DiscoveryMode.SelectedIndex != 2;
+        RunBtn.IsEnabled = core && (!needsEmulator || _deps.OpenMsx.Ok == true && _deps.Roms.Ok == true);
+    }
+
+    void UpdateDiscoveryControls()
+    {
+        var enabled = DiscoveryMode.SelectedIndex != 2;
+        SecsNum.IsEnabled = PlayBox.IsEnabled = PokesBox.IsEnabled = PlayLabel.IsEnabled = PokesLabel.IsEnabled = enabled;
+        RoundsNum.IsEnabled = RoundsLabel.IsEnabled = DiscoveryMode.SelectedIndex == 0;
     }
 
     async Task InstallAsync()
@@ -292,12 +308,13 @@ public partial class MainWindow : Window
                 ["DISCOVER_PLAY"] = PlayBox.SelectedIndex == 0 ? "1" : "2",
                 ["OPENMSX"] = _deps.OpenMsxPath,
             };
+            if (!string.IsNullOrWhiteSpace(PokesBox.Text)) env["DISCOVER_POKES"] = PokesBox.Text.Trim();
             if (FaithfulChk.IsChecked == true) env["DISCOVER_FAITHFUL"] = "1";
             var script = learn ? "learn_jumps.py" : "discover.py";
             var args = new List<string> { Path.Combine("tools", script), r.Path, outDir,
-                ((int)(SecsNum.Value ?? 100)).ToString() };
+                ((int)(SecsNum.Value ?? 90)).ToString() };
             if (learn) env["JIT"] = jit ? "1" : "0";
-            else args.Add(((int)(RoundsNum.Value ?? 14)).ToString());
+            else args.Add(((int)(RoundsNum.Value ?? 60)).ToString());
             var rc = await Py(args, env);
             if (rc != 0) Log($"{script} exited with {rc} (continuing with saved entries)");
         }
@@ -356,6 +373,8 @@ public partial class MainWindow : Window
     void Launch(RomItem r, bool recordVideo)
     {
         if (Root is not { } root) { Log("project folder not found"); return; }
+        if (_deps.Make.Ok != true) { Log("make is required for Play/Record; install it and press Recheck"); return; }
+        if (_deps.OpenMsx.Ok != true || _deps.Roms.Ok != true) { Log("openMSX and FS-A1GT/GFX9000 are required for Play/Record"); return; }
         try
         {
             var psi = new System.Diagnostics.ProcessStartInfo("make") { WorkingDirectory = root, UseShellExecute = false };
@@ -365,6 +384,22 @@ public partial class MainWindow : Window
             Log($"make run ROM={r.Name}{(recordVideo ? " (recording video to build/" + r.Name + ")" : "")}");
         }
         catch (Exception ex) { Log($"cannot start make: {ex.Message}"); }
+    }
+
+    void Replay(RomItem r)
+    {
+        if (Root is not { } root) { Log("project folder not found"); return; }
+        if (r.ReplayPath is not { } replay || !File.Exists(replay)) { Log("no saved crash replay for this ROM"); return; }
+        if (_deps.Make.Ok != true) { Log("make is required for replay; install it and press Recheck"); return; }
+        if (_deps.OpenMsx.Ok != true || _deps.Roms.Ok != true) { Log("openMSX and FS-A1GT/GFX9000 are required for replay"); return; }
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo("make") { WorkingDirectory = root, UseShellExecute = false };
+            foreach (var a in new[] { "replay", $"ROM={r.Path}", $"REPLAY={replay}", $"OPENMSX={_deps.OpenMsxPath}" }) psi.ArgumentList.Add(a);
+            System.Diagnostics.Process.Start(psi);
+            Log($"replaying {Path.GetFileName(replay)} for {r.Name}");
+        }
+        catch (Exception ex) { Log($"cannot start replay: {ex.Message}"); }
     }
 
     void CleanTraces(string root, string outDir)

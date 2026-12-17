@@ -4,6 +4,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import csv
 import hashlib
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -92,6 +93,11 @@ def family(warning):
     return "Other"
 
 
+def limits(row):
+    """Known limitations the report keeps out of the warning list (see report.py)."""
+    return sum(f.startswith("limitation:") for f in row.get("fallbacks", []))
+
+
 def folder(row):
     return row["name"].rpartition("/")[0] or "Top level"
 
@@ -102,22 +108,24 @@ def markdown(rows):
     assisted = sum(not r["warnings"] and bool(r.get("fallbacks")) for r in built)
     lines = [f"**{len(built):,} of {len(rows):,} files built** across {len({r['sha'] for r in rows}):,} "
              f"distinct input hashes. {clean:,} built without warnings, {len(built)-clean:,} built with "
-             f"warnings and {len(rows)-len(built):,} failed.", "",
+             f"warnings and {len(rows)-len(built):,} failed. Warnings are about I/O only; "
+             f"{sum(not r['warnings'] and not limits(r) for r in built):,} builds also have no recorded limitation.", "",
              f"Of the warning-free builds, {assisted:,} use runtime fallbacks. Counts include each "
              "diagnostic separately, so a jump and the opcode at its destination can appear together. "
              "Interpreter coverage of an entry instruction does not guarantee that the entire path will run.", "",
              "Each successful conversion produced a nonempty ASCII16 cartridge and a complete report "
              "using the default translator settings and saved jump targets. Gameplay was not tested in this batch.",
-             "", "| Mapper | Tested | Built | Warning-free | Failed |", "|---|---:|---:|---:|---:|"]
+             "", "| Mapper | Tested | Built | Warning-free | No limitations | Failed |", "|---|---:|---:|---:|---:|---:|"]
     titles = {2: "UxROM", 7: "AxROM", 11: "Color Dreams"}
     for mapper, name in sorted(nestrace.MAPPERS.items()):
         group = [r for r in rows if r["mapper"] == mapper]
         if not group: continue
         ok = [r for r in group if not r["err"]]
         lines.append(f"| {mapper} · {titles.get(mapper, name.upper())} | {len(group)} | {len(ok)} | "
-                     f"{sum(not r['warnings'] for r in ok)} | {len(group)-len(ok)} |")
+                     f"{sum(not r['warnings'] for r in ok)} | {sum(not r['warnings'] and not limits(r) for r in ok)} | "
+                     f"{len(group)-len(ok)} |")
     other = sum(r["mapper"] not in nestrace.MAPPERS for r in rows)
-    if other: lines.append(f"| Other | {other} | 0 | 0 | {other} |")
+    if other: lines.append(f"| Other | {other} | 0 | 0 | 0 | {other} |")
     return lines
 
 
@@ -133,10 +141,11 @@ def update_readme(rows, readme):
         group = [r for r in rows if not r["err"] and folder(r) == name]
         if not group: continue
         lines += ["", f"<details><summary>{name} ({len(group)} built)</summary>", "",
-                  "| ROM file | Mapper | Warnings | Fallback diagnostics |", "|---|---:|---:|---:|"]
+                  "| ROM file | Mapper | Warnings | Limitations | Fallback diagnostics |", "|---|---:|---:|---:|---:|"]
         for r in group:
             title = r["name"].split("/")[-1].replace("|", r"\|")
-            lines.append(f"| `{title}` | {r['mapper']} | {len(r['warnings'])} | {len(r.get('fallbacks', []))} |")
+            lines.append(f"| `{title}` | {r['mapper']} | {len(r['warnings'])} | {limits(r)} | "
+                         f"{len(r.get('fallbacks', [])) - limits(r)} |")
         lines += ["", "</details>"]
     readme.write_text(before + START + "\n" + "\n".join(lines) + "\n" + END + after)
 
@@ -251,7 +260,7 @@ def reports(results):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("-j", type=int, default=4, help="parallel conversions")
+    parser.add_argument("-j", type=int, default=os.cpu_count() or 4, help="parallel conversions")
     args = parser.parse_args()
     paths = [p for p in SOURCE.rglob("*") if p.is_file() and p.suffix.lower() == ".nes"]
     with ThreadPoolExecutor(args.j) as pool:

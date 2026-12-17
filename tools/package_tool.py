@@ -36,7 +36,7 @@ def to_dir(dest):
         shutil.copy2(p, os.path.join(dest, p))
     print(f"copied the project into {dest}")
 
-def main(version="1.6", win_publish=None):
+def main(version="1.7", win_publish=None):
     os.makedirs("dist", exist_ok=True)
     name = f"nes2msxtr-{version}"
     prefix = ""

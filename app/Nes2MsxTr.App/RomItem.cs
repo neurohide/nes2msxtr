@@ -23,6 +23,8 @@ public class RomItem : INotifyPropertyChanged
     public string PublishedMark => Published ? "published" : "";
     public string? BuildFolder { get; private set; }
     public bool HasBuildFolder => BuildFolder != null;
+    public string? ReplayPath { get; private set; }
+    public bool HasReplay => ReplayPath != null;
 
     int _crashes;
     /// <summary>crash-N.txt / .omr traces saved in build/&lt;game&gt;/ by a run that stopped</summary>
@@ -36,6 +38,10 @@ public class RomItem : INotifyPropertyChanged
         Raise(nameof(BuildFolder));
         Raise(nameof(HasBuildFolder));
         Crashes = BuildFolder == null ? 0 : Directory.EnumerateFiles(BuildFolder, "crash-*.txt").Count();
+        ReplayPath = BuildFolder == null ? null : Directory.EnumerateFiles(BuildFolder, "crash-*.omr")
+            .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+        Raise(nameof(ReplayPath));
+        Raise(nameof(HasReplay));
     }
 
     /// <summary>File name in published/: "Bubble Bobble (USA).nes" -> bubblebobble.rom</summary>

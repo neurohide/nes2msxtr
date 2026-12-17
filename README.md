@@ -1410,19 +1410,24 @@ screenshot; the paths and ROMs shown are only an example.*
 
 - **SETTINGS** (top panel, click its tab to fold it): the project folder, the
   ROMs folder (`sourcerom/`), the output folder (`published/` by default) and a
-  checklist of the dependencies: Python 3, z80asm, openMSX and the FS-A1GT
-  system ROMs. **Install missing** installs what a package manager can
-  (Homebrew, apt, winget); **Recheck** tests again.
+  checklist of the dependencies: Python 3, z80asm, `make` for Play/replay,
+  openMSX and the FS-A1GT system ROMs. **Install missing** installs what a
+  package manager can (Homebrew, apt, winget); **Recheck** tests again. Direct
+  conversion with discovery off does not need openMSX or system ROMs.
 - **ROMs**: every `*.nes` in the ROMs folder with its SHA-1 and mapper. Tick one
   or several. "published" marks a ROM already in the output folder, and a red
   "ready to fix (N)" marks one with crash traces saved in `build/<game>/`.
-- **Discover** offers **Stop on miss** (the default, with a round limit),
-  **Learn jumps** (profile and check one trial build) and **Off**.
-  **Runtime JIT** applies independently to the final cartridge.
+- **Discover** offers **Stop on miss** (default: 90 seconds and 60 rounds),
+  **Learn jumps** (profile and check one trial build) and **Off**. Seconds and
+  play mode apply to both discovery scripts; rounds apply to **Stop on miss**.
+  Optional RAM pokes use `DISCOVER_POKES` syntax. **Runtime JIT** applies to
+  the final cartridge and defaults to on.
 - **Convert**: for each ticked ROM it runs the selected discovery mode (seconds
   and play mode are set below the list), then `tools/nes2msxtr.py`, copies the
   cartridge to the output folder, and, if "clean traces after build" is ticked,
   deletes the crash traces and openMSX dumps from `build/<game>/`.
+- **Play** and **Record** use `make run`; **Replay** on a ROM row starts the
+  latest saved crash recording. These require `make`, openMSX and system ROMs.
 - **LOG** (right, closed until something is logged): the output of every step,
   scrolling. Open or close it with the `«` / `»` button on the right edge.
 
@@ -1433,7 +1438,7 @@ and Windows (WSL or native) and the single-file builds are in
 ### Installers and portable builds
 
 Run `make portable` with the .NET 8 SDK and Python 3 to create
-`dist/nes2msxtr-1.6-win-x64-portable.zip`. Extract the entire folder to a
+`dist/nes2msxtr-1.7-win-x64-portable.zip`. Extract the entire folder to a
 writable location and launch `nes2msxtr-app.exe`. The macOS installer build
 also creates a ZIP of the signed app alongside the disk image.
 
@@ -1442,19 +1447,19 @@ is made from `assets/0-nes-to-msx-turbor.png` by `make icon`.
 
 - **macOS**: build the disk image with
   ```
-  make installer VERSION=1.6             # Apple silicon
-  make installer VERSION=1.6 RID=osx-x64 # Intel
+  make installer VERSION=1.7             # Apple silicon
+  make installer VERSION=1.7 RID=osx-x64 # Intel
   ```
-  It writes `dist/nes2msxtr-1.6-osx-arm64.dmg`. Open it and drag
+  It writes `dist/nes2msxtr-1.7-osx-arm64.dmg`. Open it and drag
   `nes2msxtr.app` to Applications. The first start copies the project to
   `~/nes2msxtr`, where your ROMs (`sourcerom/`) and the builds go. The app is
   not notarized: the first time, open it with right-click, **Open**.
 - **Windows**: on Windows, with the .NET 8 SDK, Python 3 and Inno Setup 6
   (`winget install JRSoftware.InnoSetup`), run
   ```
-  powershell -ExecutionPolicy Bypass -File installer\windows.ps1 1.6
+  powershell -ExecutionPolicy Bypass -File installer\windows.ps1 1.7
   ```
-  It writes `dist\nes2msxtr-1.6-win-x64-setup.exe`. The setup installs for
+  It writes `dist\nes2msxtr-1.7-win-x64-setup.exe`. The setup installs for
   the current user, without admin rights, into
   `%LOCALAPPDATA%\Programs\nes2msxtr`, adds a Start menu entry (a desktop
   shortcut is optional) and an uninstaller. Put your ROMs in its `sourcerom\`
@@ -1500,7 +1505,7 @@ make test                 # translate the test ROMs and compare their RAM with
                           # a reference 6502 run, in openMSX
 make clean                # remove build/ and keep entries/
 make deps                 # install the build tools and openMSX (tools/deps.sh)
-make itch VERSION=1.6     # zip the tool (no ROMs) into dist/ for itch.io
+make itch VERSION=1.7     # zip the tool (no ROMs) into dist/ for itch.io
 ```
 
 Windows install, generating a ROM, the NROM happy path, and the

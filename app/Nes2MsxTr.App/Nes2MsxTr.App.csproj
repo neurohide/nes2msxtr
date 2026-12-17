@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>nes2msxtr-app</AssemblyName>
-    <Version>1.6</Version>
+    <Version>1.7</Version>
     <RootNamespace>Nes2MsxTr.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\..\installer\icon.ico</ApplicationIcon>
