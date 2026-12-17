@@ -129,6 +129,7 @@ class Translator:
             if a in P.stack_conflicts:
                 self.warn.remove(P.stack_conflicts[a])
                 self.recovered.add(P.stack_conflicts[a] + " (return via page 1)")
+        self.recovered.update(m + " (loop pushing on every pass)" for m in P.stack_loops.values())
         self.bit_zero = set()
         self.nz_dead, self.c_dead, self.nz_live, self.succ = flag_liveness(P)
         # an NMI handler that pulls its interrupt frame and the bytes below
@@ -177,7 +178,12 @@ class Translator:
             if arg < 0x4020: return [], "io", arg
             if arg >= 0x8000: return [f"ld hl,{arg}"], "rom_hl", arg
             if arg >= 0x6000 and self.wram: return [f"ld hl,{arg}"], "wram_hl", arg
-            self.warn.append(f"access to ${arg:04X} (no device there)")
+            if arg >= 0x4100:
+                # no mapper this tool supports has registers here: reads see
+                # open bus and writes are lost, as on the real board
+                self.recovered.add(f"access to ${arg:04X} (open bus: no device on this board)")
+            else:
+                self.warn.append(f"access to ${arg:04X} (no device there)")
             return [f"ld hl,{arg}"], "gen_hl", arg
         if mode in ("abx", "aby"):
             base = arg

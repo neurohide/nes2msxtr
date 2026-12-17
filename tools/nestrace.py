@@ -2369,9 +2369,17 @@ def _stack_depth(P):
     zs = {}         # address -> z states it was walked with
     P.stack_conflicts = {}
 
+    P.stack_loops = {}
+
     def conflict(a, d):
-        if a not in P.stack_conflicts:
-            P.stack_conflicts[a] = f"inconsistent stack depth at ${a:04X} ({depth[a]} vs {d})"
+        msg = f"inconsistent stack depth at ${a:04X} ({depth[a]} vs {d})"
+        # Only returns, pulls and TXS translate differently per depth. Any
+        # other instruction that sees many depths sits in a loop that pushes
+        # on every pass (copying page 1 to the stack): nothing to resolve.
+        if code[a][1] not in ("RTS", "RTI", "TXS", "PLA", "PLP"):
+            P.stack_loops.setdefault(a, msg)
+        elif a not in P.stack_conflicts:
+            P.stack_conflicts[a] = msg
     while work:
         a, d, sx, switched, (zk, pz) = work.pop()
         while a in code:

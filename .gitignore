@@ -19,3 +19,4 @@ testrom/*.chr
 published/
 # Release packages (make itch)
 dist/
+/nes2msxtr/
