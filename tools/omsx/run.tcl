@@ -15,10 +15,41 @@ if {[info exists env(NES2MSX_LEARN)]} {
     # registers and PC untouched so the interpreter runs the real code.
     lassign $env(NES2MSX_LEARN) miss ::learn_key crash
     set ::learn_crash 0
-    proc learn_miss {} {
+    proc lookup_key {} {
         set pc [expr {[debug read memory $::learn_key] |
                       ([debug read memory [expr {$::learn_key + 1}]] << 8)}]
-        dict incr ::learn_counts [list [reg E] $pc]
+        set bank [reg E]
+        if {[info exists ::switched]} {
+            set expected [edge_bank $pc]
+            if {$expected < 0} { set expected 0 }
+            if {$bank != $expected} {
+                set ::learn_crash 1
+                puts stderr "PRG bank mismatch at lookup $pc"
+            }
+        }
+        return [list $bank $pc]
+    }
+    proc learn_miss {} {
+        dict incr ::learn_counts [lookup_key]
+    }
+    if {[info exists env(NES2MSX_VERIFY)]} {
+        lassign $env(NES2MSX_VERIFY) keys probes
+        set ::pending {}
+        foreach {bank pc} $keys { dict set ::pending [list $bank $pc] 1 }
+        proc learn_hit {codebank bank pc} {
+            if {[debug read memory $::cur] != $codebank} { return }
+            set active [edge_bank $pc]
+            if {$active < 0} { set active 0 }
+            if {$active != $bank} { return }
+            dict unset ::pending [list $bank $pc]
+            if {![dict size $::pending]} {
+                foreach bp $::hit_bps { debug remove_bp $bp }
+            }
+        }
+        set ::hit_bps {}
+        foreach {addr codebank bank pc} $probes {
+            lappend ::hit_bps [debug set_bp $addr {} [list learn_hit $codebank $bank $pc]]
+        }
     }
     debug set_bp $miss {} {learn_miss}
     debug set_bp $crash {} {set ::learn_crash 1}
@@ -125,6 +156,11 @@ after time $secs {
         dict for {key count} $::learn_counts { puts $log "$key $count" }
         puts $log "done $::learn_crash"
         close $log
+        if {[info exists ::pending]} {
+            set log [open [file join $out unverified.txt] w]
+            foreach key [dict keys $::pending] { puts $log $key }
+            close $log
+        }
         set log [open [file join $out edges.txt] w]
         dict for {key count} $::edges { puts $log "$key $count" }
         close $log

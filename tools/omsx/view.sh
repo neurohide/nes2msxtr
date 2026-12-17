@@ -22,11 +22,11 @@ fi
 export NES2MSX_CRASH="$(lbl crash)" NES2MSX_BADADDR="$(lbl bad_addr)" NES2MSX_CURBANK="$(lbl cur_bank)"
 export NES2MSX_BADBANK="$(lbl bad_bank)"
 if [ -z "$REPLAY" ]; then
-    exec "$OPENMSX" -machine Panasonic_FS-A1GT -ext gfx9000 -carta "$ROM" -romtype ASCII16 $RAMEXT \
+    exec "$OPENMSX" -machine "${MACHINE:-Panasonic_FS-A1GT}" -ext gfx9000 -carta "$ROM" -romtype ASCII16 $RAMEXT \
         -script "$HERE/view.tcl"
 fi
 export NES2MSX_REPLAY="$(cd "$(dirname "$REPLAY")" && pwd)/$(basename "$REPLAY")"
-"$OPENMSX" -machine Panasonic_FS-A1GT -ext gfx9000 -carta "$ROM" -romtype ASCII16 $RAMEXT \
+"$OPENMSX" -machine "${MACHINE:-Panasonic_FS-A1GT}" -ext gfx9000 -carta "$ROM" -romtype ASCII16 $RAMEXT \
     -script "$HERE/replay.tcl" 2>&1 | grep -E '^replay|^  |rror'
 
-openmsx -machine Panasonic_FS-A1GT -ext gfx9000 -carta supermariones.rom -romtype ASCII16 -ext ram 1024mb
+openmsx -machine "${MACHINE:-Panasonic_FS-A1GT}" -ext gfx9000 -carta supermariones.rom -romtype ASCII16 -ext ram 1024mb

@@ -47,7 +47,7 @@ all: $(OUT_ESC)/$(ROM_NAME).rom
 
 .PHONY: jit
 jit:
-	python3 tools/nes2msxtr.py "$(ROMFILE_RAW)" "$(OUT)/jit" --splash "$(SPLASH)" --jit
+	python3 tools/nes2msxtr.py "$(ROMFILE_RAW)" "$(OUT)/jit" --splash "$(SPLASH)"
 
 $(OUT_ESC)/$(ROM_NAME).rom: Makefile $(ROMFILE) tools/*.py runtime/*.asm $(OUT_ENTRIES)
 	python3 tools/nes2msxtr.py "$(ROMFILE_RAW)" "$(OUT)" --splash "$(SPLASH)"
@@ -73,7 +73,7 @@ test: test-testrom test-stacktest test-uxtest test-mmc3 test-ramext test-fallbac
 test-jit:
 	mkdir -p build/jit-test
 	python3 tools/test_jit.py write build/jit-test.nes
-	python3 tools/nes2msxtr.py $(NOSPLASH) --jit build/jit-test.nes build/jit-test
+	python3 tools/nes2msxtr.py $(NOSPLASH) build/jit-test.nes build/jit-test
 	tools/omsx/run.sh build/jit-test/jit-test.rom build/jit-test 10
 	python3 tools/test_jit.py verify build/jit-test
 

@@ -1,5 +1,5 @@
 ; Interpreter bank only. 128 direct-mapped slots, each with a four-byte
-; PC and mapper tag, up to five native instructions and an exit to il.
+; PC and mapper tag, 20 bytes of native instructions and an exit to il.
 ; Nothing in a generated block can change the mapper or call another block.
 jit_enter:
         push af
@@ -15,8 +15,8 @@ jit_enter:
         cp $1f
         jr nz,jit_lookup
         ld a,l
-        cp $f6
-        jr nc,jit_skip          ; even five two-byte ops cannot cross a slot
+        cp $ec
+        jr nc,jit_skip          ; even ten two-byte ops cannot cross a slot
 jit_lookup:
         di
         push bc
@@ -38,19 +38,23 @@ jit_lookup:
         push hl
         ld a,(hl)
         cp b
-        jr nz,jit_build
+        jr nz,jit_cold
         inc hl
         ld a,(hl)
         cp c
-        jr nz,jit_build
+        jr nz,jit_cold
         inc hl
         ld a,(nes_bank)
         cp (hl)
-        jr nz,jit_build
+        jr nz,jit_cold
         inc hl
         ld a,(nes_bank1)
         cp (hl)
-        jr nz,jit_build
+        jr nz,jit_cold
+        inc hl
+        ld a,(hl)               ; zero = seen once, awaiting compilation
+        or a
+        jr z,jit_build
 jit_hit:
         pop hl
         ld de,4
@@ -63,7 +67,7 @@ jit_skip:
         pop af
         jp il
 
-jit_build:
+jit_cold:
         pop hl
         push hl
         ld (hl),b
@@ -76,8 +80,15 @@ jit_build:
         ld a,(nes_bank1)
         ld (hl),a
         inc hl
+        ld (hl),0               ; evict stale code, interpret first visit
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ei
+        jp il
+jit_build:
         ex de,hl
-        ld b,5
 jit_next:
         push iy
         pop hl
@@ -95,6 +106,8 @@ jit_next:
         inc hl
         ld c,(hl)
         inc iy
+        cp $21                  ; LD HL,NES_RAM+zp followed by register op
+        jr z,jit_index
         cp $32                  ; STA zp
         jr z,jit_zp
         cp $3a                  ; LDA zp
@@ -103,6 +116,22 @@ jit_next:
         cp $0e                  ; LD A/C/E, immediate
         jr nz,jit_tail
         call jit_arg
+        jr jit_tail
+jit_index:
+        call jit_arg
+        ld a,NES_RAM >> 8
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        cp $4e                  ; LD C,(HL)
+        jr z,jit_x
+        cp $5e                  ; LD E,(HL)
+        jr nz,jit_room          ; STX/STY preserve D
+        ld c,$53
+        jr jit_tail
+jit_x:  ld c,$51
         jr jit_tail
 jit_zp:
         call jit_arg
@@ -113,7 +142,11 @@ jit_tail:
         ld a,c                  ; update D, or NOP for STA
         ld (de),a
         inc de
-        djnz jit_next
+jit_room:
+        ld a,e
+        and 31                  ; 32-byte aligned slot, reserve 8 for exit
+        cp 20                   ; offsets 4..19 have room for 5 more bytes
+        jr c,jit_next
 jit_end:
         ld a,$fd                ; LD IY,next NES PC
         ld (de),a

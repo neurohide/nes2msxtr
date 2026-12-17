@@ -9,6 +9,55 @@ from nestrace import Mem
 
 
 class LearnJumps(unittest.TestCase):
+    def test_failed_group_keeps_candidates_that_pass_alone(self):
+        mem = Mem(bytes([0xea]) * 0x10000, "uxrom")
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            rom, entries = out / "fixture.nes", out / "entries.txt"
+            rom.write_bytes(b"fixture")
+            run = out / ".learn0"
+            run.mkdir()
+            hits = Counter({(0, 0x8100): 2, (1, 0x8100): 9})
+            attempts = []
+            def build(*args, **kwargs):
+                group = kwargs.get("candidates", [])
+                if group: attempts.append(group)
+                return mem, set(group), {"new warning"} if len(group) > 1 else set()
+            def measure(path, *args, **kwargs):
+                if path == out: return [hits]
+                (path / ".learn0").mkdir(exist_ok=True)
+                (path / ".learn0/misses.txt").write_text("0 33024 2\ndone 0\n")
+                return [Counter({(0, 0x8100): 2})]
+            with patch.dict(learn.os.environ, LEARN_UNRESOLVED="0"), \
+                    patch.object(learn, "entry_path", return_value=entries), \
+                    patch.object(learn, "measure", side_effect=measure), \
+                    patch.object(learn, "save_edges", return_value={(0, 0x8100)}), \
+                    patch.object(learn.nes2msxtr, "build", side_effect=build):
+                learn.main(rom, out)
+            self.assertEqual(attempts, [[0x18100, 0x28100], [0x28100], [0x18100]])
+            self.assertEqual(entries.read_text(), "1 8100\n")
+
+    def test_trial_requires_execution_in_the_observed_bank(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            (out / "game.lbl").write_text(
+                "dj_miss: equ $da01\ndj_key: equ $da02\ncrash: equ $da03\n"
+                "probe_0_18100: equ $0100\nprobe_1_28100: equ $0200\n"
+                "probe_2_28100: equ $0300\n")
+            run = out / ".learn0"
+            run.mkdir()
+            (run / "unverified.txt").write_text("")
+
+            def replay(*args, **kwargs):
+                self.assertEqual(kwargs["env"]["NES2MSX_VERIFY"],
+                                 "{1 33024} {512 1 1 33024 768 2 1 33024}")
+                (run / "misses.txt").write_text("done 0\n")
+
+            with patch.dict(learn.os.environ, DISCOVER_POKES=""), \
+                    patch.object(learn.subprocess, "run", side_effect=replay), \
+                    self.assertRaisesRegex(SystemExit, "Native execution not confirmed"):
+                learn.measure(out, "fixture.rom", "10", verify=[{(1, 0x8100)}, set()])
+
     def test_persistent_target_sets_keep_banks_and_roms_separate(self):
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder)

@@ -12,7 +12,7 @@ fi
 HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/ramext.sh"
 mkdir -p "$OUT"
-NES2MSX_OUT="$(cd "$OUT" && pwd)" NES2MSX_SECS="$SECS" "$OPENMSX" -machine Panasonic_FS-A1GT \
+NES2MSX_OUT="$(cd "$OUT" && pwd)" NES2MSX_SECS="$SECS" "$OPENMSX" -machine "${MACHINE:-Panasonic_FS-A1GT}" \
     -ext gfx9000 -carta "$ROM" -romtype ASCII16 $RAMEXT -script "$HERE/run.tcl" > "$OUT/omsx.log" 2>&1 &
 PID=$!
 i=0

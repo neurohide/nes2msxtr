@@ -20,7 +20,10 @@ def cartridge():
     put(0xfffa, "00 c1 00 c0 00 c1")
     put(0x0100, "e8 a9 42 85 20 8a 85 21 e0 02 d0 03 4c 30 c0 6c 10 00")
     put(0xc030, "a9 01 8d 00 ff 6c 10 00")
-    put(0x4100, "a5 20 85 22 a9 37 85 23 e8 86 24 90 04 a9 55 85 25 4c 11 81")
+    # Warm up, compile, then hit the same slot. The next loop exercises
+    # both index registers and preserves carry across a cache hit.
+    put(0x4100, "a5 20 85 22 a9 37 85 23 e8 86 24 90 04 a9 55 85 25 e0 05 d0 eb 4c 20 81")
+    put(0x4120, "a6 20 a4 23 84 26 86 27 90 03 4c 20 81 00")
     return b"NES\x1a" + bytes([4, 0, 0x20]) + bytes(9) + prg
 
 
@@ -33,12 +36,14 @@ class JitTest(unittest.TestCase):
 
 def verify(folder):
     ram = (folder / "msx_ram.bin").read_bytes()
-    if ram[0x20:0x26] != bytes.fromhex("42 02 42 37 03 55"):
-        raise AssertionError(f"JIT register, carry or bank mismatch: {ram[32:38].hex()}")
+    if ram[0x20:0x28] != bytes.fromhex("42 02 42 37 05 55 37 42"):
+        raise AssertionError(f"JIT register, carry or bank mismatch: {ram[32:40].hex()}")
     # Tag, LDA $20, STA $22. Check generated Z80 bytes in mapper RAM
     # so a silent interpreter-only execution cannot pass this test.
     if bytes.fromhex("81 00 01 00 3a 20 c0 57 32 22 c0 00") not in (folder / "mapper_ram.bin").read_bytes():
         raise AssertionError("Missing compiled bank 1 block")
+    if bytes.fromhex("81 20 01 00 21 20 c0 4e 51 21 23 c0 5e 53 21 26 c0 73 21 27 c0 71 fd 21 28 81") not in (folder / "mapper_ram.bin").read_bytes():
+        raise AssertionError("Missing compiled index-register block")
 
 
 if __name__ == "__main__":

@@ -11,5 +11,5 @@ export NES2MSX_OUT="$(cd "$OUT" && pwd)" NES2MSX_ROM="$(cd "$(dirname "$ROM")" &
 export NES2MSX_CRASH="$(lbl crash)" NES2MSX_BADADDR="$(lbl bad_addr)" NES2MSX_CURBANK="$(lbl cur_bank)" NES2MSX_BADBANK="$(lbl bad_bank)"
 export NES2MSX_MISS="$(lbl dj_miss)" NES2MSX_HIT2="$(lbl dj_hit2)" NES2MSX_NOP="$(lbl io_nop)" NES2MSX_DJKEY="$(lbl dj_key)"
 export NES2MSX_REPLAY="$(cd "$(dirname "$REPLAY")" && pwd)/$(basename "$REPLAY")"
-"$OPENMSX" -machine Panasonic_FS-A1GT -ext gfx9000 -carta "$ROM" -romtype ASCII16 $RAMEXT \
+"$OPENMSX" -machine "${MACHINE:-Panasonic_FS-A1GT}" -ext gfx9000 -carta "$ROM" -romtype ASCII16 $RAMEXT \
     -script "$HERE/softmiss.tcl" 2>&1 | grep -E '^softmiss|rror'

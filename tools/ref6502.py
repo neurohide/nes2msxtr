@@ -24,6 +24,9 @@ class NES:
         self.mapper = mapper = mapper_id(rom)
         self.chr8 = self.page = 0
         self.ux, self.mmc3 = mapper == 2, mapper == 4
+        self.mmc1 = mapper == 1
+        self.m1_shift, self.m1_n, self.m1_ctl, self.m1_prg = 0, 0, 0x0C, 0
+        self.wram = bytearray(0x2000)
         self.bank = 0
         self.sel, self.regs = 0, [0, 2, 4, 5, 6, 7, 0, 1]
         self.latch = self.cnt = self.reload = self.irq_en = self.mask = 0
@@ -38,6 +41,14 @@ class NES:
         self.ctrl = self.w = self.vaddr = self.buf = 0
 
     def prg_rd(self, a):
+        if self.mmc1:
+            n, mode = len(self.prg) // 0x4000, (self.m1_ctl >> 2) & 3
+            if mode < 2:
+                return self.prg[((self.m1_prg & 0x1E) % n) * 0x4000 + (a - 0x8000)]
+            b = (self.m1_prg & 0x0F) % n
+            if mode == 3: sl = b if a < 0xC000 else n - 1
+            else: sl = 0 if a < 0xC000 else b
+            return self.prg[sl * 0x4000 + (a & 0x3FFF)]
         if self.mapper in (7, 11): return self.prg[self.bank * 0x8000 + (a & 0x7FFF)]
         if self.mmc3:
             n, sl = len(self.prg) // 0x2000, (a >> 13) & 3
@@ -73,6 +84,7 @@ class NES:
     def rd(self, a):
         if a < 0x2000: return self.ram[a & 0x7FF]
         if a >= 0x8000: return self.prg_rd(a)
+        if 0x6000 <= a < 0x8000: return self.wram[a & 0x1FFF]
         if a & 0xE007 == 0x2002:
             v = 0x80 | (0x40 if self.s0 else 0)
             self.s0 = 1
@@ -91,6 +103,16 @@ class NES:
 
     def wr(self, a, v):
         if a < 0x2000: self.ram[a & 0x7FF] = v
+        elif 0x6000 <= a < 0x8000: self.wram[a & 0x1FFF] = v
+        elif a >= 0x8000 and self.mmc1:
+            if v & 0x80: self.m1_shift, self.m1_n, self.m1_ctl = 0, 0, self.m1_ctl | 0x0C
+            else:
+                self.m1_shift |= (v & 1) << self.m1_n; self.m1_n += 1
+                if self.m1_n == 5:
+                    reg, val = (a >> 13) & 3, self.m1_shift
+                    self.m1_shift = self.m1_n = 0
+                    if reg == 0: self.m1_ctl = val; self.vmirror = 0 if val & 3 == 3 else 1
+                    elif reg == 3: self.m1_prg = val
         elif a >= 0x8000 and self.mmc3:
             r = a & 0xE001
             if r == 0x8000: self.sel = v

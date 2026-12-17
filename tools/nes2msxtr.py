@@ -91,7 +91,7 @@ class Translator:
         self.multi = multibank
         self.wram = wram                # PRG RAM at $6000-$7FFF
         self.warn = list(P.warnings)
-        self.recovered = set()
+        self.recovered = set(P.data_paths)
         self.v_used = any(d[1] in ("BVC", "BVS") for d in P.code.values())
         self.engine_body = set()
         for e in P.engines | P.inline:
@@ -823,7 +823,7 @@ def plan_clones(banks, cap, profile=None):
         if not added and not only_hot: break
     return clones
 
-def emit_banks(banks, multi, cap=None, profile=None, indirect=()):
+def emit_banks(banks, multi, cap=None, profile=None, indirect=(), probes=()):
     bank_of = {a: i for i, b in enumerate(banks) for a, _, _ in b}
     order = [it for b in banks for it in b]
     idx = {it[0]: i for i, it in enumerate(order)}
@@ -847,6 +847,8 @@ def emit_banks(banks, multi, cap=None, profile=None, indirect=()):
         def emit(label, lines, site):
             nonlocal nstub, stubs, out
             out.append(f"{label}:")
+            if site in probes:
+                out.append(f"probe_{bi}_{site:x}:")
             for x in lines:
                 if isinstance(x, str):
                     if site in indirect and x in ("jp dyn_jump", "call dyn_call"):
@@ -1084,6 +1086,9 @@ for _op, _mode in zip((0x83, 0x87, 0x8F, 0x97), ("izx", "zp", "abs", "zpy")):
 # Z80 opcode and trailing flag-result update, indexed by NES opcode.
 # The runtime inserts the operand for immediate and zero-page forms.
 JIT_OPS = {
+    # LD HL,NES_RAM+zp then LD r,(HL) or LD (HL),r.
+    0xa6: (0x21, 0x4e), 0xa4: (0x21, 0x5e),  # LDX/LDY zp
+    0x86: (0x21, 0x71), 0x84: (0x21, 0x73),  # STX/STY zp
     0xa9: (0x3e, 0x57), 0xa2: (0x0e, 0x51), 0xa0: (0x1e, 0x53),  # LDA/LDX/LDY #
     0xa5: (0x3a, 0x57), 0x85: (0x32, 0x00),                       # LDA/STA zp
     0xe8: (0x0c, 0x51), 0xca: (0x0d, 0x51),                       # INX/DEX
@@ -1196,13 +1201,19 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True, 
         if len(banks) == 1 or multi: break
     profile = read_profile(os.path.join(out_dir, "profile.txt"))
     indirect = {a for a, d in P.code.items() if d[1:3] == ("JMP", "ind")}
-    files, bank_of, missing = emit_banks(banks, multi, cap, profile, indirect)
+    indirect.update(P.xbank)  # fixed-bank transfers resolved by the active mapper
+    files, bank_of, missing = emit_banks(banks, multi, cap, profile, indirect, set(candidates))
     # Only route diagnostics to the fallback report when the jump really
     # has an interpreter stub and its first opcode can actually execute.
     handled = set()
     for t in missing:
         op = INTERP_OPS.get(P.rd(t)) if interp and P.mem.inrom(t) and P.mem.off(t) < len(prg) else None
-        if op and op[0] != "BRK":
+        # Code the game builds in RAM, or in PRG RAM, exists only at run time:
+        # the interpreter reads it through the NES bus, so nothing to trace.
+        if interp and (t < 0x2000 or (wram_banks > 0 and 0x6000 <= t < 0x8000)):
+            handled.add(t)
+            T.recovered.add(f"jump to ${t:04X} via interpreter (code built in {'RAM' if t < 0x2000 else 'PRG RAM'})")
+        elif op and op[0] != "BRK":
             handled.add(t)
             T.recovered.add(f"jump to ${t:04X} via interpreter ({op[0]})")
         else:
@@ -1448,9 +1459,10 @@ if __name__ == "__main__":
                     help="picture shown for 3 s at boot (256 wide, up to 212 high, 16-colour PNG; '' for none)")
     ap.add_argument("--no-interp", action="store_true",
                     help="no 6502 interpreter bank: a jump to an untraced address stops (discover.py uses this)")
-    ap.add_argument("--jit", action="store_true", help="cache short Z80 blocks in the interpreter bank")
+    ap.add_argument("--jit", action="store_true", help="(default) cache short Z80 blocks in the interpreter bank")
+    ap.add_argument("--no-jit", action="store_true", help="leave the interpreter without the block cache")
     ap.add_argument("--faithful", action="store_true",
                     help="keep JSR return addresses on the 6502 stack too (slower, exact; TSX games get it anyway)")
     a = ap.parse_args()
     FORCE_FAITHFUL = a.faithful
-    build(a.rom, a.out, a.crop, a.bank_kb, a.pad_kb, a.splash, not a.no_interp, jit=a.jit)
+    build(a.rom, a.out, a.crop, a.bank_kb, a.pad_kb, a.splash, not a.no_interp, jit=not (a.no_jit or a.no_interp))

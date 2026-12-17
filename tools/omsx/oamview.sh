@@ -7,5 +7,5 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 lbl() { grep "^$1:" "$OUT/game.lbl" | sed 's/.*\$/0x/'; }
 export NES2MSX_OUT="$(cd "$OUT" && pwd)" NES2MSX_ROM="$(cd "$(dirname "$ROM")" && pwd)/$(basename "$ROM")"
 export NES2MSX_CRASH="$(lbl crash)" NES2MSX_BADADDR="$(lbl bad_addr)" NES2MSX_CURBANK="$(lbl cur_bank)" NES2MSX_BADBANK="$(lbl bad_bank)"
-exec "$OPENMSX" -machine Panasonic_FS-A1GT -ext gfx9000 -carta "$ROM" -romtype ASCII16 $RAMEXT \
+exec "$OPENMSX" -machine "${MACHINE:-Panasonic_FS-A1GT}" -ext gfx9000 -carta "$ROM" -romtype ASCII16 $RAMEXT \
     -script "$HERE/view.tcl" -script "$HERE/oamdump.tcl"

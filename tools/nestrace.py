@@ -85,6 +85,7 @@ UNOFFICIAL = (0x1A, 0x3A, 0x5A, 0x7A, 0x80, 0x82, 0x89, 0x93, 0xC2, 0xDA, 0xE2, 
               0x04, 0x0C, 0x14, 0x34, 0x44, 0x54, 0x64, 0x74, 0xD4, 0xF4,
               0x63, 0x67, 0x6F, 0x73, 0x77, 0x7B, 0x7F)
 UNOFFICIAL_FLOW = (0x93, 0x9C)
+JAM = (0x02, 0x12, 0x22, 0x32, 0x42, 0x52, 0x62, 0x72, 0x92, 0xB2, 0xD2, 0xF2)
 for _c in (0x80, 0x82, 0x89, 0xC2, 0xE2): OPS[_c] = ("NOP", "imm")
 for _c in (0x1A, 0x3A, 0x5A, 0x7A, 0xDA, 0xFA): OPS[_c] = ("NOP", "imp")
 for _c in (0x1C, 0x3C, 0x5C, 0x7C, 0xDC, 0xFC): OPS[_c] = ("NOP", "abx")
@@ -645,6 +646,7 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
     def run(entries, joins):
         code, labels, calls, warns = {}, set(joins), set(), []
         P.blocked_entries = {}
+        P.data_paths = set()
         P.pointer_pairs = {}     # both starts already decoded, verify after stack analysis
         fallthrough = set()      # conflicts reached along a real instruction path
         P.inline_cont = {}
@@ -745,8 +747,18 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
                 d = decode(a) if rd(a) not in UNOFFICIAL or a in unoff or a in labels or a in entries \
                     or nop_lands(a) or nop_before_return(a) else None
                 if d is None:
-                    warns.append(f"invalid opcode ${rd(a):02X} at ${a:04X} (path from ${start:04X})"); break
+                    msg = f"invalid opcode ${rd(a):02X} at ${a:04X} (path from ${start:04X})"
+                    # A JAM halts the CPU: no game runs into one on purpose,
+                    # so the path ends in data. Noted, not a warning.
+                    if rd(a) in JAM: P.data_paths.add(msg + " (JAM: data, not code)")
+                    else: warns.append(msg)
+                    break
                 n, m, mode, arg = d
+                # Nothing executes from the PPU, APU or expansion registers
+                # ($2000-$5FFF): a JMP / JSR there means the path is data.
+                if m in ("JMP", "JSR") and mode == "abs" and 0x2000 <= arg < 0x6000:
+                    P.data_paths.add(f"{m} ${arg:04X} at ${a:04X} (path from ${start:04X}) (data, not code)")
+                    break
                 # LDA #0 / .byte $2C / LDA #1: a BIT (or a 2-byte NOP) whose
                 # operand is the next instruction, used to skip it. Kept as
                 # code; skips are collected below and the translator jumps

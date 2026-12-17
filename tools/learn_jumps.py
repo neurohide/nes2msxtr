@@ -50,7 +50,7 @@ def write_sites(out, labels):
 
 
 def save_edges(out, signature, runs):
-    """Keep observed JMP (indirect) target sets separate from verified entries."""
+    """Keep observed indirect and banked transfers separate from verified entries."""
     path = out / f"jumps.{signature}.csv"
     counts = Counter()
     if path.exists():
@@ -68,11 +68,11 @@ def save_edges(out, signature, runs):
         writer.writerow(("bank", "site", "target_bank", "target", "hits"))
         for key in sorted(counts):
             writer.writerow([*(f"{v:x}" for v in key), counts[key]])
-    print(f"{len(counts)} observed indirect jump edges in {path}")
+    print(f"{len(counts)} observed jump edges in {path}")
     return observed
 
 
-def measure(out, name, seconds):
+def measure(out, name, seconds, verify=None):
     labels = dict(re.findall(r"^(\w+):\s+equ \$([0-9a-fA-F]+)",
                              (out / "game.lbl").read_text(), re.M))
     hooks = " ".join(str(int(labels[k], 16)) for k in ("dj_miss", "dj_key", "crash"))
@@ -80,6 +80,8 @@ def measure(out, name, seconds):
     play = os.getenv("DISCOVER_PLAY") or "1"
     runs = [("0", ""), (play, "")]
     runs.extend((play, p) for p in os.getenv("DISCOVER_POKES", "").split(";") if p)
+    if verify is not None and len(verify) != len(runs):
+        sys.exit("Trial scenarios changed. Entries unchanged.")
     counts = []
     for i, (mode, poke) in enumerate(runs):
         folder = out / f".learn{i}"
@@ -88,17 +90,37 @@ def measure(out, name, seconds):
         previous = folder / "trial-misses.txt"
         if previous.exists(): previous.unlink()
         env = dict(os.environ, NES2MSX_LEARN=hooks, NES2MSX_PLAY=mode, NES2MSX_POKE=poke)
+        env.pop("NES2MSX_VERIFY", None)
+        pending = folder / "unverified.txt"
+        pending.unlink(missing_ok=True)
+        if verify and verify[i]:
+            keys = " ".join(f"{bank} {pc}" for bank, pc in sorted(verify[i]))
+            probes = []
+            for label, value in labels.items():
+                if label.startswith("probe_"):
+                    _, code_bank, encoded = label.split("_")
+                    address = int(encoded, 16)
+                    key = (max(0, (address >> 16) - 1), address & 0xffff)
+                    if key in verify[i]:
+                        probes.append(f"{int(value, 16)} {code_bank} {key[0]} {key[1]}")
+            env["NES2MSX_VERIFY"] = f"{{{keys}}} {{{' '.join(probes)}}}"
         if sites: env["NES2MSX_SITES"] = str(sites)
         subprocess.run([Path(__file__).parent / "omsx/run.sh", out / name, folder, seconds],
                        env=env, check=True)
         # A corrupt return can halt the CPU outside the runtime's crash
         # handler. The emulator still writes a complete-looking profile.
         emulator = folder / "omsx.log"
-        if emulator.exists() and "DI; HALT detected" in emulator.read_text(errors="replace"):
-            sys.exit(f"CPU hang reported by openMSX in {folder}. Entries unchanged.")
+        if emulator.exists():
+            log_text = emulator.read_text(errors="replace")
+            if "DI; HALT detected" in log_text:
+                sys.exit(f"CPU hang reported by openMSX in {folder}. Entries unchanged.")
+            if "invalid command name" in log_text:
+                sys.exit(f"Profiling command failed in {folder}. Entries unchanged.")
         lines = log.read_text().splitlines() if log.exists() else []
         if not lines or lines[-1] != "done 0":
             sys.exit(f"Runtime crash or incomplete profile in {folder}. Entries unchanged.")
+        if verify and verify[i] and (not pending.exists() or pending.read_text().strip()):
+            sys.exit(f"Native execution not confirmed in scenario {i}. Entries unchanged.")
         counts.append(Counter())
         for line in lines[:-1]:
             bank, pc, hits = map(int, line.split())
@@ -114,7 +136,7 @@ def main(rom, out, seconds="90"):
     splash = os.getenv("DISCOVER_SPLASH", "")
     nes2msxtr.FORCE_FAITHFUL = bool(os.getenv("DISCOVER_FAITHFUL"))
     unresolved = set() if os.getenv("LEARN_UNRESOLVED") == "1" else None
-    options = dict(splash=splash, jit=os.getenv("JIT") == "1")
+    options = dict(splash=splash, jit=os.getenv("JIT") != "0")
     mem, native, warnings = nes2msxtr.build(rom, out, 16, 32, unresolved=unresolved, **options)
     if unresolved is not None and not unresolved:
         print("No unresolved banked calls. Entries unchanged.")
@@ -126,20 +148,24 @@ def main(rom, out, seconds="90"):
     observed = save_edges(out, signature, len(before))
     hits = sum(before, Counter())
     print(f"{sum(hits.values())} misses across {len(hits)} bank/address pairs")
-    candidates = []
+    candidates, frequency = [], Counter()
     # Prefer actual dispatch destinations to internal interpreter loops.
     for bank, pc in sorted(hits, key=lambda k: (k not in observed, -hits[k])):
         if unresolved is not None and pc not in unresolved:
             continue
         address = target(mem, bank, pc)
-        if address is not None and address not in native and address not in existing and address not in candidates:
-            candidates.append(address)
-            if len(candidates) == 32: break
+        if address is not None and address not in native and address not in existing:
+            frequency[address] += hits[bank, pc]
+            if address not in candidates and len(candidates) < 32:
+                candidates.append(address)
     if not candidates:
         print("No eligible PRG targets. Entries unchanged.")
         return
-    with tempfile.TemporaryDirectory(dir=out) as folder:
-        trial = Path(folder)
+    def validate(batch):
+        with tempfile.TemporaryDirectory(dir=out) as folder:
+            check_trial(Path(folder), batch)
+
+    def check_trial(trial, candidates):
         if (out / "profile.txt").exists():
             shutil.copy(out / "profile.txt", trial)
         _, lookup, issues = nes2msxtr.build(rom, trial, 16, 32, candidates=candidates, **options)
@@ -147,13 +173,36 @@ def main(rom, out, seconds="90"):
             sys.exit("New warnings or missing native targets in trial build. Entries unchanged.")
         if unresolved is not None and not warnings - issues:
             sys.exit("No warnings resolved. Entries unchanged.")
-        after = measure(trial, name, seconds)
+        # A lower miss count can also mean the replay never reached the scene.
+        # Demand native execution in the same bank in each affected run.
+        verify = [{(b, pc) for b, pc in run if target(mem, b, pc) in candidates}
+                  for run in before]
+        after = measure(trial, name, seconds, verify=verify)
         for i, (first, last) in enumerate(zip(before, after)):
-            shutil.copy(trial / f".learn{i}/misses.txt", out / f".learn{i}/trial-misses.txt")
             print(f"Interpreter misses {sum(first.values())} -> {sum(last.values())}")
             if sum(last.values()) > sum(first.values()) or any(
                     target(mem, b, pc) in candidates for b, pc in last):
                 sys.exit("Misses increased or a promoted target still missed. Entries unchanged.")
+        for i in range(len(before)):
+            shutil.copy(trial / f".learn{i}/misses.txt", out / f".learn{i}/trial-misses.txt")
+
+    try:
+        validate(candidates)
+    except SystemExit as error:
+        if len(candidates) < 2: raise
+        # One bad target (data, or code the translator misreads) must not
+        # discard the rest: test the busiest ones alone, keep those that pass.
+        good = []
+        for address in sorted(candidates, key=frequency.get, reverse=True)[:8]:
+            try:
+                validate([address])
+                good.append(address)
+            except SystemExit as single:
+                print(f"{single} Dropped {entry(address)}.")
+        if not good: raise error
+        candidates = good
+        print(f"{error} Keeping {', '.join(entry(a) for a in good)}.")
+        if len(good) > 1: validate(candidates)
     if (path.read_bytes() if path.exists() else b"") != original:
         sys.exit("Entry file changed during profiling. Retry with the updated entries.")
     with path.open("ab") as f:

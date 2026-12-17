@@ -259,7 +259,7 @@ public partial class MainWindow : Window
         int done = 0, failed = 0;
         try
         {
-            Log(jit ? "Runtime JIT enabled for this batch (experimental)" : "Runtime JIT disabled for this batch");
+            Log(jit ? "Runtime JIT enabled for this batch" : "Runtime JIT disabled for this batch");
             foreach (var r in todo)
             {
                 Log($"==== {r.Name}  sha1 {r.Sha1}");
@@ -305,7 +305,7 @@ public partial class MainWindow : Window
         Ui(() => r.Status = "build");
         var build = new List<string> { Path.Combine("tools", "nes2msxtr.py"), r.Path, outDir };
         if (FaithfulChk.IsChecked == true) build.Add("--faithful");
-        if (jit) build.Add("--jit");
+        if (!jit) build.Add("--no-jit");
         var rc2 = await Py(build);
         var built = Path.Combine(outDir, r.Name + ".rom");
         if (rc2 != 0 || !File.Exists(built)) { Log($"conversion failed (exit {rc2})"); return false; }

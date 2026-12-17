@@ -936,8 +936,13 @@ endif
 rj_bad: ld a, h
         and 7
         ld h, a
+if INTERP
+        pop af                  ; anything else: the interpreter runs the RAM code
+        jp dyn_call
+else
         ld (bad_addr), hl
         jp crash
+endif
 
 ; JMP (ind) with a runtime target: HL = NES address.
 dyn_jump:

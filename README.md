@@ -92,16 +92,18 @@ It skips the candidate if another switchable bank also looks plausible.
 The native lookup still uses the active bank at runtime. This analysis
 can find code in scenes that scripted play never visits.
 
-### Experimental runtime JIT
+### Runtime JIT
 
-Select **Runtime JIT** in the app, run `make jit ROM=mygame` for a separate
-build in `build/mygame/jit/`, or pass `--jit` to the converter. The cache
-uses 4 KiB inside the interpreter bank. It adds no mapper segments and
-starts empty on boot. Leave it off for the standard interpreter.
+The JIT is on by default. Clear **Runtime JIT** in the app or pass `--no-jit`
+to the converter for the plain interpreter; `make jit ROM=mygame` builds a
+separate copy in `build/mygame/jit/`. The cache uses 4 KiB inside the
+interpreter bank. It adds no mapper segments and starts empty on boot.
 
-On a native lookup miss, the turboR can translate up to five consecutive
-instructions to Z80. Supported forms include immediate loads, zero-page
-LDA and STA, register transfers and X/Y increments and decrements.
+On the first visit to a ROM address the interpreter records the address
+and bank tags. A repeat visit to the same cache slot with matching tags
+compiles a block into a 20-byte Z80 code area. Up to eight short operations
+fit. Supported forms include immediate loads, zero-page loads and stores
+for A, X and Y, register transfers and X/Y increments and decrements.
 The first unsupported instruction resumes in the interpreter. The cache
 checks the NES address and PRG bank registers, skips RAM, interrupt
 handlers and slot boundaries, and holds 128 blocks. Compilation and cache
@@ -117,17 +119,21 @@ profile-guided recompilation. The MSX runs the new Z80 code on the next boot.
 
 The trial must preserve existing native targets, add no build warnings,
 and finish each run without a detected crash, an increase in misses, or
-another miss at a promoted target. On success the tool appends the targets
+another miss at a promoted target. Each scenario must execute the promoted
+native code in the original PRG bank wherever it previously missed.
+Trial breakpoints also cover cloned routines. If a group fails validation,
+the learner retries the most frequent eligible target alone with the same
+checks. On success the tool appends the targets
 to the ROM's SHA1 entry file and rebuilds. Compare `misses.txt` and
 `trial-misses.txt` in each `.learn<N>/` build subfolder. Each data row
 contains the decimal bank, address and hit count.
 
-For indirect JMPs, `jumps.<ROM-SHA1>.csv` in the build folder groups each
+For indirect JMPs and dynamic banked calls and jumps, `jumps.<ROM-SHA1>.csv` in the build folder groups each
 source bank and address with its observed destinations and hit counts.
 Banks and addresses use hexadecimal, with `-1` for the fixed window.
 Counts accumulate across completed baseline runs. These are observed
 target sets, which may omit unvisited cases. The learner prioritizes
-observed indirect targets over internal interpreter loops. Use
+observed transfer targets over internal interpreter loops. Use
 `make learn ROM=mygame JIT=1` to try the cache during learning.
 
 To retry only calls whose PRG bank the tracer could not determine, use
