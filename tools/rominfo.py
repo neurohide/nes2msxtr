@@ -32,13 +32,18 @@ def read_cartridge(rom):
     mapper = nestrace.mapper_id(rom)
     kind = nestrace.MAPPERS.get(mapper)
     if kind is None: sys.exit(f"mapper {mapper} not supported")
-    full = mapper in (7, 11)
-    ux, mmc3 = mapper in (1, 2, 4, 7, 11), mapper == 4
+    if mapper == 144: mapper = 11     # Color Dreams; kind keeps the bus-conflict variant
+    full = mapper in (7, 11, 66, 79)
+    ux, mmc3 = mapper in (1, 2, 4, 7, 11, 66, 79), mapper == 4
     prg_n, chr_n = rom[4], rom[5]
     if mapper in (0, 2, 7) and chr_n > 1: sys.exit(f"mapper {mapper} does not switch CHR banks")
     if mapper == 3 and chr_n > 32: sys.exit("CNROM supports up to 256K CHR")
     if mapper == 7 and prg_n > 16: sys.exit("AxROM supports up to 256K PRG")
     if mapper == 11 and (prg_n > 8 or chr_n > 16): sys.exit("Color Dreams supports up to 128K PRG and 128K CHR")
+    if mapper == 66 and (prg_n not in (4, 8) or chr_n not in (2, 4)):
+        sys.exit("GxROM supports 64K/128K PRG and 16K/32K CHR")
+    if mapper == 79 and (prg_n not in (2, 4) or not 1 <= chr_n <= 8):
+        sys.exit("NINA-03/06 supports 32K/64K PRG and up to 64K CHR ROM")
     if kind == "mmc1" and chr_n > 16: sys.exit("MMC1 with more than 128K CHR is not supported")
     if kind == "mmc1" and prg_n > 16: sys.exit("MMC1 with more than 256K PRG (SUROM) not supported")
     if ux and (prg_n < 2 or prg_n & (prg_n - 1)): sys.exit(f"{kind} with {prg_n} PRG banks not supported")
@@ -47,14 +52,14 @@ def read_cartridge(rom):
     chr_ram = chr_n == 0
     mmc3_chr = mmc3 and not chr_ram         # CHR ROM switched in 1K / 2K pieces
     mmc1_chr = kind == "mmc1" and chr_n > 1  # CHR ROM switched in 4K / 8K pieces
-    chr8 = mapper in (3, 11) and chr_n > 1
+    chr8 = mapper in (3, 11, 66, 79) and chr_n > 1
     chr_rom_switched = mmc3_chr or mmc1_chr or chr8
     trainer = 512 if rom[6] & 4 else 0
     prg_off = 16 + trainer
     prg = rom[prg_off: prg_off + prg_n * 0x4000]
     chr_off = prg_off + prg_n * 0x4000
     chr_rom = rom[chr_off: chr_off + chr_n * 0x2000]
-    if mapper in (3, 7, 11) and (len(prg) != prg_n * 0x4000 or len(chr_rom) != chr_n * 0x2000):
+    if mapper in (3, 7, 11, 66, 79) and (len(prg) != prg_n * 0x4000 or len(chr_rom) != chr_n * 0x2000):
         sys.exit("truncated PRG or CHR data")
     chr_ = bytes(0x2000) if chr_ram or chr_rom_switched else chr_rom[:0x2000]
     if len(chr_) < 0x2000:

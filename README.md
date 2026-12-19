@@ -163,1170 +163,1119 @@ need separate investigation.
 *Screenshots show tested builds running in openMSX on a Panasonic FS-A1GT
 (R800) with a GFX9000.*
 
-### Tested and supported ROMs
-
-Hashes below are SHA-1 checksums of the complete `.nes` ROM images. Each
-tested image has matching jump-target entries in [`entries/`](entries/).
-
-**Double Dragon II – The Revenge (USA, Rev 1)** uses mapper 4 (MMC3).
-With the [20 recorded jump targets](entries/entries.457bf2438e11aa86947e5911c24f7075a9eceaeb.txt),
-it converts without warnings. Two 100-second discovery runs in openMSX
-found no unknown jump targets. Full gameplay remains unverified.
-
-| Game | SHA-1 (whole ROM) |
-|---|---|
-| Banana Dash Demo | `581be5540c4765a6275f44c8d791eedd26563f9e` |
-| Bubble Bobble | `b220cb06a7e23c55a982fd75b32554d0bf511b7b` |
-| Castlevania | `4e3ef47de86a941c37359bb3acfa5542a0fa7876` |
-| Contra | `c9ea66bb7cb30ad5343f1721b1d4d3219859319b` |
-| Donkey Kong Jr. | `25351a86888fb964f0ba57294e6ce64fa63b227c` |
-| Double Dragon II – The Revenge (USA, Rev 1) | `457bf2438e11aa86947e5911c24f7075a9eceaeb` |
-| DuckTales | `e2004d265e44e851f3c6053314af62a05fc4a595` |
-| Excitebike | `8e807f8aa465891affc51939687009b36943aade` |
-| Felix the Cat | `37fa1b70e63eca4f81681ffa7538e381d41020e4` |
-| Guardian Legend | `9b763c36f0fcfb983083ca7b2fad4550dacd8dcb` |
-| Gun.Smoke | `57daceeb93cb53c27661a02d8f8e8345b708b632` |
-| Jackal | `c0067eb00e9f1f82561e9a96a5c2b7e22cee806c` |
-| Kung Fu | `b36ece8fc8330c36716a7eb19874c31fc5f14287` |
-| Maniac Mansion | `a421c563742f5f33bcf922b065ad5ed3d969977a` |
-| Mega Man 2 | `54d53b46b961ba8b80ef57309bb0d78995d740a2` |
-| Ninja Gaiden III | `6958358c4a554bdc6d4f8571f83829989d0bb018` |
-| Pro Wrestling | `ac1a0ec1ae03355aa871657f309878bdb010b097` |
-| Rampage | `f4bcdb31b2280469b4761067d4a30c0ddbb031f0` |
-| Super Contra | `92fbbb836cc34ce16b80641b78d3a1254561cc48` |
-| Super Mario Bros. 2 | `0dde824764daba70217e6167d01f202fb1666cb0` |
-| Super Mario Bros. 3 | `a25d2dcbf6ec3634a84318bfe2cfe28d5331d815` |
-| Toki | `8b37754e3a6cb732269fc8fb7151ec9b16153f4c` |
-| Wacky Races | `b784f3f000574172ea78ed0ca5bcf18490cd7e3b` |
-| Zombie Nation | `ea63840b39029b57e249be2a83624d0b9dc94ea7` |
-
 ### Not distributed or not yet verified
 
 - **Not distributed:** Bubble Bobble, Contra, Double Dragon II, and Super
   Mario Bros. appear in screenshots, but their ROM images are not included.
-- **Unverified:** Games and ROM revisions not listed as supported above.
+- **Unverified:** Gameplay beyond the builds and screenshots described above.
 - **Unsupported:** Games that require unsupported mappers or mapper modes.
 
 ## Supported NES mappers
 
-nes2msxtr supports seven NES mapper IDs. Check the mapper and memory sizes
+nes2msxtr supports nine NES mapper IDs. Check the mapper and memory sizes
 in `report.txt` after translation. PRG holds program code and data. CHR holds
 the graphics patterns used for backgrounds and sprites.
 
 | Mapper | Name | PRG | CHR | Notes |
 |---|---|---|---|---|
 | 0 | NROM | 16K / 32K | 8K ROM or RAM | Sprite-0 split screens |
-| 1 | MMC1 | 16K banks at `$8000`, last one fixed (PRG mode 3), up to 256K | 8K RAM or up to 128K switched ROM | PRG RAM at `$6000` (up to 32K) |
+| 1 | MMC1 | PRG modes 0–3, up to 256K | 8K RAM or up to 128K switched ROM | PRG RAM at `$6000` (up to 32K) |
 | 2 | UxROM | 16K banks, the last one fixed | 8K RAM | |
 | 3 | CNROM | 16K / 32K fixed | 8K ROM banks, up to 256K | Low bits select CHR |
-| 4 | MMC3 | 8K banks at `$8000` / `$A000`, last 16K fixed (PRG mode 0) | 1K / 2K ROM banks, or 8K RAM | Scanline IRQ splits, `$A000` mirroring |
+| 4 | MMC3 | 8K banks at `$8000` / `$A000`, PRG modes 0 and 1 | 1K / 2K ROM banks, or 8K RAM | Scanline IRQ splits, `$A000` mirroring |
 | 7 | AxROM | 32K banks, up to 256K | 8K RAM | Bit 4 selects the single-screen nametable |
 | 11 | Color Dreams | 32K banks, up to 128K | 8K ROM banks, up to 128K | Low bits select PRG, high nibble selects CHR |
+| 66 | GxROM | 32K banks, 64K / 128K | 8K ROM banks, 16K / 32K | Bits 4–5 select PRG; bits 0–1 select CHR |
+| 79 | NINA-03/06 | 32K banks, 32K / 64K | 8K ROM banks, up to 64K | Odd `$41xx–$5Fxx` writes; bit 3 selects PRG and bits 0–2 select CHR |
 
 ### Compatibility and limits
 
-- **AxROM and Color Dreams** start in PRG bank 0. A bank switch replaces
-  the entire `$8000–$FFFF` window. Leave the interpreter enabled so it can
-  handle jumps the tracer could not predict.
-- **CNROM, AxROM and Color Dreams** assume the game avoids bus conflicts.
+- **AxROM, Color Dreams, GxROM and NINA-03/06** start in PRG bank 0. A bank
+  switch replaces the entire `$8000–$FFFF` window. Leave the interpreter
+  enabled so it can handle jumps the tracer could not predict.
+- **CNROM, AxROM, Color Dreams and GxROM** assume the game avoids bus conflicts.
 - **Legacy headers** marked `DiskDude!` or `DisNi0330` overwrite the upper
   mapper bits. The translator estimates the mapper from byte 6 and adds a
   warning to `report.txt`.
+MMC1 PRG modes 0–2 and MMC3 PRG mode 1 need the interpreter enabled after
+mapping-control writes. The build rejects `--no-interp` when it detects one
+of these modes.
 
-Other mapper IDs, MMC1 PRG modes 0–2, SUROM, MMC3 PRG mode 1, battery saves
-and DMC audio remain unsupported. See [technical details](docs/TECHNICAL.md).
+Other mapper IDs, SUROM, battery saves and DMC audio remain unsupported.
+Mapper 66 and 79 support is implemented but has not yet been validated against
+ROM gameplay.
+Code that runs from RAM is a known NES pattern; untranslated jumps there use
+the runtime interpreter when enabled. See the [NESdev game list](https://www.nesdev.org/wiki/List_of_games_that_run_code_from_outside_of_PRG-ROM)
+and [technical details](docs/TECHNICAL.md).
 
 ### Mapper test results
 
 <!-- batch-results:start -->
-**1,042 of 1,137 files built** across 1,133 distinct input hashes. 391 built without warnings, 651 built with warnings and 95 failed.
+**1,017 of 1,089 files built** across 1,089 distinct input hashes. 933 built without warnings, 84 built with warnings and 72 failed. Warnings are about I/O only; 771 builds also have no recorded limitation.
 
-Of the warning-free builds, 228 use runtime fallbacks. Counts include each diagnostic separately, so a jump and the opcode at its destination can appear together. Interpreter coverage of an entry instruction does not guarantee that the entire path will run.
+Of the warning-free builds, 830 use runtime fallbacks. Counts include each diagnostic separately, so a jump and the opcode at its destination can appear together. Interpreter coverage of an entry instruction does not guarantee that the entire path will run.
 
-Each successful conversion produced a nonempty ASCII16 cartridge and a complete report using the default translator settings and saved jump targets. Gameplay was not tested in this batch.
+Each successful conversion produced a nonempty ASCII16 cartridge and a complete report using the default translator settings and saved jump targets. Screenshots are snapshots, not proof of correct gameplay or of reaching every screen.
 
-| Mapper | Tested | Built | Warning-free | Failed |
-|---|---:|---:|---:|---:|
-| 0 · NROM | 114 | 110 | 74 | 4 |
-| 1 · MMC1 | 304 | 301 | 93 | 3 |
-| 2 · UxROM | 150 | 149 | 54 | 1 |
-| 3 · CNROM | 73 | 73 | 34 | 0 |
-| 4 · MMC3 | 318 | 318 | 98 | 0 |
-| 7 · AxROM | 55 | 53 | 18 | 2 |
-| 11 · Color Dreams | 40 | 38 | 20 | 2 |
-| Other | 83 | 0 | 0 | 83 |
+| Mapper | Tested | Built | Warning-free | No limitations | Failed |
+|---|---:|---:|---:|---:|---:|
+| 0 · NROM | 97 | 93 | 88 | 85 | 4 |
+| 1 · MMC1 | 300 | 297 | 274 | 227 | 3 |
+| 2 · UxROM | 142 | 141 | 128 | 112 | 1 |
+| 3 · CNROM | 71 | 71 | 61 | 58 | 0 |
+| 4 · MMC3 | 306 | 306 | 282 | 208 | 0 |
+| 7 · AxROM | 54 | 52 | 47 | 32 | 2 |
+| 11 · Color Dreams | 40 | 38 | 36 | 35 | 2 |
+| 66 · GXROM | 5 | 5 | 4 | 3 | 0 |
+| 79 · NINA | 14 | 14 | 13 | 11 | 0 |
+| Other | 60 | 0 | 0 | 0 | 60 |
 
 #### Successful conversions by folder
 
-Run `python3 tools/batch_check.py` to refresh these tables from your own `sourcerom/` folder. The command writes detailed results to `sourcerom/batch-summary.md` and CSV files alongside it. Temporary cartridges are discarded.
+Run `python3 tools/batch_check.py` to refresh these tables from your own `sourcerom/` folder. The command writes detailed results to `sourcerom/batch-summary.md` and CSV files alongside it. Use `--capture-dir build/batch-run` to retain cartridges and screenshots.
 
-<details><summary>Top level (47 built)</summary>
+<details><summary>Top level (3 built)</summary>
 
-| ROM file | Mapper | Warnings | Fallback diagnostics |
-|---|---:|---:|---:|
-| `bananadashdemo.nes` | 2 | 4 | 6 |
-| `BattleCity (Japan) (En).nes` | 0 | 1 | 6 |
-| `Bubble Bobble (USA).nes` | 1 | 7 | 15 |
-| `Castlevania (USA) (Rev 1).nes` | 2 | 0 | 9 |
-| `Circus Charlie (Japan) (En).nes` | 0 | 0 | 0 |
-| `contra.nes` | 2 | 0 | 0 |
-| `Dig Dug (Japan) (En).nes` | 0 | 2 | 7 |
-| `Donkey Kong (World) (Rev 1).nes` | 0 | 0 | 0 |
-| `Donkey Kong Jr. (World) (Rev 1).nes` | 0 | 1 | 1 |
-| `Double Dragon II - The Revenge (USA) (Rev 1).nes` | 4 | 0 | 6 |
-| `doubledragonii.nes` | 4 | 0 | 6 |
-| `DuckTales (USA).nes` | 2 | 0 | 14 |
-| `Excitebike (Japan, USA) (En).nes` | 0 | 0 | 2 |
-| `Felix the Cat (USA) (Hudson).nes` | 4 | 0 | 12 |
-| `Guardian Legend, The (USA).nes` | 2 | 4 | 72 |
-| `Gun.Smoke (USA).nes` | 2 | 1 | 2 |
-| `gunsmoke.nes` | 2 | 1 | 2 |
-| `Ice Climber (Japan) (En).nes` | 0 | 7 | 0 |
-| `Ivan 'Ironman' Stewart's Super Off Road (USA).nes` | 7 | 0 | 0 |
-| `Jackal (USA).nes` | 2 | 0 | 0 |
-| `Kero Kero Keroppi no Daibouken (Japan).nes` | 3 | 0 | 100 |
-| `Kung Fu (Japan, USA) (En).nes` | 0 | 0 | 0 |
-| `Legend of Kage, The (USA).nes` | 3 | 3 | 2 |
-| `Lemmings (USA).nes` | 1 | 1 | 83 |
-| `Maniac Mansion (USA).nes` | 1 | 5 | 2 |
-| `Mappy (Japan) (En).nes` | 0 | 0 | 5 |
-| `Mario Bros. (Europe) (PAL-MC-0, Classic Series).nes` | 0 | 0 | 0 |
-| `Mega Man 2 (USA).nes` | 1 | 1 | 311 |
-| `Mickey Mouse III - Yume Fuusen (Japan).nes` | 4 | 7 | 21 |
-| `Ms. Pac-Man (USA) (Tengen) (Unl).nes` | 0 | 0 | 0 |
-| `Ninja Gaiden III - The Ancient Ship of Doom (USA).nes` | 4 | 1 | 29 |
-| `nova.nes` | 1 | 10 | 25 |
-| `Pinball (Japan, USA) (En).nes` | 0 | 1 | 3 |
-| `Popeye (World) (Rev 1).nes` | 0 | 0 | 0 |
-| `Pro Wrestling (USA).nes` | 2 | 0 | 2 |
-| `Rampage (USA).nes` | 4 | 1 | 19 |
-| `Road Fighter (Japan) (En).nes` | 0 | 0 | 0 |
-| `Super Contra (Japan).nes` | 4 | 2 | 8 |
-| `Super Mario Bros. (World).nes` | 0 | 0 | 0 |
-| `Super Mario Bros. 2 (USA) (Rev 1).nes` | 4 | 7 | 2 |
-| `Super Mario Bros. 3 (USA) (Rev 1).nes` | 4 | 10 | 66 |
-| `supermariobros.nes` | 0 | 0 | 0 |
-| `supermariobrosita.nes` | 0 | 0 | 0 |
-| `Toki (USA).nes` | 4 | 1 | 11 |
-| `Wacky Races (USA).nes` | 4 | 2 | 20 |
-| `Yie Ar Kung-Fu (Japan) (En) (Rev 1.4).nes` | 0 | 2 | 0 |
-| `Zombie Nation (USA).nes` | 4 | 2 | 63 |
+<table><thead><tr><th>ROM file</th><th>Mapper</th><th>Warnings</th><th>Limitations</th><th>Fallback diagnostics</th><th>Screen</th><th>Intro check</th><th>SHA1</th></tr></thead><tbody>
+<tr style="background-color:#fff2cc"><td><code>bananadashdemo.nes</code></td><td>2</td><td>1</td><td>0</td><td>9</td><td><a href="build/batch-skip/bananadashdemo.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.07, review)</td><td><code>581be5540c4765a6275f44c8d791eedd26563f9e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>nova.nes</code></td><td>1</td><td>0</td><td>6</td><td>32</td><td><a href="build/batch-skip/nova.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.55)</td><td><code>b6b07ee76492ed475f39167c89b342353f999231</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>supermariobrosita.nes</code></td><td>0</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/supermariobrosita.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.39)</td><td><code>8fdf5bb35ab379e126e415886026ad5a0bbac29b</code></td></tr>
+</tbody></table>
 
 </details>
 
-<details><summary>Europe (183 built)</summary>
+<details><summary>Europe (184 built)</summary>
 
-| ROM file | Mapper | Warnings | Fallback diagnostics |
-|---|---:|---:|---:|
-| `3-in-1 (E) [!].nes` | 4 | 13 | 70 |
-| `Action in New York (E).nes` | 1 | 0 | 0 |
-| `Adventure Island Classic (E) [!].nes` | 3 | 0 | 24 |
-| `Adventures in the Magic Kingdom (E) [!].nes` | 1 | 0 | 6 |
-| `Adventures of Bayou Billy, The (E).nes` | 1 | 10 | 2 |
-| `Adventures of Rad Gravity, The (E).nes` | 1 | 0 | 2 |
-| `Airwolf (E).nes` | 1 | 8 | 3 |
-| `Aladdin (E) [!].nes` | 7 | 14 | 58 |
-| `Asterix (E).nes` | 2 | 0 | 4 |
-| `Aussie Rules Footy (E) [!].nes` | 1 | 1 | 0 |
-| `BadDudes Vs DragonNinja (E) [!].nes` | 4 | 2 | 103 |
-| `Balloon Fight (E).nes` | 0 | 0 | 0 |
-| `Batman (E).nes` | 4 | 0 | 6 |
-| `Battle of Olympus, The (E).nes` | 1 | 2 | 2 |
-| `Battletoads (E).nes` | 7 | 11 | 61 |
-| `Battletoads Double Dragon (E).nes` | 7 | 14 | 59 |
-| `Beauty and the Beast (E) [!].nes` | 4 | 0 | 0 |
-| `Bionic Commando (E).nes` | 1 | 0 | 6 |
-| `Blades of Steel (E).nes` | 2 | 6 | 2 |
-| `Blaster Master (E).nes` | 1 | 1 | 2 |
-| `Blue Shadow (E).nes` | 4 | 4 | 16 |
-| `Boulder Dash (E) [!].nes` | 1 | 0 | 24 |
-| `Boy and His Blob - Trouble on Blobolonia, A (E).nes` | 1 | 2 | 14 |
-| `Bram Stoker's Dracula (E).nes` | 4 | 0 | 3 |
-| `Bubble Bobble (E).nes` | 1 | 8 | 21 |
-| `Bucky O'Hare (E).nes` | 4 | 2 | 58 |
-| `Bugs Bunny Birthday Blowout, The (E) [!].nes` | 4 | 0 | 10 |
-| `California Games (E) [!].nes` | 2 | 0 | 2 |
-| `Castelian (E).nes` | 2 | 2 | 4 |
-| `Castlevania (E).nes` | 2 | 0 | 11 |
-| `Castlevania 2 - Simon's Quest (E).nes` | 1 | 2 | 14 |
-| `Caveman Ninja (E).nes` | 4 | 1 | 1 |
-| `Chip 'n Dale Rescue Rangers (E).nes` | 1 | 0 | 6 |
-| `Cobra Triangle (E).nes` | 7 | 3 | 4 |
-| `Corvette ZR-1 Challenge (E) [!].nes` | 1 | 0 | 4 |
-| `Crackout (E).nes` | 2 | 6 | 0 |
-| `Darkwing Duck (E).nes` | 1 | 0 | 6 |
-| `Defender of the Crown (E).nes` | 1 | 0 | 9 |
-| `Devil World (E) [!].nes` | 0 | 10 | 0 |
-| `Digger T. Rock - The Legend of the Lost City (E).nes` | 7 | 0 | 0 |
-| `Double Dragon (E).nes` | 1 | 0 | 8 |
-| `Double Dragon 3 - The Sacred Stones (E).nes` | 4 | 0 | 16 |
-| `Dr Mario (E).nes` | 1 | 2 | 10 |
-| `Dragon's Lair (E).nes` | 4 | 4 | 10 |
-| `Drop Zone (E).nes` | 3 | 0 | 0 |
-| `Duck Tales (E).nes` | 2 | 0 | 14 |
-| `Dynablaster (E).nes` | 1 | 2 | 14 |
-| `Elite (E).nes` | 1 | 0 | 0 |
-| `Excitebike (E).nes` | 0 | 0 | 2 |
-| `F-1 Sensation (E) [!].nes` | 4 | 7 | 87 |
-| `Faxanadu (E).nes` | 1 | 0 | 8 |
-| `Flintstones - The Rescue of Dino & Hoppy, The (E).nes` | 4 | 0 | 3 |
-| `Four Players Tennis (E) [!].nes` | 1 | 10 | 15 |
-| `Galaxy 5000 (E).nes` | 4 | 7 | 21 |
-| `Gargoyle's Quest 2 - The Demon Darkness (E).nes` | 4 | 0 | 15 |
-| `Gauntlet 2 (E).nes` | 4 | 0 | 13 |
-| `Ghosts'n Goblins (E).nes` | 2 | 3 | 7 |
-| `Goal! (E).nes` | 1 | 7 | 0 |
-| `Goal! Two (E).nes` | 4 | 2 | 22 |
-| `Godzilla - Monster of Monsters! (E).nes` | 1 | 0 | 40 |
-| `Golf (E).nes` | 0 | 0 | 0 |
-| `Goonies 2, The (E).nes` | 2 | 0 | 26 |
-| `Gradius (E).nes` | 3 | 3 | 4 |
-| `Gremlins 2 - The New Batch (E) [!].nes` | 4 | 0 | 2 |
-| `Gun Smoke (E).nes` | 2 | 1 | 2 |
-| `Hammerin' Harry (E) [!].nes` | 4 | 0 | 0 |
-| `Hook (E).nes` | 1 | 2 | 4 |
-| `Hudson's Adventure Island 2 (E).nes` | 4 | 3 | 31 |
-| `Hunt for Red October, The (E) [!].nes` | 4 | 3 | 2 |
-| `Ikari Warriors (E).nes` | 2 | 3 | 8 |
-| `International Cricket (E) [!].nes` | 1 | 2 | 0 |
-| `International Cricket (Prototype) (E).nes` | 1 | 2 | 0 |
-| `Ironsword - Wizards & Warriors 2 (E) [!].nes` | 7 | 1 | 14 |
-| `Isolated Warrior (E).nes` | 4 | 0 | 0 |
-| `Jack Nicklaus' Greatest 18 Holes of Champ. Golf (E).nes` | 2 | 0 | 0 |
-| `Jackie Chan's Action Kung Fu (E) [!].nes` | 4 | 0 | 1 |
-| `James Bond Jr (E).nes` | 4 | 0 | 8 |
-| `Jimmy Connor's Tennis (E).nes` | 2 | 0 | 1 |
-| `Jungle Book, The (E) [!].nes` | 4 | 0 | 11 |
-| `Kabuki - Quantum Fighter (E).nes` | 4 | 0 | 0 |
-| `Kick Off (E).nes` | 2 | 1 | 3 |
-| `Kickle Cubicle (E) [!].nes` | 4 | 4 | 33 |
-| `Kirby's Adventure (E).nes` | 4 | 1 | 18 |
-| `Konami Hyper Soccer (E).nes` | 2 | 0 | 6 |
-| `Krusty's Fun House (E).nes` | 4 | 2 | 12 |
-| `Legend of Prince Valiant, The (E).nes` | 1 | 0 | 1 |
-| `Lifeforce (E) [!].nes` | 2 | 8 | 21 |
-| `Lion King, The (E).nes` | 7 | 0 | 10 |
-| `Little Nemo - The Dream Master (E).nes` | 4 | 1 | 21 |
-| `Little Ninja Brothers (E).nes` | 4 | 8 | 45 |
-| `Low G Man (E).nes` | 4 | 4 | 19 |
-| `Lunar Pool (E).nes` | 0 | 4 | 17 |
-| `M82 Game Selectable Working Product Display (E).nes` | 0 | 3 | 9 |
-| `Mach Rider (E) [!].nes` | 0 | 2 | 3 |
-| `Maniac Mansion (E).nes` | 1 | 3 | 4 |
-| `Marble Madness (E).nes` | 7 | 1 | 34 |
-| `Mario & Yoshi (E) [!].nes` | 1 | 0 | 0 |
-| `McDonaldland (E) [!].nes` | 4 | 1 | 16 |
-| `Mega Man (E) [!].nes` | 2 | 0 | 2 |
-| `Mega Man 2 (E) [!].nes` | 1 | 1 | 313 |
-| `Mega Man 4 (E).nes` | 4 | 0 | 13 |
-| `Metal Gear (E) [!].nes` | 2 | 5 | 14 |
-| `Metroid (E) [!].nes` | 1 | 3 | 16 |
-| `Mission Impossible (E) [!].nes` | 4 | 1 | 1 |
-| `Monster in My Pocket (E).nes` | 4 | 0 | 0 |
-| `New Ghostbusters 2 (E) [!].nes` | 1 | 0 | 8 |
-| `New Zealand Story (E).nes` | 4 | 6 | 23 |
-| `Nintendo World Cup (E) (REV 3).nes` | 4 | 6 | 5 |
-| `Nintendo World Cup (E).nes` | 4 | 5 | 6 |
-| `Noah's Ark (E).nes` | 4 | 3 | 6 |
-| `Over Horizon (E) [!].nes` | 4 | 0 | 6 |
-| `Pac-Man (Namco) (E) [!].nes` | 0 | 0 | 0 |
-| `Parasol Stars - The Story of Bubble Bobble 3 (E) [!].nes` | 1 | 0 | 0 |
-| `Parodius (E).nes` | 4 | 1 | 50 |
-| `Pinball (E) [!].nes` | 0 | 1 | 3 |
-| `Pro Action Replay (E) [!].nes` | 0 | 7 | 0 |
-| `Probotector (E).nes` | 2 | 0 | 0 |
-| `Probotector 2 - Return of the Evil Forces (E).nes` | 4 | 3 | 6 |
-| `Rackets & Rivals (E) [!].nes` | 4 | 8 | 38 |
-| `Rad Racer (E).nes` | 1 | 1 | 2 |
-| `Rainbow Islands - The Story of Bubble Bobble 2 (E) [!].nes` | 1 | 3 | 24 |
-| `RC Pro-Am (E) (PRG 0).nes` | 7 | 9 | 0 |
-| `RC Pro-Am (E) (PRG 1).nes` | 1 | 10 | 0 |
-| `Rescue - The Embassy Mission (E) [!].nes` | 1 | 1 | 30 |
-| `Road Fighter (E) [!].nes` | 0 | 0 | 0 |
-| `Robocop (E) [!].nes` | 4 | 2 | 25 |
-| `Rod Land (E) [!].nes` | 2 | 8 | 24 |
-| `Rush'n Attack (E).nes` | 2 | 0 | 8 |
-| `Rygar (E) [!].nes` | 2 | 0 | 0 |
-| `Shadow Warriors (E).nes` | 1 | 0 | 0 |
-| `Shadow Warriors 2 (E) [!].nes` | 4 | 0 | 2 |
-| `Shadowgate (E) [!].nes` | 4 | 0 | 0 |
-| `Shatterhand (E) [!].nes` | 4 | 10 | 66 |
-| `Silent Service (E).nes` | 2 | 2 | 14 |
-| `Simpsons - Bart Vs the Space Mutants, The (E) [!].nes` | 1 | 2 | 2 |
-| `Skate or Die! (E) [!].nes` | 2 | 1 | 2 |
-| `Slalom (E).nes` | 0 | 0 | 0 |
-| `Smash TV (E) [!].nes` | 4 | 13 | 8 |
-| `Smurfs, The (E) [!].nes` | 2 | 0 | 0 |
-| `Snake Rattle'n Roll (E).nes` | 1 | 3 | 8 |
-| `Snake's Revenge (E) [!].nes` | 1 | 8 | 22 |
-| `Soccer (E) [!].nes` | 0 | 0 | 0 |
-| `Solar Jetman - Hunt for the Golden Warpship (E).nes` | 7 | 2 | 10 |
-| `Solomon's Key (E) [!].nes` | 3 | 1 | 0 |
-| `Solstice (E) [!].nes` | 7 | 7 | 59 |
-| `Spy Vs Spy (E) [!].nes` | 0 | 0 | 0 |
-| `Star Wars (E).nes` | 4 | 1 | 0 |
-| `Stealth ATF (E).nes` | 1 | 4 | 4 |
-| `Street Gangs (E).nes` | 4 | 3 | 49 |
-| `Super Mario Bros (E) [a1].nes` | 0 | 0 | 0 |
-| `Super Mario Bros (E).nes` | 0 | 0 | 0 |
-| `Super Mario Bros 2 (E) [!].nes` | 4 | 7 | 2 |
-| `Super Mario Bros 3 (E).nes` | 4 | 13 | 67 |
-| `Super Off-Road (E) [!].nes` | 7 | 0 | 3 |
-| `Super Spike V'Ball (E) [!].nes` | 4 | 0 | 10 |
-| `Super Turrican (E).nes` | 4 | 3 | 10 |
-| `Sword Master (E) [!].nes` | 4 | 4 | 25 |
-| `Swords and Serpents (E) [!].nes` | 2 | 0 | 9 |
-| `TaleSpin (E) [!].nes` | 1 | 0 | 11 |
-| `Tecmo World Wrestling (E).nes` | 1 | 6 | 20 |
-| `Teenage Mutant Hero Turtles (E).nes` | 1 | 5 | 12 |
-| `Teenage Mutant Hero Turtles 2 (E) [!].nes` | 4 | 3 | 50 |
-| `Tennis (E) [!].nes` | 0 | 0 | 0 |
-| `Terminator 2 - Judgement Day (E) [!].nes` | 4 | 0 | 13 |
-| `Tetris 2 (E).nes` | 4 | 6 | 28 |
-| `Tiger-Heli (E) [!].nes` | 3 | 3 | 8 |
-| `Time Lord (E).nes` | 7 | 17 | 11 |
-| `Top Gun (E) [!].nes` | 2 | 0 | 0 |
-| `Top Gun - The Second Mission (E).nes` | 4 | 0 | 0 |
-| `Totally Rad (E) [!].nes` | 4 | 0 | 0 |
-| `Track & Field 2 (E).nes` | 1 | 10 | 23 |
-| `Track & Field in Barcelona (E).nes` | 3 | 0 | 0 |
-| `Trojan (E).nes` | 2 | 0 | 12 |
-| `Trolls in Crazyland (E).nes` | 4 | 3 | 42 |
-| `Turbo Racing (E).nes` | 1 | 9 | 15 |
-| `Ufouria (E).nes` | 4 | 13 | 54 |
-| `Wizards & Warriors (E).nes` | 7 | 3 | 6 |
-| `Wrath of the Black Manta (E) [!].nes` | 1 | 3 | 10 |
-| `Wrestlemania Challenge (E) [!].nes` | 2 | 0 | 5 |
-| `WWF Steel Cage Challenge (E).nes` | 4 | 4 | 2 |
-| `Xevious (E).nes` | 0 | 2 | 7 |
-| `Zelda 2 - The Adventure of Link (E) (PRG 0).nes` | 1 | 2 | 5 |
-| `Zelda 2 - The Adventure of Link (E) (PRG 2).nes` | 1 | 3 | 5 |
-
-</details>
-
-<details><summary>USA (779 built)</summary>
-
-| ROM file | Mapper | Warnings | Fallback diagnostics |
-|---|---:|---:|---:|
-| `10-Yard Fight (U).nes` | 0 | 1 | 18 |
-| `1943 (U).nes` | 2 | 1 | 69 |
-| `3-D Battles of World Runner, The (U).nes` | 2 | 1 | 0 |
-| `720 (U).nes` | 1 | 2 | 26 |
-| `8 Eyes (U).nes` | 4 | 0 | 2 |
-| `Abadox (U).nes` | 1 | 0 | 3 |
-| `AD&D Dragon Strike (U) [a1].nes` | 4 | 3 | 12 |
-| `AD&D Dragon Strike (U).nes` | 4 | 3 | 12 |
-| `AD&D Heroes of the Lance (U).nes` | 1 | 8 | 41 |
-| `AD&D Hillsfar (U) [!].nes` | 1 | 4 | 19 |
-| `AD&D Pool of Radiance (U).nes` | 4 | 0 | 0 |
-| `Addams Family - Pugsley's Scavenger Hunt, The (U).nes` | 1 | 1 | 6 |
-| `Addams Family, The (U).nes` | 1 | 0 | 2 |
-| `Adventures in the Magic Kingdom (U).nes` | 1 | 1 | 6 |
-| `Adventures of Bayou Billy, The (U).nes` | 1 | 10 | 2 |
-| `Adventures of Captain Comic, The (U).nes` | 11 | 0 | 26 |
-| `Adventures of Dino Riki (U).nes` | 3 | 0 | 121 |
-| `Adventures of Lolo (U) [!].nes` | 1 | 5 | 14 |
-| `Adventures of Lolo 2 (U).nes` | 4 | 4 | 21 |
-| `Adventures of Lolo 3 (U).nes` | 1 | 6 | 8 |
-| `Adventures of Rad Gravity, The (U).nes` | 1 | 0 | 2 |
-| `Adventures of Rocky and Bullwinkle and Friends, The (U).nes` | 4 | 0 | 7 |
-| `Adventures of Tom Sawyer (U).nes` | 1 | 0 | 9 |
-| `Air Fortress (U).nes` | 1 | 3 | 4 |
-| `Airwolf (U).nes` | 1 | 8 | 3 |
-| `Al Unser Jr Turbo Racing (U) [a1].nes` | 1 | 5 | 15 |
-| `Al Unser Jr Turbo Racing (U) [a2].nes` | 1 | 5 | 15 |
-| `Al Unser Jr Turbo Racing (U).nes` | 1 | 5 | 15 |
-| `Alfred Chicken (U).nes` | 2 | 3 | 30 |
-| `Alien 3 (U).nes` | 4 | 1 | 4 |
-| `Alien Syndrome (U).nes` | 4 | 1 | 13 |
-| `All-Pro Basketball (U).nes` | 1 | 0 | 1 |
-| `Alpha Mission (U).nes` | 3 | 0 | 3 |
-| `Amagon (U) [a1].nes` | 2 | 1 | 1 |
-| `Amagon (U) [a2].nes` | 2 | 1 | 1 |
-| `Amagon (U).nes` | 2 | 1 | 1 |
-| `American Gladiators (U).nes` | 1 | 0 | 15 |
-| `Anticipation (U).nes` | 1 | 1 | 0 |
-| `Arch Rivals (U).nes` | 7 | 3 | 4 |
-| `Archon (U).nes` | 2 | 0 | 10 |
-| `Arkanoid (U).nes` | 3 | 1 | 0 |
-| `Arkista's Ring (U) [!].nes` | 3 | 1 | 2 |
-| `Astyanax (U) (Prototype).nes` | 4 | 0 | 0 |
-| `Astyanax (U).nes` | 4 | 0 | 0 |
-| `Athena (U) [a1].nes` | 2 | 1 | 15 |
-| `Athena (U).nes` | 2 | 1 | 15 |
-| `Athletic World (U).nes` | 3 | 0 | 1 |
-| `Attack of the Killer Tomatoes (U).nes` | 1 | 0 | 0 |
-| `Baby Boomer (U).nes` | 11 | 1 | 4 |
-| `Back to the Future (U).nes` | 3 | 0 | 0 |
-| `Back to the Future 2 & 3 (U).nes` | 1 | 2 | 27 |
-| `Bad Dudes (U).nes` | 4 | 2 | 103 |
-| `Bad News Baseball (U).nes` | 1 | 8 | 17 |
-| `Bad Street Brawler (U).nes` | 1 | 1 | 10 |
-| `Bandai Golf - Challenge Pebble Beach (U).nes` | 3 | 3 | 23 |
-| `Barbie (U) (Rev 3).nes` | 1 | 2 | 0 |
-| `Barbie (U) (Rev X).nes` | 1 | 2 | 0 |
-| `Bard's Tale - Tales of the Unknown, The (U) [!].nes` | 1 | 4 | 4 |
-| `Barker Bill's Trick Shooting (U).nes` | 1 | 4 | 0 |
-| `Base Wars (U) [a1].nes` | 4 | 0 | 8 |
-| `Base Wars (U).nes` | 4 | 0 | 8 |
-| `Baseball Simulator 1.000 (U).nes` | 1 | 18 | 60 |
-| `Baseball Stars (U).nes` | 1 | 14 | 35 |
-| `Baseball Stars 2 (U).nes` | 4 | 0 | 32 |
-| `Bases Loaded (U).nes` | 1 | 17 | 56 |
-| `Bases Loaded 2 (U).nes` | 1 | 0 | 3 |
-| `Bases Loaded 3 (U).nes` | 4 | 3 | 41 |
-| `Bases Loaded 4 (U).nes` | 4 | 6 | 54 |
-| `Batman (U) (Prototype).nes` | 4 | 0 | 4 |
-| `Batman (U).nes` | 4 | 0 | 4 |
-| `Batman Returns (U).nes` | 4 | 7 | 50 |
-| `Battle Chess (U).nes` | 1 | 2 | 24 |
-| `Battle of Olympus, The (U).nes` | 1 | 3 | 2 |
-| `Battle Tank (U).nes` | 3 | 0 | 10 |
-| `Battleship (U).nes` | 3 | 1 | 3 |
-| `Battletoads (U).nes` | 7 | 10 | 53 |
-| `Battletoads Double Dragon (U).nes` | 7 | 7 | 65 |
-| `Beetlejuice (U) [!].nes` | 7 | 3 | 2 |
-| `Best of the Best Championship Karate (U).nes` | 2 | 0 | 5 |
-| `Bible Adventures (U) (V1.2).nes` | 11 | 2 | 6 |
-| `Bible Adventures (U) (V1.3).nes` | 11 | 2 | 3 |
-| `Bible Buffet (U) (Ver 6.0).nes` | 11 | 0 | 39 |
-| `Big Bird's Hide and Speak (U).nes` | 1 | 2 | 30 |
-| `Bigfoot (U).nes` | 1 | 0 | 0 |
-| `Bill & Ted's Excellent Video Game Adventure (U).nes` | 1 | 0 | 0 |
-| `Bill Elliott's NASCAR Challenge (U).nes` | 4 | 2 | 5 |
-| `Bionic Commando (U).nes` | 1 | 0 | 6 |
-| `Black Bass USA, The (U).nes` | 2 | 2 | 12 |
-| `Blades of Steel (U).nes` | 2 | 3 | 2 |
-| `Blaster Master (U) (Prototype).nes` | 1 | 0 | 1 |
-| `Blaster Master (U).nes` | 1 | 1 | 1 |
-| `Blue Marlin, The (U).nes` | 4 | 4 | 25 |
-| `Blues Brothers, The (U).nes` | 2 | 0 | 0 |
-| `Bo Jackson Baseball (U).nes` | 4 | 16 | 84 |
-| `Bomberman (U).nes` | 0 | 0 | 1 |
-| `Bomberman 2 (U).nes` | 1 | 5 | 14 |
-| `Bonk's Adventure (U).nes` | 4 | 2 | 22 |
-| `Boulder Dash (U).nes` | 1 | 0 | 13 |
-| `Boy and His Blob - Trouble on Blobolonia, A (U).nes` | 1 | 2 | 14 |
-| `Bram Stoker's Dracula (U).nes` | 4 | 0 | 7 |
-| `Break Time (U).nes` | 1 | 1 | 6 |
-| `Breakthru (U).nes` | 1 | 0 | 87 |
-| `Bubble Bobble (U).nes` | 1 | 7 | 12 |
-| `Bubble Bobble Part 2 (U).nes` | 4 | 0 | 6 |
-| `Bucky O'Hare (U) [!].nes` | 4 | 2 | 44 |
-| `Bugs Bunny Birthday Bash (Prototype) (U).nes` | 4 | 0 | 8 |
-| `Bugs Bunny Birthday Blowout, The (U).nes` | 4 | 0 | 10 |
-| `Bugs Bunny Crazy Castle, The (U).nes` | 1 | 0 | 24 |
-| `Bugs Bunny Fun House (Prototype) (U).nes` | 1 | 0 | 30 |
-| `Bump'n'Jump (U).nes` | 3 | 0 | 12 |
-| `Burai Fighter (U).nes` | 4 | 7 | 4 |
-| `Burger Time (U) [!].nes` | 0 | 0 | 0 |
-| `Cabal (U) [a1].nes` | 7 | 18 | 0 |
-| `Cabal (U).nes` | 7 | 18 | 0 |
-| `Caesar's Palace (U).nes` | 7 | 14 | 11 |
-| `California Games (U) [a1].nes` | 2 | 4 | 6 |
-| `California Games (U).nes` | 2 | 4 | 6 |
-| `Captain America and the Avengers (U).nes` | 4 | 12 | 356 |
-| `Captain Planet and the Planeteers (U).nes` | 4 | 0 | 15 |
-| `Captain SkyHawk (U).nes` | 7 | 5 | 62 |
-| `Casino Kid (U).nes` | 2 | 33 | 50 |
-| `Casino Kid 2 (U).nes` | 2 | 28 | 64 |
-| `Castelian (U).nes` | 2 | 2 | 4 |
-| `Castle of Dragon (U).nes` | 2 | 1 | 21 |
-| `Castlequest (U).nes` | 3 | 17 | 77 |
-| `Castlevania (U) (PRG 0).nes` | 2 | 0 | 11 |
-| `Castlevania (U) (PRG 1).nes` | 2 | 0 | 9 |
-| `Castlevania 2 - Simon's Quest (U).nes` | 1 | 2 | 14 |
-| `Caveman Games (U).nes` | 1 | 3 | 13 |
-| `Challenge of the Dragon (U).nes` | 11 | 0 | 4 |
-| `Championship Bowling (U) [!].nes` | 3 | 1 | 15 |
-| `Championship Pool (U).nes` | 2 | 7 | 11 |
-| `Chessmaster, The (U).nes` | 1 | 5 | 22 |
-| `Chiller (U) [!].nes` | 11 | 2 | 0 |
-| `Chip 'n Dale Rescue Rangers (U) [!].nes` | 1 | 0 | 6 |
-| `Chip 'n Dale Rescue Rangers 2 (U).nes` | 1 | 5 | 24 |
-| `Chubby Cherub (U).nes` | 0 | 0 | 45 |
-| `Circus Caper (U).nes` | 1 | 19 | 12 |
-| `Circus Charlie.nes` | 0 | 0 | 0 |
-| `CIRCUS.NES` | 0 | 0 | 0 |
-| `City Connection (U).nes` | 3 | 1 | 0 |
-| `Clash At Demonhead (U) [a1].nes` | 1 | 1 | 10 |
-| `Clash At Demonhead (U).nes` | 1 | 1 | 10 |
-| `Classic Concentration (U).nes` | 7 | 19 | 32 |
-| `Cliffhanger (U).nes` | 4 | 1 | 6 |
-| `Cobra Command (U).nes` | 1 | 1 | 28 |
-| `Cobra Triangle (U).nes` | 7 | 3 | 4 |
-| `Code Name Viper (U).nes` | 4 | 0 | 0 |
-| `Color A Dinosaur (U).nes` | 2 | 0 | 3 |
-| `Commando (U).nes` | 2 | 1 | 4 |
-| `Conan (U).nes` | 2 | 1 | 13 |
-| `Conflict (U) [!].nes` | 1 | 4 | 25 |
-| `Conquest of the Crystal Palace (U).nes` | 4 | 7 | 37 |
-| `Contra (U).nes` | 2 | 0 | 0 |
-| `Contra Force (U).nes` | 4 | 6 | 39 |
-| `Cool World (U).nes` | 1 | 0 | 0 |
-| `Cowboy Kid (U).nes` | 4 | 4 | 55 |
-| `Crash'n The Boys Street Challenge (U).nes` | 4 | 3 | 18 |
-| `Crystal Mines (U).nes` | 11 | 0 | 39 |
-| `Crystalis (Prototype) (U) [a1].nes` | 4 | 1 | 79 |
-| `Crystalis (Prototype) (U).nes` | 4 | 1 | 79 |
-| `Crystalis (U) [a1].nes` | 4 | 1 | 73 |
-| `Crystalis (U) [a2].nes` | 4 | 2 | 73 |
-| `Crystalis (U).nes` | 4 | 1 | 73 |
-| `Cyberball (U).nes` | 4 | 2 | 43 |
-| `Cybernoid - The Fighting Machine (U).nes` | 3 | 2 | 0 |
-| `Dance Aerobics (U).nes` | 1 | 0 | 2 |
-| `Danny Sullivan's Indy Heat (U).nes` | 7 | 0 | 4 |
-| `Darkman (U).nes` | 1 | 2 | 0 |
-| `Darkwing Duck (U) (Prototype).nes` | 1 | 0 | 6 |
-| `Darkwing Duck (U).nes` | 1 | 0 | 6 |
-| `Dash Galaxy in the Alien Asylum (U).nes` | 3 | 0 | 0 |
-| `Day Dreamin' Davey (U).nes` | 1 | 1 | 2 |
-| `Days of Thunder (U).nes` | 4 | 2 | 0 |
-| `Deadly Towers (U).nes` | 7 | 1 | 6 |
-| `Death Race (U).nes` | 11 | 0 | 12 |
-| `Defender 2 (U).nes` | 0 | 3 | 0 |
-| `Defender of the Crown (U).nes` | 1 | 0 | 9 |
-| `Defenders of Dynatron City (U).nes` | 4 | 0 | 1 |
-| `Deja Vu (U).nes` | 4 | 0 | 2 |
-| `Demon Sword (U).nes` | 1 | 5 | 41 |
-| `Desert Commander (U).nes` | 1 | 4 | 66 |
-| `Destination Earthstar (U).nes` | 3 | 0 | 0 |
-| `Destiny of an Emperor (U).nes` | 1 | 0 | 13 |
-| `Dick Tracy (U).nes` | 2 | 0 | 0 |
-| `Die Hard (U).nes` | 1 | 0 | 3 |
-| `Dig Dug II (U) [!].nes` | 0 | 0 | 0 |
-| `Digger - The Legend of the Lost City (U).nes` | 7 | 0 | 0 |
-| `Dirty Harry (U).nes` | 4 | 6 | 62 |
-| `Donkey Kong Jr. Math (U).nes` | 0 | 0 | 8 |
-| `Double Dare (U).nes` | 7 | 1 | 2 |
-| `Double Dragon (U).nes` | 1 | 0 | 7 |
-| `Double Dragon 2 - The Revenge (U).nes` | 4 | 0 | 2 |
-| `Double Dragon 3 - The Sacred Stones (U).nes` | 4 | 0 | 16 |
-| `Double Dribble (U) (PRG 0).nes` | 2 | 2 | 13 |
-| `Double Dribble (U) (PRG 1) [!].nes` | 2 | 2 | 13 |
-| `Dr Chaos (U).nes` | 2 | 1 | 2 |
-| `Dr Jekyll and Mr Hyde (U).nes` | 1 | 11 | 29 |
-| `Drac's Night Out (Prototype) (U) [!].nes` | 1 | 3 | 11 |
-| `Dragon Fighter (U).nes` | 1 | 1 | 4 |
-| `Dragon Spirit - The New Legend (U).nes` | 4 | 0 | 2 |
-| `Dragon Warrior (U) (PRG 0).nes` | 1 | 1 | 2 |
-| `Dragon Warrior (U) (PRG 1).nes` | 1 | 1 | 2 |
-| `Dragon Warrior 2 (U).nes` | 1 | 5 | 26 |
-| `Dragon's Lair (U).nes` | 2 | 5 | 21 |
-| `Duck Tales (U) (Prototype).nes` | 2 | 0 | 14 |
-| `Duck Tales (U).nes` | 2 | 0 | 14 |
-| `Duck Tales 2 (U).nes` | 2 | 1 | 12 |
-| `Dungeon Magic - Sword of the Elements (U).nes` | 1 | 1 | 2 |
-| `Dusty Diamond's All-Star Softball (U).nes` | 1 | 1 | 14 |
-| `Dynowarz - Destruction of Spondylus (U).nes` | 1 | 2 | 5 |
-| `Earth Bound (Prototype) (U).nes` | 4 | 7 | 32 |
-| `Earth Bound Zero (Neo Demiforce v1.01 Hack-1) (U).nes` | 4 | 7 | 32 |
-| `Earth Bound Zero (Neo Demiforce v1.01 Hack-2) (U).nes` | 4 | 7 | 32 |
-| `Elevator Action (U).nes` | 0 | 2 | 1 |
-| `Eliminator Boat Duel (U).nes` | 1 | 1 | 0 |
-| `Evert & Lendl Top Player's Tennis (U).nes` | 1 | 10 | 15 |
-| `Exodus (U) (V4.0) [!].nes` | 11 | 8 | 45 |
-| `F-117a Stealth Fighter (U) [!].nes` | 4 | 5 | 257 |
-| `F-15 Strike Eagle (U).nes` | 4 | 5 | 31 |
-| `Family Feud (U).nes` | 1 | 7 | 0 |
-| `Fantastic Adventures of Dizzy, The (1993 Version) (U).nes` | 2 | 2 | 43 |
-| `Fantasy Zone (U).nes` | 4 | 2 | 2 |
-| `Faria (U).nes` | 1 | 2 | 29 |
-| `Faxanadu (U).nes` | 1 | 0 | 8 |
-| `Felix the Cat (U).nes` | 4 | 0 | 17 |
-| `Ferrari - Grand Prix Challenge (U) [!].nes` | 1 | 0 | 6 |
-| `Fester's Quest (U) (Prototype).nes` | 1 | 0 | 6 |
-| `Fester's Quest (U).nes` | 1 | 0 | 6 |
-| `Final Fantasy (U) [a1].nes` | 1 | 2 | 15 |
-| `Final Fantasy (U).nes` | 1 | 2 | 15 |
-| `Fire 'n Ice (U).nes` | 4 | 4 | 69 |
-| `Firehouse Rescue (U).nes` | 3 | 0 | 2 |
-| `Fist of the North Star (U).nes` | 2 | 0 | 3 |
-| `Flight of the Intruder (U).nes` | 2 | 0 | 1 |
-| `Flintstones - The Rescue of Dino & Hoppy, The (U).nes` | 4 | 2 | 5 |
-| `Flintstones 2 - The Surprise at Dinosaur Peak!, The (U).nes` | 4 | 0 | 1 |
-| `Flying Dragon - The Secret Scroll (U).nes` | 2 | 5 | 8 |
-| `Flying Warriors (U).nes` | 1 | 8 | 26 |
-| `Formula One Built To Win (U) [!].nes` | 1 | 6 | 30 |
-| `Frankenstein - The Monster Returns (U).nes` | 1 | 6 | 60 |
-| `Free Fall (U) (Prototype) [!].nes` | 11 | 1 | 0 |
-| `Freedom Force (U) [!].nes` | 1 | 0 | 3 |
-| `Friday the 13th (U).nes` | 3 | 1 | 46 |
-| `Fun House (U).nes` | 2 | 0 | 0 |
-| `Galactic Crusader (Sachen) (U).nes` | 11 | 3 | 13 |
-| `Galaga (U).nes` | 0 | 0 | 0 |
-| `Galaxy 5000 (U).nes` | 4 | 4 | 19 |
-| `Gargoyle's Quest 2 - The Demon Darkness (U).nes` | 4 | 0 | 15 |
-| `Gauntlet (U).nes` | 4 | 1 | 5 |
-| `Gauntlet 2 (U).nes` | 4 | 1 | 11 |
-| `Genghis Khan (U).nes` | 1 | 0 | 6 |
-| `George Foreman's KO Boxing (U).nes` | 4 | 19 | 25 |
-| `Ghostbusters (U).nes` | 3 | 1 | 9 |
-| `Ghostbusters 2 (U).nes` | 1 | 3 | 2 |
-| `Ghosts'n Goblins (U).nes` | 2 | 3 | 7 |
-| `Ghoul School (U).nes` | 1 | 0 | 0 |
-| `GI Joe (U).nes` | 4 | 1 | 17 |
-| `GI Joe - The Atlantis Factor (U).nes` | 4 | 0 | 2 |
-| `Gilligan's Island (U).nes` | 2 | 1 | 9 |
-| `Goal! (U).nes` | 1 | 7 | 0 |
-| `Godzilla - Monster of Monsters! (U).nes` | 1 | 0 | 39 |
-| `Godzilla 2 - War of the Monsters (U).nes` | 1 | 1 | 0 |
-| `Gold Medal Challenge '92 (U).nes` | 4 | 11 | 60 |
-| `Golf Grand Slam (U).nes` | 1 | 1 | 0 |
-| `Golgo 13 - Top Secret Episode (U).nes` | 1 | 0 | 7 |
-| `Goonies 2, The (U) [a1].nes` | 2 | 0 | 26 |
-| `Goonies 2, The (U).nes` | 2 | 0 | 26 |
-| `Gotcha! (U).nes` | 3 | 6 | 0 |
-| `Gradius (U).nes` | 3 | 3 | 4 |
-| `Great Waldo Search, The (U).nes` | 1 | 1 | 5 |
-| `Greg Norman's Golf Power (U).nes` | 1 | 17 | 49 |
-| `Gremlins 2 - The New Batch (U).nes` | 4 | 0 | 2 |
-| `Guardian Legend, The (U).nes` | 2 | 4 | 72 |
-| `Guerrilla War (U).nes` | 1 | 1 | 0 |
-| `Gun Nac (U).nes` | 4 | 0 | 9 |
-| `Gun Smoke (U).nes` | 2 | 1 | 2 |
-| `Harlem Globetrotters (U).nes` | 1 | 3 | 46 |
-| `Hatris (U).nes` | 1 | 2 | 7 |
-| `Heavy Barrel (U).nes` | 4 | 0 | 15 |
-| `Heavy Shreddin' (U).nes` | 1 | 0 | 0 |
-| `Hero Quest (U) (Prototype) [!].nes` | 2 | 2 | 6 |
-| `Hollywood Squares (U).nes` | 7 | 0 | 14 |
-| `Home Alone (U) [!].nes` | 4 | 10 | 8 |
-| `Home Alone 2 - Lost in New York (U).nes` | 4 | 1 | 5 |
-| `Hook (U).nes` | 1 | 2 | 2 |
-| `Hoops (U).nes` | 1 | 1 | 1 |
-| `Hudson Hawk (U).nes` | 1 | 0 | 1 |
-| `Hudson's Adventure Island (U).nes` | 3 | 0 | 24 |
-| `Hudson's Adventure Island 2 (U).nes` | 4 | 11 | 29 |
-| `Hudson's Adventure Island 3 (U).nes` | 4 | 4 | 84 |
-| `Hunt for Red October, The (U).nes` | 4 | 3 | 2 |
-| `Hydlide (U).nes` | 0 | 0 | 0 |
-| `I Can Remember (U).nes` | 3 | 0 | 3 |
-| `Ice Climber (U).nes` | 0 | 7 | 0 |
-| `Ice Hockey (U).nes` | 0 | 0 | 0 |
-| `Ikari 3 - The Rescue (U).nes` | 1 | 8 | 12 |
-| `Ikari Warriors (U) (PRG 0).nes` | 2 | 3 | 8 |
-| `Ikari Warriors (U) (PRG 1) [!].nes` | 2 | 3 | 8 |
-| `Ikari Warriors 2 - Victory Road (U).nes` | 1 | 3 | 6 |
-| `Image Fight (U).nes` | 4 | 2 | 16 |
-| `Immortal, The (U).nes` | 4 | 13 | 16 |
-| `Incredible Crash Dummies, The (U).nes` | 4 | 2 | 2 |
-| `Indiana Jones and the Last Crusade (Taito) (U).nes` | 1 | 0 | 0 |
-| `Indiana Jones and the Last Crusade (UBI Soft) (U).nes` | 2 | 4 | 12 |
-| `Indiana Jones and the Temple of Doom (Tengen) (U).nes` | 4 | 2 | 8 |
-| `Indiana Jones and the Temple of Doom (U).nes` | 4 | 2 | 8 |
-| `Infiltrator (U).nes` | 4 | 0 | 9 |
-| `Iron Tank (U).nes` | 1 | 2 | 0 |
-| `Ironsword - Wizards & Warriors 2 (U).nes` | 7 | 1 | 14 |
-| `Isolated Warrior (U).nes` | 4 | 0 | 10 |
-| `Ivan Ironman Stewart's Super Offroad (U).nes` | 7 | 0 | 0 |
-| `Jack Nicklaus' Greatest 18 Holes of Champ. Golf (U).nes` | 2 | 0 | 0 |
-| `Jackal (U) [a1].nes` | 2 | 0 | 0 |
-| `Jackal (U).nes` | 2 | 1 | 0 |
-| `Jackie Chan's Action Kung Fu (U).nes` | 4 | 0 | 1 |
-| `James Bond Jr (U).nes` | 4 | 0 | 15 |
-| `Jaws (U) [!].nes` | 3 | 2 | 14 |
-| `Jaws (U) [a1].nes` | 3 | 3 | 14 |
-| `Jaws (U) [a2].nes` | 3 | 2 | 14 |
-| `Jeopardy! (U).nes` | 7 | 0 | 0 |
-| `Jeopardy! 25th Anniversary Edition (U).nes` | 7 | 0 | 0 |
-| `Jeopardy! Junior Edition (U).nes` | 7 | 0 | 0 |
-| `Jetsons - Cogswell's Caper!, The (U).nes` | 4 | 9 | 77 |
-| `Jimmy Connor's Tennis (U).nes` | 2 | 0 | 1 |
-| `Joe & Mac (U).nes` | 4 | 1 | 1 |
-| `John Elway's Quarterback (U).nes` | 3 | 0 | 0 |
-| `Jordan Vs Bird - One On One (U).nes` | 2 | 0 | 0 |
-| `Joshua (U) (Ver 5.0 CHR 6.0).nes` | 11 | 5 | 64 |
-| `Joshua (U) (Ver 6.0) [!].nes` | 11 | 4 | 71 |
-| `Journey to Silius (U).nes` | 1 | 2 | 9 |
-| `Joust (U).nes` | 3 | 1 | 0 |
-| `Joypad Test Cartridge (U).nes` | 0 | 2 | 7 |
-| `Jungle Book, The (U).nes` | 4 | 0 | 8 |
-| `Jurassic Park (U).nes` | 4 | 5 | 18 |
-| `Kabuki - Quantum Fighter (U).nes` | 4 | 0 | 0 |
-| `Karate Champ (U).nes` | 3 | 2 | 17 |
-| `Karate Kid, The (U).nes` | 3 | 2 | 5 |
-| `Karnov (U).nes` | 4 | 0 | 69 |
-| `Kick Master (U).nes` | 4 | 12 | 83 |
-| `Kickle Cubicle (U).nes` | 4 | 4 | 35 |
-| `Kid Klown (U).nes` | 4 | 9 | 21 |
-| `Kid Kool (U).nes` | 2 | 2 | 0 |
-| `Kid Niki - Radical Ninja (U) (PRG 0).nes` | 1 | 9 | 57 |
-| `Kid Niki - Radical Ninja (U) (PRG 1) [!].nes` | 1 | 10 | 52 |
-| `King Neptune's Adventure (U).nes` | 11 | 1 | 63 |
-| `King of Kings, The (U) (V1.1).nes` | 11 | 0 | 13 |
-| `King of Kings, The (U) (V1.2) [!].nes` | 11 | 2 | 11 |
-| `King of Kings, The (U) (V1.3).nes` | 11 | 0 | 15 |
-| `King of Kings, The (U) (V5.0 CHR 1.3).nes` | 11 | 0 | 13 |
-| `King's Knight (U).nes` | 3 | 0 | 0 |
-| `King's Quest V (U).nes` | 4 | 1 | 17 |
-| `Kings of the Beach (U).nes` | 3 | 5 | 0 |
-| `Kirby's Adventure (U) (PRG 0).nes` | 4 | 1 | 33 |
-| `Kirby's Adventure (U) (PRG 1) [!].nes` | 4 | 1 | 29 |
-| `Kiwi Kraze (U).nes` | 4 | 8 | 34 |
-| `Klash Ball (U).nes` | 2 | 62 | 210 |
-| `Knight Rider (U).nes` | 1 | 12 | 0 |
-| `Krazy Kreatures (U) [a1].nes` | 3 | 4 | 0 |
-| `Krion Conquest, The (U) [a1].nes` | 4 | 1 | 13 |
-| `Krion Conquest, The (U).nes` | 4 | 1 | 13 |
-| `Krusty's Fun House (U).nes` | 4 | 2 | 12 |
-| `Kung Fu (U) [a1].nes` | 0 | 0 | 0 |
-| `Kung Fu (U).nes` | 0 | 0 | 0 |
-| `Kung-Fu Heroes (U).nes` | 3 | 0 | 2 |
-| `Last Action Hero (U) [!].nes` | 4 | 17 | 26 |
-| `Last Ninja, The (U).nes` | 4 | 24 | 32 |
-| `Last Starfighter, The (U).nes` | 3 | 0 | 11 |
-| `Lee Trevino's Fighting Golf (U).nes` | 1 | 5 | 21 |
-| `Legacy of the Wizard (U).nes` | 4 | 1 | 35 |
-| `Legend of Kage, The (U).nes` | 3 | 3 | 2 |
-| `Legend of the Ghost Lion (U).nes` | 1 | 0 | 24 |
-| `Legend of Zelda, The (U) (PRG 0).nes` | 1 | 12 | 25 |
-| `Legend of Zelda, The (U) (PRG 1).nes` | 1 | 4 | 16 |
-| `Legendary Wings (U).nes` | 2 | 3 | 7 |
-| `Legends of the Diamond (U).nes` | 4 | 7 | 91 |
-| `Lemmings (U).nes` | 1 | 0 | 78 |
-| `Lethal Weapon (U).nes` | 1 | 0 | 0 |
-| `Lifeforce (U).nes` | 2 | 8 | 20 |
-| `Little League Baseball - Championship Series (U).nes` | 1 | 4 | 14 |
-| `Little Mermaid, The (U).nes` | 2 | 1 | 6 |
-| `Little Nemo - The Dream Master (U).nes` | 4 | 2 | 25 |
-| `Little Ninja Brothers (U).nes` | 4 | 15 | 60 |
-| `Little Samson (U).nes` | 4 | 4 | 31 |
-| `Lode Runner (U).nes` | 0 | 0 | 0 |
-| `Lone Ranger, The (U).nes` | 4 | 27 | 146 |
-| `Loopz (U).nes` | 2 | 2 | 9 |
-| `Low G Man (U).nes` | 4 | 4 | 22 |
-| `Lunar Pool (U).nes` | 0 | 0 | 4 |
-| `M.U.L.E. (U).nes` | 1 | 2 | 11 |
-| `M.U.S.C.L.E. (U).nes` | 0 | 2 | 0 |
-| `Mad Max (U) [!].nes` | 4 | 0 | 13 |
-| `Mafat Conspiracy - Golgo 13 (U).nes` | 4 | 0 | 1 |
-| `Magic Darts (U).nes` | 1 | 1 | 0 |
-| `Magic Johnson's Fast Break (U).nes` | 1 | 8 | 33 |
-| `Magic of Scheherazade, The (U).nes` | 1 | 5 | 21 |
-| `Magician (U) (Prototype).nes` | 4 | 5 | 6 |
-| `Magician (U).nes` | 4 | 5 | 6 |
-| `Magmax (U) (Prototype).nes` | 0 | 0 | 0 |
-| `Magmax (U).nes` | 0 | 0 | 0 |
-| `Major League Baseball (U) [a1].nes` | 3 | 2 | 0 |
-| `Major League Baseball (U).nes` | 3 | 2 | 0 |
-| `Maniac Mansion (U).nes` | 1 | 7 | 0 |
-| `Mappy-Land (U).nes` | 4 | 3 | 5 |
-| `Marble Madness (U).nes` | 7 | 3 | 34 |
-| `Mario is Missing! (U).nes` | 4 | 0 | 0 |
-| `Mario's Time Machine! (U) [a1].nes` | 4 | 0 | 3 |
-| `Mario's Time Machine! (U).nes` | 4 | 0 | 3 |
-| `Marvel's X-Men (U) [a1].nes` | 2 | 1 | 2 |
-| `Marvel's X-Men (U).nes` | 2 | 1 | 2 |
-| `Master Chu & The Drunkard Hu (U).nes` | 11 | 0 | 1 |
-| `MC Kids (U).nes` | 4 | 1 | 16 |
-| `Mechanized Attack (U).nes` | 1 | 0 | 2 |
-| `Mega Man (U).nes` | 2 | 1 | 2 |
-| `Mega Man 2 (U).nes` | 1 | 1 | 311 |
-| `Mega Man 3 (Prototype) (U) [!].nes` | 4 | 1 | 59 |
-| `Mega Man 3 (U) [!].nes` | 4 | 0 | 57 |
-| `Mega Man 4 (U).nes` | 4 | 2 | 18 |
-| `Mega Man 5 (U).nes` | 4 | 2 | 25 |
-| `Mega Man 6 (U).nes` | 4 | 0 | 10 |
-| `Menace Beach (U).nes` | 11 | 0 | 5 |
-| `Mendel Palace (U).nes` | 4 | 4 | 11 |
-| `Metal Fighter (U) [a1].nes` | 11 | 1 | 4 |
-| `Metal Fighter (U).nes` | 11 | 1 | 4 |
-| `Metal Gear (U).nes` | 2 | 8 | 14 |
-| `Metal Mech (U).nes` | 1 | 5 | 9 |
-| `Metal Storm (U).nes` | 4 | 0 | 6 |
-| `Metroid (U).nes` | 1 | 3 | 16 |
-| `Michael Andretti's World Grand Prix (U).nes` | 4 | 0 | 0 |
-| `Mickey Mousecapade (U).nes` | 3 | 1 | 0 |
-| `Mickey's Adventures in Numberland (U).nes` | 4 | 3 | 25 |
-| `Mickey's Safari in Letterland (U).nes` | 4 | 3 | 17 |
-| `Micro Machines (U).nes` | 2 | 4 | 1 |
-| `Might and Magic (U).nes` | 4 | 2 | 10 |
-| `Mighty Bomb Jack (U).nes` | 3 | 0 | 6 |
-| `Mighty Final Fight (U).nes` | 4 | 1 | 11 |
-| `Millipede (U).nes` | 0 | 2 | 0 |
-| `Milon's Secret Castle (U).nes` | 3 | 0 | 11 |
-| `Miracle Piano Teaching System, The (U).nes` | 1 | 0 | 1 |
-| `Mission Cobra (U).nes` | 11 | 0 | 0 |
-| `Mission Impossible (U).nes` | 4 | 1 | 5 |
-| `Monopoly (U).nes` | 1 | 0 | 0 |
-| `Monster in My Pocket (U).nes` | 4 | 0 | 0 |
-| `Monster Party (U).nes` | 1 | 1 | 13 |
-| `Monster Truck Rally (U).nes` | 3 | 0 | 0 |
-| `Moon Ranger (U).nes` | 11 | 0 | 2 |
-| `Motor City Patrol (U).nes` | 1 | 4 | 6 |
-| `Ms Pac-Man (Namco) (U).nes` | 0 | 0 | 6 |
-| `Ms Pac-Man (U).nes` | 0 | 0 | 0 |
-| `Muppet Adventure - Chaos at the Carnival (U).nes` | 1 | 2 | 0 |
-| `Mutant Virus, The (U).nes` | 1 | 0 | 0 |
-| `NARC (U).nes` | 7 | 0 | 8 |
-| `NES Open Tournament Golf (U) [a1].nes` | 1 | 2 | 2 |
-| `NES Open Tournament Golf (U).nes` | 1 | 2 | 2 |
-| `NES Play Action Football (U).nes` | 4 | 13 | 36 |
-| `NES PowerPad Test Cart (U) [!].nes` | 0 | 0 | 0 |
-| `NES Test Cart (Official Nintendo) (U) [!].nes` | 0 | 2 | 7 |
-| `NFL Football (U).nes` | 2 | 2 | 5 |
-| `Nigel Mansell's World Championship Challenge (U).nes` | 1 | 0 | 0 |
-| `Nightmare On Elm Street, A (U).nes` | 7 | 2 | 33 |
-| `Nightshade (U) [a1].nes` | 4 | 23 | 52 |
-| `Nightshade (U).nes` | 4 | 23 | 52 |
-| `Ninja Crusaders (U).nes` | 4 | 13 | 6 |
-| `Ninja Gaiden (U) [a1].nes` | 1 | 3 | 10 |
-| `Ninja Gaiden (U) [a2].nes` | 1 | 3 | 10 |
-| `Ninja Gaiden (U).nes` | 1 | 3 | 10 |
-| `Ninja Gaiden 2 - The Dark Sword of Chaos (U) (Prototype).nes` | 4 | 0 | 2 |
-| `Ninja Gaiden 2 - The Dark Sword of Chaos (U).nes` | 4 | 0 | 2 |
-| `Ninja Gaiden 3 - The Ancient Ship of Doom (U).nes` | 4 | 1 | 29 |
-| `Ninja Kid (U).nes` | 3 | 0 | 5 |
-| `Nintendo World Cup (U).nes` | 4 | 6 | 7 |
-| `Nobunaga's Ambition (U).nes` | 1 | 1 | 0 |
-| `North & South (U).nes` | 4 | 0 | 11 |
-| `Operation Secret Storm (U).nes` | 11 | 0 | 2 |
-| `Operation Wolf (U).nes` | 1 | 2 | 24 |
-| `Orb 3D (U).nes` | 1 | 0 | 0 |
-| `Othello (U).nes` | 0 | 0 | 4 |
-| `Overlord (U).nes` | 1 | 11 | 0 |
-| `P'radikus Conflict (U).nes` | 11 | 0 | 0 |
-| `Pac-Man (Tengen) (U) [!].nes` | 0 | 0 | 2 |
-| `Pac-Man (U) (Namco).nes` | 0 | 0 | 0 |
-| `Pac-Man (U) [!].nes` | 0 | 0 | 2 |
-| `Pacmania (U).nes` | 4 | 2 | 2 |
-| `Palamedes (U).nes` | 1 | 0 | 0 |
-| `Panic Restaurant (U).nes` | 4 | 2 | 24 |
-| `Paperboy (U).nes` | 3 | 0 | 9 |
-| `Paperboy 2 (U).nes` | 2 | 1 | 2 |
-| `Perfect Fit (U).nes` | 3 | 0 | 0 |
-| `Pesterminator (U).nes` | 11 | 0 | 0 |
-| `Peter Pan & The Pirates (U).nes` | 1 | 5 | 0 |
-| `Phantom Fighter (U).nes` | 1 | 6 | 21 |
-| `Pictionary (U).nes` | 1 | 8 | 31 |
-| `Pinball Quest (U) [a1].nes` | 1 | 0 | 0 |
-| `Pinball Quest (U).nes` | 1 | 0 | 0 |
-| `Pirates! (U).nes` | 1 | 1 | 2 |
-| `Platoon (U) (PRG 0).nes` | 1 | 0 | 0 |
-| `Platoon (U) (PRG 1) [!].nes` | 1 | 2 | 7 |
-| `Port Test Cartridge (U).nes` | 0 | 1 | 0 |
-| `POW - Prisoners of War (U).nes` | 1 | 0 | 1 |
-| `Power Blade (U) [!].nes` | 4 | 2 | 12 |
-| `Power Blade 2 (U).nes` | 4 | 8 | 32 |
-| `Power Punch 2 (U).nes` | 4 | 11 | 10 |
-| `Predator (U).nes` | 1 | 1 | 0 |
-| `Prince of Persia (U) [a1].nes` | 2 | 3 | 2 |
-| `Prince of Persia (U) [a2].nes` | 2 | 3 | 2 |
-| `Prince of Persia (U).nes` | 2 | 3 | 2 |
-| `Princess Tomato in Salad Kingdom (U).nes` | 1 | 0 | 0 |
-| `Pro Action Replay (No Cart Present) (U) [!].nes` | 0 | 11 | 0 |
-| `Pro Action Replay (Rev B) (U) [!].nes` | 0 | 11 | 0 |
-| `Pro Wrestling (U).nes` | 2 | 0 | 2 |
-| `Punisher, The (U).nes` | 4 | 3 | 14 |
-| `Puss 'n Boots - Pero's Great Adventure (U).nes` | 2 | 0 | 0 |
-| `Puzzle (U) [a1].nes` | 3 | 2 | 0 |
-| `Puzzle (U) [a2].nes` | 3 | 2 | 0 |
-| `Puzzle (U) [a3].nes` | 3 | 2 | 0 |
-| `Puzznic (U).nes` | 3 | 0 | 3 |
-| `Pyramid (U) (Sachen).nes` | 0 | 1 | 0 |
-| `Pyramid (U) (Sachen-Hacker).nes` | 3 | 0 | 5 |
-| `Q-bert (U).nes` | 3 | 4 | 10 |
-| `Qix (U).nes` | 1 | 2 | 66 |
-| `Quattro Adventure (Aladdin) (U).nes` | 2 | 5 | 12 |
-| `Race America (U).nes` | 1 | 0 | 2 |
-| `Racket Attack (U).nes` | 1 | 0 | 2 |
-| `Rad Racer (U).nes` | 1 | 1 | 2 |
-| `Rad Racer 2 (U) [!].nes` | 4 | 0 | 0 |
-| `Raid 2020 (U) [!].nes` | 11 | 3 | 6 |
-| `Raid on Bungeling Bay (U) [a2].nes` | 0 | 0 | 0 |
-| `Raid on Bungeling Bay (U).nes` | 0 | 0 | 0 |
-| `Rainbow Islands - The Story of Bubble Bobble 2 (U).nes` | 2 | 1 | 7 |
-| `Rally Bike (U).nes` | 2 | 0 | 2 |
-| `Rambo (U).nes` | 2 | 1 | 0 |
-| `Rampage (U).nes` | 4 | 1 | 19 |
-| `Rampart (U).nes` | 4 | 17 | 16 |
-| `RBI Baseball (U).nes` | 4 | 1 | 17 |
-| `RBI Baseball 2 (U).nes` | 4 | 0 | 23 |
-| `RBI Baseball 3 (U).nes` | 4 | 12 | 23 |
-| `RC Pro-Am (U) (PRG 1).nes` | 1 | 10 | 0 |
-| `RC Pro-Am 2 (U).nes` | 7 | 0 | 11 |
-| `Remote Control (U).nes` | 1 | 3 | 31 |
-| `Ren & Stimpy Show, The (U).nes` | 4 | 2 | 11 |
-| `Renegade (U).nes` | 2 | 2 | 4 |
-| `Rescue - The Embassy Mission (U).nes` | 1 | 1 | 30 |
-| `Ring King (U).nes` | 4 | 0 | 2 |
-| `River City Ransom (U).nes` | 4 | 3 | 49 |
-| `Road Runner (U).nes` | 4 | 1 | 3 |
-| `RoadBlasters (U).nes` | 1 | 1 | 17 |
-| `Robin Hood - Prince of Thieves (U).nes` | 1 | 13 | 36 |
-| `Robo Warrior (U).nes` | 2 | 10 | 31 |
-| `Robocop (U).nes` | 4 | 2 | 25 |
-| `Robocop 2 (U).nes` | 1 | 0 | 0 |
-| `Robocop 3 (U).nes` | 1 | 1 | 0 |
-| `Robocop Vs The Terminator (Prototype) (U) [a1].nes` | 4 | 1 | 1 |
-| `Robocop Vs The Terminator (Prototype) (U).nes` | 4 | 1 | 1 |
-| `Robodemons (U).nes` | 11 | 0 | 8 |
-| `Rock 'n' Ball (U).nes` | 4 | 0 | 8 |
-| `Rocket Ranger (U) [!].nes` | 1 | 2 | 14 |
-| `Rocketeer, The (U).nes` | 1 | 0 | 0 |
-| `Rockin' Kats (U) [!].nes` | 4 | 2 | 8 |
-| `Roger Clemens MVP Baseball (U).nes` | 4 | 9 | 39 |
-| `Rollerball (U).nes` | 1 | 2 | 6 |
-| `Rollerblade Racer (U).nes` | 4 | 0 | 8 |
-| `Rollergames (U) [!].nes` | 4 | 5 | 15 |
-| `Rolling Thunder (U).nes` | 4 | 0 | 0 |
-| `Romance of the Three Kingdoms (U).nes` | 1 | 2 | 40 |
-| `Roundball - 2-on-2 Challenge (U).nes` | 4 | 5 | 24 |
-| `Rush'n Attack (U).nes` | 2 | 1 | 8 |
-| `Rygar (U).nes` | 2 | 0 | 0 |
-| `SCAT - Special Cybernetic Attack Team (U).nes` | 1 | 2 | 2 |
-| `Secret Scout (U).nes` | 11 | 0 | 2 |
-| `Section Z (U).nes` | 2 | 2 | 2 |
-| `Seicross (U).nes` | 0 | 0 | 0 |
-| `Sesame Street 123 (U).nes` | 1 | 1 | 2 |
-| `Sesame Street ABC (U) [a1].nes` | 1 | 1 | 0 |
-| `Sesame Street ABC (U) [a2].nes` | 1 | 1 | 0 |
-| `Sesame Street ABC (U).nes` | 1 | 0 | 0 |
-| `Sesame Street ABC - 123 (U).nes` | 1 | 0 | 2 |
-| `Sesame Street Countdown (U).nes` | 1 | 1 | 5 |
-| `Shadow of the Ninja (U).nes` | 4 | 7 | 22 |
-| `Shadowgate (U).nes` | 4 | 1 | 0 |
-| `Shatterhand (U).nes` | 4 | 19 | 87 |
-| `Shingen The Ruler (U) [a1].nes` | 1 | 1 | 14 |
-| `Shingen The Ruler (U).nes` | 1 | 1 | 14 |
-| `Shockwave (U).nes` | 11 | 0 | 0 |
-| `Shooting Range (U).nes` | 3 | 1 | 10 |
-| `Short Order - Eggsplode (U).nes` | 1 | 12 | 10 |
-| `Side Pocket (U).nes` | 2 | 2 | 8 |
-| `Silent Assault (U).nes` | 11 | 0 | 0 |
-| `Silent Service (U) [a1].nes` | 2 | 2 | 14 |
-| `Silent Service (U).nes` | 2 | 2 | 14 |
-| `Silk Worm (U).nes` | 1 | 3 | 99 |
-| `Silver Surfer (U).nes` | 4 | 2 | 29 |
-| `Simpsons - Bart Vs the Space Mutants, The (U).nes` | 1 | 2 | 0 |
-| `Simpsons - Bart Vs the World, The (U).nes` | 4 | 1 | 2 |
-| `Simpsons - Bartman Meets Radioactive Man, The (U).nes` | 4 | 4 | 42 |
-| `Skate or Die 2 - The Search for Double Trouble (U).nes` | 1 | 0 | 24 |
-| `Skate or Die! (U) [a1].nes` | 2 | 0 | 0 |
-| `Skate or Die! (U).nes` | 2 | 1 | 0 |
-| `Ski or Die (U).nes` | 1 | 4 | 5 |
-| `Sky Kid (U).nes` | 1 | 0 | 0 |
-| `Sky Shark (U).nes` | 1 | 3 | 15 |
-| `Slalom (U).nes` | 0 | 0 | 0 |
-| `Smash TV (U) [!].nes` | 4 | 16 | 8 |
-| `Snake Rattle'n Roll (U).nes` | 1 | 3 | 8 |
-| `Snake's Revenge (U).nes` | 1 | 10 | 24 |
-| `Snoopy's Silly Sports Spectacular (U).nes` | 1 | 0 | 190 |
-| `Snow Bros (U).nes` | 1 | 0 | 13 |
-| `Solar Jetman - Hunt for the Golden Warpship (U).nes` | 7 | 2 | 10 |
-| `Solomon's Key (U) [!].nes` | 3 | 0 | 2 |
-| `Solstice (U) [a1].nes` | 7 | 10 | 50 |
-| `Solstice (U).nes` | 7 | 9 | 50 |
-| `Space Shuttle Project (U).nes` | 1 | 0 | 0 |
-| `Spelunker (U) [!].nes` | 0 | 0 | 0 |
-| `Spider-Man - Return of the Sinister Six (U) [!].nes` | 4 | 1 | 0 |
-| `Spiritual Warfare (U) (Ver 6.0).nes` | 11 | 7 | 41 |
-| `Spiritual Warfare (U) (Ver 6.1).nes` | 11 | 4 | 59 |
-| `Spot (U).nes` | 1 | 1 | 7 |
-| `Spy Hunter (U).nes` | 3 | 2 | 0 |
-| `Spy Vs Spy (U).nes` | 0 | 0 | 0 |
-| `Sqoon (U).nes` | 0 | 0 | 0 |
-| `Stadium Events (U).nes` | 3 | 3 | 26 |
-| `Stanley - The Search for Dr Livingston (U).nes` | 4 | 0 | 0 |
-| `Star Force (U).nes` | 3 | 0 | 1 |
-| `Star Soldier (U).nes` | 3 | 2 | 0 |
-| `Star Trek - 25th Anniversary (U).nes` | 4 | 39 | 189 |
-| `Star Trek - The Next Generation (U).nes` | 2 | 7 | 5 |
-| `Star Voyager (U).nes` | 3 | 0 | 2 |
-| `Star Wars (U).nes` | 4 | 1 | 0 |
-| `Star Wars - The Empire Strikes Back (U).nes` | 4 | 0 | 5 |
-| `Starship Hector (U).nes` | 2 | 1 | 38 |
-| `Startropics (U).nes` | 4 | 5 | 14 |
-| `Startropics 2 - Zoda's Revenge (U) [a1].nes` | 4 | 2 | 4 |
-| `Startropics 2 - Zoda's Revenge (U).nes` | 4 | 2 | 4 |
-| `Stealth ATF (U).nes` | 1 | 4 | 4 |
-| `Stinger (U).nes` | 2 | 0 | 0 |
-| `Street Cop (U).nes` | 1 | 0 | 3 |
-| `Street Fighter 2010 (U).nes` | 4 | 5 | 14 |
-| `Strider (U).nes` | 1 | 4 | 50 |
-| `Sunday Funday (U).nes` | 11 | 4 | 8 |
-| `Super C (U).nes` | 4 | 3 | 6 |
-| `Super Cars (U).nes` | 2 | 7 | 12 |
-| `Super Dodge Ball (U).nes` | 1 | 3 | 24 |
-| `Super Glove Ball (U).nes` | 2 | 0 | 0 |
-| `Super Jeopardy! (U).nes` | 1 | 0 | 0 |
-| `Super Mario Bros - Duck Hunt - Track Meet (U).nes` | 1 | 11 | 22 |
-| `Super Mario Bros 2 (U) (PRG 0).nes` | 4 | 7 | 4 |
-| `Super Mario Bros 2 (U) (PRG 1).nes` | 4 | 7 | 2 |
-| `Super Mario Bros 3 (U) (PRG 0).nes` | 4 | 10 | 55 |
-| `Super Mario Bros 3 (U) (PRG 1) [a1].nes` | 4 | 10 | 55 |
-| `Super Mario Bros 3 (U) (PRG 1) [a2].nes` | 4 | 10 | 66 |
-| `Super Mario Bros 3 (U) (PRG 1) [a3].nes` | 4 | 10 | 55 |
-| `Super Mario Bros 3 (U) (PRG 1).nes` | 4 | 10 | 66 |
-| `Super Pitfall (U).nes` | 2 | 4 | 4 |
-| `Super Spike V'Ball (U).nes` | 4 | 0 | 10 |
-| `Super Sprint (U).nes` | 4 | 0 | 0 |
-| `Super Spy Hunter (U).nes` | 4 | 6 | 23 |
-| `Super Team Games (U).nes` | 3 | 0 | 10 |
-| `Superman (U).nes` | 1 | 7 | 73 |
-| `Swamp Thing (U) [!].nes` | 1 | 1 | 1 |
-| `Sword Master (U).nes` | 4 | 4 | 25 |
-| `Swords and Serpents (U) [a1].nes` | 2 | 1 | 9 |
-| `Swords and Serpents (U).nes` | 2 | 1 | 9 |
-| `T&C 2 - Thrilla's Surfari (U).nes` | 4 | 3 | 9 |
-| `T&C Surf Design (U).nes` | 3 | 3 | 5 |
-| `Taboo - The Sixth Sense (U).nes` | 1 | 1 | 0 |
-| `Tag Team Wrestling (U).nes` | 0 | 0 | 0 |
-| `Tagin' Dragon (U).nes` | 11 | 0 | 0 |
-| `TaleSpin (U).nes` | 1 | 0 | 11 |
-| `Target Renegade (U).nes` | 1 | 1 | 5 |
-| `Tecmo Baseball (U).nes` | 1 | 0 | 0 |
-| `Tecmo Bowl (U) (PRG 0).nes` | 1 | 3 | 2 |
-| `Tecmo Bowl (U) (PRG 1).nes` | 1 | 5 | 2 |
-| `Tecmo Bowl (U) (Prototype).nes` | 1 | 3 | 2 |
-| `Tecmo Cup - Soccer Game (U) [a1].nes` | 1 | 4 | 10 |
-| `Tecmo Cup - Soccer Game (U).nes` | 1 | 4 | 10 |
-| `Tecmo NBA Basketball (U).nes` | 4 | 0 | 17 |
-| `Tecmo Super Bowl (U).nes` | 4 | 14 | 75 |
-| `Tecmo World Wrestling (U).nes` | 1 | 6 | 16 |
-| `Teenage Mutant Ninja Turtles (U).nes` | 1 | 5 | 10 |
-| `Teenage Mutant Ninja Turtles 2 (U).nes` | 4 | 12 | 56 |
-| `Teenage Mutant Ninja Turtles 3 (U).nes` | 4 | 35 | 125 |
-| `Teenage Mutant Ninja Turtles Tournament Fighters (U).nes` | 4 | 3 | 14 |
-| `Terminator 2 - Judgement Day (U) (Prototype).nes` | 4 | 0 | 9 |
-| `Terminator 2 - Judgement Day (U).nes` | 4 | 0 | 13 |
-| `Terminator, The (U).nes` | 4 | 5 | 20 |
-| `Terra Cresta (U).nes` | 2 | 3 | 7 |
-| `Tetris (U) [!].nes` | 1 | 2 | 7 |
-| `Tetris 2 (U) [!].nes` | 4 | 6 | 28 |
-| `Three Stooges (U) (Prototype).nes` | 1 | 2 | 12 |
-| `Three Stooges (U).nes` | 1 | 4 | 24 |
-| `Thunderbirds (U).nes` | 1 | 3 | 282 |
-| `Thundercade (U).nes` | 2 | 1 | 11 |
-| `Tiger-Heli (U).nes` | 3 | 3 | 8 |
-| `Time Lord (U).nes` | 7 | 17 | 9 |
-| `Times of Lore (U).nes` | 2 | 0 | 49 |
-| `Tiny Toon Adventures (U).nes` | 4 | 7 | 41 |
-| `Tiny Toon Adventures 2 - Trouble in Wackyland (U).nes` | 4 | 19 | 67 |
-| `Tiny Toon Adventures Cartoon Workshop (U).nes` | 4 | 2 | 36 |
-| `To The Earth (U).nes` | 4 | 0 | 1 |
-| `Toki (U).nes` | 4 | 1 | 11 |
-| `Tom & Jerry (and Tuffy) (U).nes` | 4 | 1 | 4 |
-| `Tombs and Treasure (U).nes` | 1 | 0 | 47 |
-| `Toobin (U) [a1].nes` | 4 | 6 | 21 |
-| `Toobin (U).nes` | 4 | 6 | 21 |
-| `Top Gun (U).nes` | 2 | 0 | 0 |
-| `Top Gun - The Second Mission (U).nes` | 4 | 0 | 0 |
-| `Total Recall (U).nes` | 2 | 0 | 0 |
-| `Totally Rad (U).nes` | 4 | 0 | 0 |
-| `Touch Down Fever (U).nes` | 1 | 6 | 4 |
-| `Toxic Crusaders (U).nes` | 4 | 0 | 12 |
-| `Track & Field (U).nes` | 3 | 0 | 0 |
-| `Track & Field 2 (U).nes` | 1 | 10 | 25 |
-| `Treasure Master (U).nes` | 1 | 2 | 5 |
-| `Trog (U).nes` | 2 | 1 | 38 |
-| `Trojan (U).nes` | 2 | 1 | 14 |
-| `Twin Cobra (U).nes` | 4 | 2 | 12 |
-| `Twin Eagle (U).nes` | 2 | 2 | 9 |
-| `U-Force Test Cartridge (U).nes` | 0 | 1 | 6 |
-| `Ultima - Exodus (U).nes` | 1 | 0 | 46 |
-| `Ultima - Quest of the Avatar (U).nes` | 1 | 3 | 22 |
-| `Ultima - Warriors of Destiny (U).nes` | 1 | 5 | 19 |
-| `Ultimate Air Combat (U).nes` | 4 | 3 | 22 |
-| `Ultimate Basketball (U).nes` | 4 | 0 | 1 |
-| `Ultimate Stuntman (U).nes` | 2 | 2 | 35 |
-| `Uninvited (U).nes` | 4 | 0 | 0 |
-| `Untouchables, The (U).nes` | 1 | 0 | 0 |
-| `Vegas Dream (U).nes` | 1 | 5 | 10 |
-| `Vice - Project Doom (U).nes` | 4 | 3 | 3 |
-| `Vindicators (U).nes` | 4 | 4 | 6 |
-| `Volleyball (U).nes` | 0 | 0 | 0 |
-| `Wacky Races (U).nes` | 4 | 2 | 19 |
-| `Wall Street Kid (U) [a1].nes` | 2 | 2 | 28 |
-| `Wall Street Kid (U) [a2].nes` | 2 | 2 | 28 |
-| `Wall Street Kid (U).nes` | 2 | 2 | 28 |
-| `Wally Bear and the No Gang (U).nes` | 11 | 1 | 6 |
-| `Wario's Woods (U).nes` | 4 | 48 | 287 |
-| `Wayne Gretzky Hockey (U).nes` | 2 | 0 | 2 |
-| `Wayne's World (U).nes` | 4 | 0 | 4 |
-| `WCW World Championship Wrestling (U).nes` | 4 | 14 | 73 |
-| `Werewolf - The Last Warrior (U).nes` | 4 | 1 | 28 |
-| `Wheel of Fortune (U).nes` | 7 | 0 | 0 |
-| `Wheel of Fortune - Starring Vanna White (U).nes` | 7 | 0 | 1 |
-| `Wheel of Fortune Family Edition (U).nes` | 7 | 0 | 0 |
-| `Wheel of Fortune Junior Edition (U).nes` | 7 | 0 | 0 |
-| `Where in Time is Carmen Sandiego (U).nes` | 4 | 4 | 14 |
-| `Where's Waldo (U).nes` | 4 | 3 | 5 |
-| `Who Framed Roger Rabbit (U) [a1].nes` | 7 | 1 | 2 |
-| `Who Framed Roger Rabbit (U).nes` | 7 | 1 | 2 |
-| `Whomp'Em (U).nes` | 4 | 2 | 10 |
-| `Widget (U).nes` | 4 | 0 | 0 |
-| `Wild Gunman (U) [!].nes` | 0 | 0 | 2 |
-| `Wild Gunman (U).nes` | 0 | 0 | 2 |
-| `Willow (U).nes` | 1 | 3 | 2 |
-| `Win, Lose or Draw (U).nes` | 1 | 1 | 5 |
-| `Winter Games (U).nes` | 2 | 0 | 0 |
-| `Wizardry - Proving Grounds of the Mad Overlord (U).nes` | 1 | 0 | 4 |
-| `Wizardry - The Knight of Diamonds (U).nes` | 4 | 1 | 145 |
-| `Wizards & Warriors (U).nes` | 7 | 3 | 6 |
-| `Wizards & Warriors 3 (U).nes` | 7 | 8 | 20 |
-| `Wolverine (U).nes` | 4 | 0 | 6 |
-| `World Champ (U) [!].nes` | 4 | 1 | 6 |
-| `World Class Track Meet (U).nes` | 3 | 0 | 24 |
-| `World Games (U).nes` | 7 | 6 | 24 |
-| `Wrath of the Black Manta (U).nes` | 1 | 3 | 10 |
-| `Wurm (U).nes` | 4 | 0 | 7 |
-| `WWF King of the Ring (U).nes` | 4 | 1 | 2 |
-| `WWF Steel Cage Challenge (U).nes` | 4 | 3 | 0 |
-| `WWF Wrestlemania (U).nes` | 7 | 0 | 0 |
-| `WWF Wrestlemania Challenge (U).nes` | 2 | 0 | 9 |
-| `Xenophobe (U).nes` | 1 | 1 | 6 |
-| `Xevious (U).nes` | 0 | 2 | 7 |
-| `Xexyz (U).nes` | 1 | 11 | 52 |
-| `Yo! Noid (U).nes` | 1 | 0 | 12 |
-| `Yoshi (U).nes` | 1 | 0 | 0 |
-| `Yoshi's Cookie (U).nes` | 4 | 1 | 27 |
-| `Young Indiana Jones Chronicles, The (U).nes` | 4 | 1 | 6 |
-| `Zanac (U).nes` | 2 | 4 | 43 |
-| `Zelda 2 - The Adventure of Link (U).nes` | 1 | 4 | 7 |
-| `Zen Intergalactic Ninja (U).nes` | 4 | 8 | 86 |
-| `Zombie Nation (U).nes` | 4 | 2 | 62 |
+<table><thead><tr><th>ROM file</th><th>Mapper</th><th>Warnings</th><th>Limitations</th><th>Fallback diagnostics</th><th>Screen</th><th>Intro check</th><th>SHA1</th></tr></thead><tbody>
+<tr style="background-color:#d9ead3"><td><code>3-in-1 (E) [!].nes</code></td><td>4</td><td>0</td><td>4</td><td>78</td><td><a href="build/batch-skip/Europe/3-in-1%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>864e49f9daa28e5aa52fb7c2b424f53823998ffa</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Action in New York (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/Europe/Action%20in%20New%20York%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.22, review)</td><td><code>6238d189eaa3f885f9d8e92cc4ffce69a081bcaa</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Adventure Island Classic (E) [!].nes</code></td><td>3</td><td>0</td><td>0</td><td>28</td><td><a href="build/batch-skip/Europe/Adventure%20Island%20Classic%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 45 s (review)</a></td><td>Different (0.08, review)</td><td><code>dbe4ea1908f9f859d0f58aa4ebffdc706688edad</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Adventures in the Magic Kingdom (E) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>11</td><td><a href="build/batch-skip/Europe/Adventures%20in%20the%20Magic%20Kingdom%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.27, review)</td><td><code>95423e563d65a8f06f052a66659c65fd0d1f4f6a</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Adventures of Bayou Billy, The (E).nes</code></td><td>1</td><td>1</td><td>1</td><td>10</td><td><a href="build/batch-skip/Europe/Adventures%20of%20Bayou%20Billy%2C%20The%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Different (0.03, review)</td><td><code>02e465c3bfa628c6ce92cbe06199eee78d2781e3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Adventures of Rad Gravity, The (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/Europe/Adventures%20of%20Rad%20Gravity%2C%20The%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>207f8ebc6bf858825d6e391b97254f7b31847284</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Airwolf (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>11</td><td><a href="build/batch-skip/Europe/Airwolf%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.06, review)</td><td><code>cf1d430078f708fed0d946a367853e6f8088ebbe</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Aladdin (E) [!].nes</code></td><td>7</td><td>0</td><td>6</td><td>66</td><td><a href="build/batch-skip/Europe/Aladdin%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>3c15a0e5d3d6f03bc9c864981fca47c5bc2d9478</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Asterix (E).nes</code></td><td>2</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/Europe/Asterix%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.59)</td><td><code>5bd2dd8b7f4ac7b4ddc39a263caaeaccfb6db8e4</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Aussie Rules Footy (E) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/Europe/Aussie%20Rules%20Footy%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>c61188f706570d5bde977770778df315eea13712</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>BadDudes Vs DragonNinja (E) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>104</td><td><a href="build/batch-skip/Europe/BadDudes%20Vs%20DragonNinja%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.04, review)</td><td><code>5c152f5cc74b35676f8f72bb0dab353cb1a77788</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Balloon Fight (E).nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/Europe/Balloon%20Fight%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.29)</td><td><code>3f597ce54843187cca85adaa7e26f46fae4992b5</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Batman (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/Europe/Batman%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.09, review)</td><td><code>17b18d3a2ab1e49b0f7de1a56a04cbe9e05059c5</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Battle of Olympus, The (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>13</td><td><a href="build/batch-skip/Europe/Battle%20of%20Olympus%2C%20The%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.35)</td><td><code>3da4424c6df0945fd865355f7e36d97b25839276</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Battletoads (E).nes</code></td><td>7</td><td>1</td><td>1</td><td>64</td><td><a href="build/batch-skip/Europe/Battletoads%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.00, review)</td><td><code>37e99fa67463140b2875d1079ade1ea7f3f2821f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Battletoads Double Dragon (E).nes</code></td><td>7</td><td>0</td><td>2</td><td>67</td><td><a href="build/batch-skip/Europe/Battletoads%20Double%20Dragon%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.07, review)</td><td><code>a5ab91d6a0df0bce2349a6322c536f4705287a4f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Beauty and the Beast (E) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/Europe/Beauty%20and%20the%20Beast%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>8bd8815ac4c09077145f2640bc37a5ac0e2b41ef</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bionic Commando (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/Europe/Bionic%20Commando%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.08, review)</td><td><code>e4548984d4108b7660a2541fe582be1652a27a47</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Blades of Steel (E).nes</code></td><td>2</td><td>3</td><td>0</td><td>5</td><td><a href="build/batch-skip/Europe/Blades%20of%20Steel%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.02, review)</td><td><code>0edb36400187c445e0389253abbc31a5603523c4</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Blaster Master (E).nes</code></td><td>1</td><td>1</td><td>0</td><td>5</td><td><a href="build/batch-skip/Europe/Blaster%20Master%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30, 45 s (review)</a></td><td>Different (0.13, review)</td><td><code>116f94ea3f0cdf0124a46ebeaa3ae27cf884e7bc</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Blue Shadow (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>18</td><td><a href="build/batch-skip/Europe/Blue%20Shadow%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>9d8f02ddd6ca574c0f0f8d6c77693c24e26b907d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Boulder Dash (E) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>24</td><td><a href="build/batch-skip/Europe/Boulder%20Dash%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.22, review)</td><td><code>855a6f9f05984ce61ba8d63109fab5223427cbfd</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Boy and His Blob - Trouble on Blobolonia, A (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>13</td><td><a href="build/batch-skip/Europe/Boy%20and%20His%20Blob%20-%20Trouble%20on%20Blobolonia%2C%20A%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.05, review)</td><td><code>5d4e15f4783b7fecf6404cdf68f11026970662e6</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bram Stoker&#x27;s Dracula (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/Europe/Bram%20Stoker%27s%20Dracula%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.49)</td><td><code>4a18efa4948acab9f92afcbb024ae549b5c06d7a</code></td></tr>
+<tr><td><code>Bubble Bobble (E).nes</code></td><td>1</td><td>6</td><td>0</td><td>12</td><td><a href="build/batch-skip/Europe/Bubble%20Bobble%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.12, review)</td><td><code>288c908ac100eecdb3e7a63f92164fa7d9819d26</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bucky O&#x27;Hare (E).nes</code></td><td>4</td><td>0</td><td>1</td><td>55</td><td><a href="build/batch-skip/Europe/Bucky%20O%27Hare%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.22, review)</td><td><code>978bf462f24a96523f232b504fbce2361b2eaccd</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bugs Bunny Birthday Blowout, The (E) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>11</td><td><a href="build/batch-skip/Europe/Bugs%20Bunny%20Birthday%20Blowout%2C%20The%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 45 s (review)</a></td><td>Different (0.24, review)</td><td><code>aa262f35c10673beb4c1220bcb09d47c6fcdbb59</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>California Games (E) [!].nes</code></td><td>2</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/Europe/California%20Games%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.03, review)</td><td><code>a4670ee7dfdf69f55b3d17f36e38783fb8261121</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Castelian (E).nes</code></td><td>2</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/Europe/Castelian%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.14, review)</td><td><code>ab8a6f5efe59065094660af6c6241a099772cd77</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Castlevania (E).nes</code></td><td>2</td><td>0</td><td>0</td><td>19</td><td><a href="build/batch-skip/Europe/Castlevania%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30, 45 s (review)</a></td><td>Different (0.20, review)</td><td><code>5c5a8a860df86e18eb40c992042e264d39050e6c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Castlevania 2 - Simon&#x27;s Quest (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>21</td><td><a href="build/batch-skip/Europe/Castlevania%202%20-%20Simon%27s%20Quest%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.19, review)</td><td><code>609129abf15cab23f456eb51009b8e592528299f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Caveman Ninja (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/Europe/Caveman%20Ninja%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>6aa0d8551c0b33ec76d490117bec80ae56d331c7</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Chip &#x27;n Dale Rescue Rangers (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/Europe/Chip%20%27n%20Dale%20Rescue%20Rangers%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.22, review)</td><td><code>0752c8fa49ef9ca6828ba2e08b22f2a673e5469c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Cobra Triangle (E).nes</code></td><td>7</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/Europe/Cobra%20Triangle%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.62)</td><td><code>8b1306f4dea09f7415f2a07dfe2546c1be5f9caf</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Corvette ZR-1 Challenge (E) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/Europe/Corvette%20ZR-1%20Challenge%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>860235627bdd27ea25bff178bc127f5375c202be</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Crackout (E).nes</code></td><td>2</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/Europe/Crackout%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.51)</td><td><code>58ac7351516d137476cdacb28ae60f680f5f27d3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Darkwing Duck (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/Europe/Darkwing%20Duck%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.01, review)</td><td><code>5f999fb675c83c03812b53ece0f2ca20656dfb70</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Defender of the Crown (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/Europe/Defender%20of%20the%20Crown%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.61)</td><td><code>3c5a55fb4364d4a6ab7ecdbe02e777fced8a58fe</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Devil World (E) [!].nes</code></td><td>0</td><td>1</td><td>0</td><td>9</td><td><a href="build/batch-skip/Europe/Devil%20World%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.23, review)</td><td><code>0ac20dda00a02749453753263fdd8de37a3023c7</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Digger T. Rock - The Legend of the Lost City (E).nes</code></td><td>7</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/Europe/Digger%20T.%20Rock%20-%20The%20Legend%20of%20the%20Lost%20City%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>b024e568ebfb7314460946990407fcf2225c1996</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Double Dragon (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>14</td><td><a href="build/batch-skip/Europe/Double%20Dragon%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.33)</td><td><code>0bec97a1c7191757ec961b0dbd2674145674ed5a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Double Dragon 3 - The Sacred Stones (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/Europe/Double%20Dragon%203%20-%20The%20Sacred%20Stones%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20 s (review)</a></td><td>Similar (0.40)</td><td><code>5d370312b65ce8058cf9c7999c7ddbe1bf10d376</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Dr Mario (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>12</td><td><a href="build/batch-skip/Europe/Dr%20Mario%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.11, review)</td><td><code>5911a6fe7a20a514f130fbca3b9ef5e8481fd9f2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Dragon&#x27;s Lair (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/Europe/Dragon%27s%20Lair%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.33)</td><td><code>b5192ad295be365baa55f7dfc169da781a4f512d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Drop Zone (E).nes</code></td><td>3</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/Europe/Drop%20Zone%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20 s (review)</a></td><td>Similar (0.44)</td><td><code>2705e49291e2dea9b739816be4857bd403577006</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Duck Tales (E).nes</code></td><td>2</td><td>0</td><td>0</td><td>14</td><td><a href="build/batch-skip/Europe/Duck%20Tales%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.01, review)</td><td><code>b658806ce8c8d24b64aa56a7e59fe1b211c7427b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Dynablaster (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>16</td><td><a href="build/batch-skip/Europe/Dynablaster%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>58edd4bb692191c1bac79d0b8b4ca1d6f6eb9305</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Elite (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/Europe/Elite%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20 s (review)</a></td><td>Different (0.13, review)</td><td><code>02b277caef0970078dfb3f2dbb7ced731380ecfd</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Excitebike (E).nes</code></td><td>0</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/Europe/Excitebike%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.02, review)</td><td><code>406542b9f2bd1b88ed6f3cfc58b6d55bbbbae2da</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>F-1 Sensation (E) [!].nes</code></td><td>4</td><td>0</td><td>2</td><td>92</td><td><a href="build/batch-skip/Europe/F-1%20Sensation%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>778aca0f68852969346cf4a94d824ec44e5543ff</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Faxanadu (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>7</td><td><a href="build/batch-skip/Europe/Faxanadu%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.00, review)</td><td><code>1ad774e6f07c32c75ead02a8de7f38d73340041f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Flintstones - The Rescue of Dino &amp; Hoppy, The (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/Europe/Flintstones%20-%20The%20Rescue%20of%20Dino%20%26%20Hoppy%2C%20The%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>9695b227545fca9cd6c95abf348ff51b175634f6</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Four Players Tennis (E) [!].nes</code></td><td>1</td><td>0</td><td>1</td><td>24</td><td><a href="build/batch-skip/Europe/Four%20Players%20Tennis%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>9748532be013ab9f5d08a408a898cccd24e5386a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Galaxy 5000 (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>27</td><td><a href="build/batch-skip/Europe/Galaxy%205000%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.03, review)</td><td><code>05414a8a47abbb37817968005f198829d53ec92f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Gargoyle&#x27;s Quest 2 - The Demon Darkness (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>16</td><td><a href="build/batch-skip/Europe/Gargoyle%27s%20Quest%202%20-%20The%20Demon%20Darkness%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.12, review)</td><td><code>6a5e46b107c6dd7cc161589bb5c92c340c604a0f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Gauntlet 2 (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>13</td><td><a href="build/batch-skip/Europe/Gauntlet%202%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>1ae143db5f42df81c0db83523dbd38910579ddf9</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ghosts&#x27;n Goblins (E).nes</code></td><td>2</td><td>0</td><td>0</td><td>7</td><td><a href="build/batch-skip/Europe/Ghosts%27n%20Goblins%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.41)</td><td><code>f69210c750c8d40258d8b31e46c303ce581ce642</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Goal! (E).nes</code></td><td>1</td><td>0</td><td>6</td><td>1</td><td><a href="build/batch-skip/Europe/Goal%21%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>d3bbb7e28d1ed62eb8cba56b4fb24bc736a14d89</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Goal! Two (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>23</td><td><a href="build/batch-skip/Europe/Goal%21%20Two%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.09, review)</td><td><code>06878cfee4001e6f7396b384b1ffd80d219dc4f7</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Godzilla - Monster of Monsters! (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>264</td><td><a href="build/batch-skip/Europe/Godzilla%20-%20Monster%20of%20Monsters%21%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (-0.00, review)</td><td><code>526cad2150f988186de7ebb05c32c88c366baf8d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Golf (E).nes</code></td><td>0</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/Europe/Golf%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>c8989e0cc7e9cb07662b125459af32184e5cc8a3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Goonies 2, The (E).nes</code></td><td>2</td><td>0</td><td>0</td><td>26</td><td><a href="build/batch-skip/Europe/Goonies%202%2C%20The%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.09, review)</td><td><code>0520db28e40d7ab21047570b2034345c5168e227</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Gradius (E).nes</code></td><td>3</td><td>0</td><td>0</td><td>7</td><td><a href="build/batch-skip/Europe/Gradius%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.42)</td><td><code>489fcb79b6c20584673f04520e77c6d0dda734be</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Gremlins 2 - The New Batch (E) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/Europe/Gremlins%202%20-%20The%20New%20Batch%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.07, review)</td><td><code>fd0ba5f08e504bf7872745e8c657dd70f6c15b12</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Gun Smoke (E).nes</code></td><td>2</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/Europe/Gun%20Smoke%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.20, review)</td><td><code>f824b31ff993c22d639fc281e424cff99e653f8b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Hammerin&#x27; Harry (E) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/Europe/Hammerin%27%20Harry%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.25, review)</td><td><code>b017bd17b5a9e07003cfc3c498b3549bdb49cb1a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Hook (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/Europe/Hook%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>82ce25709cf5d55d29b6c11aa7441edac9cfa9c6</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Hudson&#x27;s Adventure Island 2 (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>35</td><td><a href="build/batch-skip/Europe/Hudson%27s%20Adventure%20Island%202%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30 s (review)</a></td><td>Different (0.02, review)</td><td><code>0ca85009086f2b5ddcaf2a81a4641e2a48b7e134</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Hunt for Red October, The (E) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/Europe/Hunt%20for%20Red%20October%2C%20The%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.01, review)</td><td><code>82e3b9842cd074a255ff5887ea51b50b48486bd3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ikari Warriors (E).nes</code></td><td>2</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/Europe/Ikari%20Warriors%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.00, review)</td><td><code>c56cfd8c94baf32ea7958821704224f777a5aabb</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>International Cricket (E) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/Europe/International%20Cricket%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Crash</td><td><code>d3b09e998ab11568561a0f686045ff50eb871767</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>International Cricket (Prototype) (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/Europe/International%20Cricket%20%28Prototype%29%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Different (0.08, review)</td><td><code>f1d95ef905be78613c27b3c72c33b35496325035</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ironsword - Wizards &amp; Warriors 2 (E) [!].nes</code></td><td>7</td><td>0</td><td>1</td><td>22</td><td><a href="build/batch-skip/Europe/Ironsword%20-%20Wizards%20%26%20Warriors%202%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Different (0.12, review)</td><td><code>bf7b26e28cecc6a46131971210bfb10123ab9dab</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Isolated Warrior (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/Europe/Isolated%20Warrior%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>0438496b52d802ce2abf3d1fcfd1fbdd8301a508</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Jack Nicklaus&#x27; Greatest 18 Holes of Champ. Golf (E).nes</code></td><td>2</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/Europe/Jack%20Nicklaus%27%20Greatest%2018%20Holes%20of%20Champ.%20Golf%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>775d0960234de2da021cf30461d3e3d74e28ba1b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Jackie Chan&#x27;s Action Kung Fu (E) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/Europe/Jackie%20Chan%27s%20Action%20Kung%20Fu%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>ba513fb887d14f82d04095dc5de960c7ba123302</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>James Bond Jr (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/Europe/James%20Bond%20Jr%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>48d09e146a7005d511b653661b29074bfbbddd64</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Jimmy Connor&#x27;s Tennis (E).nes</code></td><td>2</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/Europe/Jimmy%20Connor%27s%20Tennis%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.06, review)</td><td><code>be734ac92327bc032b2136014ad86a189155a4f6</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Jungle Book, The (E) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/Europe/Jungle%20Book%2C%20The%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.10, review)</td><td><code>b4b00569d18042722714f8d070974ced0716d0ac</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Kabuki - Quantum Fighter (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/Europe/Kabuki%20-%20Quantum%20Fighter%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30, 45 s (review)</a></td><td>Different (0.25, review)</td><td><code>776d89a503071f01dc1d88e19edb30f2be8e1ead</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Kick Off (E).nes</code></td><td>2</td><td>1</td><td>0</td><td>3</td><td><a href="build/batch-skip/Europe/Kick%20Off%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.25, review)</td><td><code>5988292dbae6bc8452a343256c66dbe7a1fefc36</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Kickle Cubicle (E) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>37</td><td><a href="build/batch-skip/Europe/Kickle%20Cubicle%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>534ce3ffa3f998866c42f9bfff92837e229c2c0e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Kirby&#x27;s Adventure (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>17</td><td><a href="build/batch-skip/Europe/Kirby%27s%20Adventure%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>0634cf75518b28241cc0d51b73102e2b3aa744de</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Konami Hyper Soccer (E).nes</code></td><td>2</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/Europe/Konami%20Hyper%20Soccer%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Different (0.12, review)</td><td><code>1cc3e9d52c59599feb4b8f8243046d132967b815</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Krusty&#x27;s Fun House (E).nes</code></td><td>4</td><td>0</td><td>1</td><td>9</td><td><a href="build/batch-skip/Europe/Krusty%27s%20Fun%20House%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>0581d6a31bb92bfbc8c89a44629c672ec5c5872b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Legend of Prince Valiant, The (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/Europe/Legend%20of%20Prince%20Valiant%2C%20The%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>1586d84972b46844d8665b931e34d155e11f3a02</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Lifeforce (E) [!].nes</code></td><td>2</td><td>0</td><td>2</td><td>27</td><td><a href="build/batch-skip/Europe/Lifeforce%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>11b1afd5d53b880ca6ab808672dbc3bff3c57493</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Lion King, The (E).nes</code></td><td>7</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/Europe/Lion%20King%2C%20The%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Similar (0.56)</td><td><code>7841c458014849207bb63b60e1da7d5c6884c5dd</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Little Nemo - The Dream Master (E).nes</code></td><td>4</td><td>0</td><td>1</td><td>21</td><td><a href="build/batch-skip/Europe/Little%20Nemo%20-%20The%20Dream%20Master%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>3994f2498ae09e150c3c7dde669b58889f859691</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Little Ninja Brothers (E).nes</code></td><td>4</td><td>0</td><td>2</td><td>50</td><td><a href="build/batch-skip/Europe/Little%20Ninja%20Brothers%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>7b3fe739b9141809e39eb9cc357e3916a8ed5591</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Low G Man (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>23</td><td><a href="build/batch-skip/Europe/Low%20G%20Man%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>078d4640b709d32a01f9025a044f4c1f50006fc1</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Lunar Pool (E).nes</code></td><td>0</td><td>3</td><td>0</td><td>17</td><td><a href="build/batch-skip/Europe/Lunar%20Pool%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.15, review)</td><td><code>de816d1b6b804f4d3fc39953511965c408774244</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>M82 Game Selectable Working Product Display (E).nes</code></td><td>0</td><td>1</td><td>0</td><td>11</td><td><a href="build/batch-skip/Europe/M82%20Game%20Selectable%20Working%20Product%20Display%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.37)</td><td><code>d4e3c7b79ca73d86146f3c156d38a5e3611a9f17</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mach Rider (E) [!].nes</code></td><td>0</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/Europe/Mach%20Rider%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>f7194c7493fcf6d4266ce06aa0c348c158c352bc</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Maniac Mansion (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>45</td><td><a href="build/batch-skip/Europe/Maniac%20Mansion%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Different (0.12, review)</td><td><code>e57bea7d3fb051204707f050337db002d5ec0178</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Marble Madness (E).nes</code></td><td>7</td><td>0</td><td>0</td><td>26</td><td><a href="build/batch-skip/Europe/Marble%20Madness%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>6cd36de369175bf79c22908ecc22c2dfd1980812</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mario &amp; Yoshi (E) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/Europe/Mario%20%26%20Yoshi%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 45 s (review)</a></td><td>Different (0.17, review)</td><td><code>9ca35258a3637b43c45ef7f17a75c7b32ea969a8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>McDonaldland (E) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>17</td><td><a href="build/batch-skip/Europe/McDonaldland%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>95c0d1e1bf8955779991d6c54ab865f4b52d8b0a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mega Man (E) [!].nes</code></td><td>2</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/Europe/Mega%20Man%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.17, review)</td><td><code>0fe255649359ece8cb64b6f24acaf09f17af746c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mega Man 2 (E) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>313</td><td><a href="build/batch-skip/Europe/Mega%20Man%202%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.03, review)</td><td><code>a9daff94a800625a5d10345c3a3c8952fb57cf87</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mega Man 4 (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>16</td><td><a href="build/batch-skip/Europe/Mega%20Man%204%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Different (0.18, review)</td><td><code>bd607be30af655a2f171a45e1588b5eec45e2fae</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Metal Gear (E) [!].nes</code></td><td>2</td><td>1</td><td>1</td><td>17</td><td><a href="build/batch-skip/Europe/Metal%20Gear%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.07, review)</td><td><code>98d609c626a494e34e891d0fbb5473212680c5ae</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Metroid (E) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>18</td><td><a href="build/batch-skip/Europe/Metroid%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.00, review)</td><td><code>3fee66db182cfcf38249815abacf579b933896cb</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mission Impossible (E) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/Europe/Mission%20Impossible%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>cf665cff292eb1f5d68433b9f6c0afbbdec0e460</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Monster in My Pocket (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/Europe/Monster%20in%20My%20Pocket%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Similar (0.29)</td><td><code>f48a27d0414187399b9d15df31738b5dbc3e9478</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>New Ghostbusters 2 (E) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/Europe/New%20Ghostbusters%202%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.01, review)</td><td><code>1e1cca1663aca0dd0d3372e842eaac8fcd245802</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>New Zealand Story (E).nes</code></td><td>4</td><td>0</td><td>2</td><td>22</td><td><a href="build/batch-skip/Europe/New%20Zealand%20Story%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>efc64e19b71418d2e8825d03f05b09f6f1c005ff</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Nintendo World Cup (E) (REV 3).nes</code></td><td>4</td><td>0</td><td>3</td><td>8</td><td><a href="build/batch-skip/Europe/Nintendo%20World%20Cup%20%28E%29%20%28REV%203%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.07, review)</td><td><code>d5ea3630b72d36a7f69d6cad294662d72eb82eb0</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Nintendo World Cup (E).nes</code></td><td>4</td><td>0</td><td>2</td><td>9</td><td><a href="build/batch-skip/Europe/Nintendo%20World%20Cup%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.07, review)</td><td><code>bd1c44c1b74fe0827ed06b49df802b9f6c214a8e</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Noah&#x27;s Ark (E).nes</code></td><td>4</td><td>1</td><td>0</td><td>9</td><td><a href="build/batch-skip/Europe/Noah%27s%20Ark%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>29bf9a7a12f2e5777fb6d31a6e812e294aebcee8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Over Horizon (E) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/Europe/Over%20Horizon%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.04, review)</td><td><code>1e68ac56f847b3520ff8959f2073eb2140c32a75</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Pac-Man (Namco) (E) [!].nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/Europe/Pac-Man%20%28Namco%29%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.14, review)</td><td><code>feb45bcbcd2326c14280db17330b665ec6adc0cc</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Parasol Stars - The Story of Bubble Bobble 3 (E) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/Europe/Parasol%20Stars%20-%20The%20Story%20of%20Bubble%20Bobble%203%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>55b48c514555baf7f2045b23f4f073d0f5985805</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Parodius (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>51</td><td><a href="build/batch-skip/Europe/Parodius%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.46)</td><td><code>5cc0e585e1770f525af930ce59eb6ee4df206050</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Pinball (E) [!].nes</code></td><td>0</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/Europe/Pinball%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.30)</td><td><code>fd3eb4c91c12cea8be20ed85befca813d3b35e21</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Pro Action Replay (E) [!].nes</code></td><td>0</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/Europe/Pro%20Action%20Replay%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.07, review)</td><td><code>72957984d4cac4375e1067872bb7381afa307af8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Probotector (E).nes</code></td><td>2</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/Europe/Probotector%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.45)</td><td><code>6531ff3a062c2a83fa9683bf8a859a3500e8d9af</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Probotector 2 - Return of the Evil Forces (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/Europe/Probotector%202%20-%20Return%20of%20the%20Evil%20Forces%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>786f4a93a5c0a4804c3ddd2bef7d865e2405c825</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rackets &amp; Rivals (E) [!].nes</code></td><td>4</td><td>0</td><td>1</td><td>31</td><td><a href="build/batch-skip/Europe/Rackets%20%26%20Rivals%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Different (0.05, review)</td><td><code>2029f5034d25aabfc5f1b86aeceaf46ffc663d3d</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Rad Racer (E).nes</code></td><td>1</td><td>1</td><td>0</td><td>2</td><td><a href="build/batch-skip/Europe/Rad%20Racer%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.11, review)</td><td><code>66a0be81eb404220b2c519dcc3ca3432e883ac5a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rainbow Islands - The Story of Bubble Bobble 2 (E) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/Europe/Rainbow%20Islands%20-%20The%20Story%20of%20Bubble%20Bobble%202%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>fa8eb00083251d7aa4f3b1cee239c7076a79da56</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>RC Pro-Am (E) (PRG 0).nes</code></td><td>7</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/Europe/RC%20Pro-Am%20%28E%29%20%28PRG%200%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.02, review)</td><td><code>9621da68be6d499cbfa8053f84d42afacda7b5cc</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>RC Pro-Am (E) (PRG 1).nes</code></td><td>1</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/Europe/RC%20Pro-Am%20%28E%29%20%28PRG%201%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>6a741992e0048aa3787a39fbcdc9f07329e558a6</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rescue - The Embassy Mission (E) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>31</td><td><a href="build/batch-skip/Europe/Rescue%20-%20The%20Embassy%20Mission%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>73b39b402d1730fc95e0871c3703686f594bfda9</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Road Fighter (E) [!].nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/Europe/Road%20Fighter%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.14, review)</td><td><code>0d5099bcf2acdba811ff9ceffc4ac0fe076bb54d</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Robocop (E) [!].nes</code></td><td>4</td><td>1</td><td>0</td><td>26</td><td><a href="build/batch-skip/Europe/Robocop%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>d2c138be04e35ac1b193d3605051fe6805c493e5</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rod Land (E) [!].nes</code></td><td>2</td><td>0</td><td>0</td><td>29</td><td><a href="build/batch-skip/Europe/Rod%20Land%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20 s (review)</a></td><td>Crash</td><td><code>34e755c33ef9be6ac5d2270f4d48c5a49f2365b4</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rush&#x27;n Attack (E).nes</code></td><td>2</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/Europe/Rush%27n%20Attack%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.74)</td><td><code>cd86f567ac9da6c1c44d5008df2d2a0dae2b1f49</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rygar (E) [!].nes</code></td><td>2</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/Europe/Rygar%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>8cfef634a4402c858d73fc426817386be9be8f65</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Shadow Warriors (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/Europe/Shadow%20Warriors%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 45 s (review)</a></td><td>Different (0.17, review)</td><td><code>1626787616256701c4ac6b7489531b82bfbc632b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Shadow Warriors 2 (E) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/Europe/Shadow%20Warriors%202%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.12, review)</td><td><code>5e982f48c34582d64ddbad559b8f29e66fe14528</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Shadowgate (E) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/Europe/Shadowgate%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>b1f81835d14f3f37456fc0e6b6c20a1d4d48d297</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Shatterhand (E) [!].nes</code></td><td>4</td><td>0</td><td>2</td><td>69</td><td><a href="build/batch-skip/Europe/Shatterhand%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>25bd7ef3dfdb5f62697d6fde80711ed4ce0229e8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Silent Service (E).nes</code></td><td>2</td><td>0</td><td>0</td><td>16</td><td><a href="build/batch-skip/Europe/Silent%20Service%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Similar (0.32)</td><td><code>a49ecaa6ef1e634cd5b8f288fa461c5fba7d8e79</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Simpsons - Bart Vs the Space Mutants, The (E) [!].nes</code></td><td>1</td><td>0</td><td>1</td><td>8</td><td><a href="build/batch-skip/Europe/Simpsons%20-%20Bart%20Vs%20the%20Space%20Mutants%2C%20The%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>6e00647579904835b8f237875b81cc6d19839d51</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Skate or Die! (E) [!].nes</code></td><td>2</td><td>0</td><td>1</td><td>2</td><td><a href="build/batch-skip/Europe/Skate%20or%20Die%21%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.07, review)</td><td><code>644ab226acf18858c11df81c0f3fe487219fbb08</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Slalom (E).nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/Europe/Slalom%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.07, review)</td><td><code>b3c05018c63b233c77381c163e010ca1660461f2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Smash TV (E) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>11</td><td><a href="build/batch-skip/Europe/Smash%20TV%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>5e269f0af57996c249d92ab3672fe16192c395b0</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Smurfs, The (E) [!].nes</code></td><td>2</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/Europe/Smurfs%2C%20The%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30, 45 s (review)</a></td><td>Different (0.01, review)</td><td><code>50bbda3f1f989126bfbb328b67a105495d94601a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Snake Rattle&#x27;n Roll (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/Europe/Snake%20Rattle%27n%20Roll%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Similar (0.50)</td><td><code>8e37429077aede24a635af20ad9b7e43b52d1fb9</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Snake&#x27;s Revenge (E) [!].nes</code></td><td>1</td><td>1</td><td>1</td><td>29</td><td><a href="build/batch-skip/Europe/Snake%27s%20Revenge%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>92609510f44537ddc7ad55534379dbeb382c31a7</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Soccer (E) [!].nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/Europe/Soccer%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.15, review)</td><td><code>72b00dba309438b9a1c1af1ca3f4609141cc521d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Solar Jetman - Hunt for the Golden Warpship (E).nes</code></td><td>7</td><td>0</td><td>2</td><td>21</td><td><a href="build/batch-skip/Europe/Solar%20Jetman%20-%20Hunt%20for%20the%20Golden%20Warpship%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Different (0.13, review)</td><td><code>eb60b5015be750db9484d7f5a74fdd23ec22d150</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Solomon&#x27;s Key (E) [!].nes</code></td><td>3</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/Europe/Solomon%27s%20Key%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>89ab8f53154c9dcddafe46c16b31df7e00fe2538</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Solstice (E) [!].nes</code></td><td>7</td><td>1</td><td>1</td><td>62</td><td><a href="build/batch-skip/Europe/Solstice%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>2931a37cfcaa7d2e4bafd5a2ff7084e0c2a5212e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Spy Vs Spy (E) [!].nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/Europe/Spy%20Vs%20Spy%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.00, review)</td><td><code>77bfad0f65c24e149536d3dbd453d6975a412b72</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Star Wars (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/Europe/Star%20Wars%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20 s (review)</a></td><td>Different (0.08, review)</td><td><code>163320fe5f241efd91341e07060665829f99b596</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Stealth ATF (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/Europe/Stealth%20ATF%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.02, review)</td><td><code>6cb6df6d983d9d13039adc7f6631aa1f4e8677ff</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Street Gangs (E).nes</code></td><td>4</td><td>0</td><td>1</td><td>52</td><td><a href="build/batch-skip/Europe/Street%20Gangs%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.26, review)</td><td><code>dd78ece5ab0c4467f00f366455da9f79bd734b9b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Mario Bros (E) [a1].nes</code></td><td>0</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/Europe/Super%20Mario%20Bros%20%28E%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.58)</td><td><code>353bc2203f8626c5a52cf1e47264acad07503c01</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Mario Bros (E).nes</code></td><td>0</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/Europe/Super%20Mario%20Bros%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.43)</td><td><code>ab30029efec6ccfc5d65dfda7fbc6e6489a80805</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Mario Bros - Duck Hunt (E).nes</code></td><td>66</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/Europe/Super%20Mario%20Bros%20-%20Duck%20Hunt%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.23, review)</td><td><code>d88140962ddad5b852928e2e3ee88f295456d250</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Super Mario Bros 2 (E) [!].nes</code></td><td>4</td><td>1</td><td>1</td><td>8</td><td><a href="build/batch-skip/Europe/Super%20Mario%20Bros%202%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.32)</td><td><code>989b9b20a1d47fc1086e444f53d3f890a63b6d38</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Mario Bros 3 (E).nes</code></td><td>4</td><td>0</td><td>2</td><td>53</td><td><a href="build/batch-skip/Europe/Super%20Mario%20Bros%203%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>bd1a5b3c6918d3b01df0b2789ab0e726bb9209e0</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Off-Road (E) [!].nes</code></td><td>7</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/Europe/Super%20Off-Road%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.04, review)</td><td><code>3599bf38271aa0fce25ed798558ea11f053b8e93</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Spike V&#x27;Ball (E) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>11</td><td><a href="build/batch-skip/Europe/Super%20Spike%20V%27Ball%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.03, review)</td><td><code>729be18d3e6e5448adc0f40b83d6022ff3206b81</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Turrican (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>17</td><td><a href="build/batch-skip/Europe/Super%20Turrican%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.61)</td><td><code>2b9ae5455b16e0fb5cbb5cad13dd239647a1f94b</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Sword Master (E) [!].nes</code></td><td>4</td><td>1</td><td>1</td><td>26</td><td><a href="build/batch-skip/Europe/Sword%20Master%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>1f205404179247d5a1cc15a27c19efde0fa94b84</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Swords and Serpents (E) [!].nes</code></td><td>2</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/Europe/Swords%20and%20Serpents%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Similar (0.36)</td><td><code>cecbc0da4abc2056474bef7f54454af1caefd627</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>TaleSpin (E) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>11</td><td><a href="build/batch-skip/Europe/TaleSpin%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.21, review)</td><td><code>7738a95a04f89e55eb74a7b27a1cf6e64ebeed28</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tecmo World Wrestling (E).nes</code></td><td>1</td><td>0</td><td>3</td><td>23</td><td><a href="build/batch-skip/Europe/Tecmo%20World%20Wrestling%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (-0.02, review)</td><td><code>00ebb12f84869ac7302941247390aa5851ece5c7</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Teenage Mutant Hero Turtles (E).nes</code></td><td>1</td><td>0</td><td>4</td><td>30</td><td><a href="build/batch-skip/Europe/Teenage%20Mutant%20Hero%20Turtles%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.00, review)</td><td><code>1975dcab8a9ef18439fe7633b718ae283afcdd10</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Teenage Mutant Hero Turtles 2 (E) [!].nes</code></td><td>4</td><td>0</td><td>3</td><td>40</td><td><a href="build/batch-skip/Europe/Teenage%20Mutant%20Hero%20Turtles%202%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.23, review)</td><td><code>6e749011a528a2ce77ff0d12948efb7a1ef34912</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tennis (E) [!].nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/Europe/Tennis%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.55)</td><td><code>61670311f8e01af6a6c6b9983d0a264971bfcaa5</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Terminator 2 - Judgement Day (E) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>14</td><td><a href="build/batch-skip/Europe/Terminator%202%20-%20Judgement%20Day%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>6c1dc6f25a6b85bfe42d7206f2e6a65e881c6d1f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tetris 2 (E).nes</code></td><td>4</td><td>0</td><td>4</td><td>30</td><td><a href="build/batch-skip/Europe/Tetris%202%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>0401ae37e01ed147c5d0ab989d92e969e373d4db</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tiger-Heli (E) [!].nes</code></td><td>3</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/Europe/Tiger-Heli%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>eb9380abbbcec0ea293bbb1e1cc3d1d3281809fb</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Time Lord (E).nes</code></td><td>7</td><td>0</td><td>0</td><td>23</td><td><a href="build/batch-skip/Europe/Time%20Lord%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>7932ab59121ede79aa3793cfc396b1f88f8d0594</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Top Gun (E) [!].nes</code></td><td>2</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/Europe/Top%20Gun%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.62)</td><td><code>44e0daef50bf28ffba96ab0467ccf6de11f39b69</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Top Gun - The Second Mission (E).nes</code></td><td>4</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/Europe/Top%20Gun%20-%20The%20Second%20Mission%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.02, review)</td><td><code>cd6f17fb80993a03007a7b05c453b378bfc1fdae</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Totally Rad (E) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/Europe/Totally%20Rad%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>d4f439c569f1211a0794a62b4297e5e7acc0ee4c</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Track &amp; Field 2 (E).nes</code></td><td>1</td><td>1</td><td>1</td><td>72</td><td><a href="build/batch-skip/Europe/Track%20%26%20Field%202%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.60)</td><td><code>70b74fc1f7623f133a7f49f9e1b54418164f4056</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Track &amp; Field in Barcelona (E).nes</code></td><td>3</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/Europe/Track%20%26%20Field%20in%20Barcelona%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.15, review)</td><td><code>830d9875c723a15fb322b4f12a750f618268e80b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Trojan (E).nes</code></td><td>2</td><td>0</td><td>0</td><td>12</td><td><a href="build/batch-skip/Europe/Trojan%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>2f0229c6715812705e3ea1395cb47b2fb6ded57f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Trolls in Crazyland (E).nes</code></td><td>4</td><td>0</td><td>2</td><td>44</td><td><a href="build/batch-skip/Europe/Trolls%20in%20Crazyland%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 45 s (review)</a></td><td>Different (0.21, review)</td><td><code>9ee143e06d14746cc48a1d9aa226cdbce878bbb7</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Turbo Racing (E).nes</code></td><td>1</td><td>0</td><td>0</td><td>39</td><td><a href="build/batch-skip/Europe/Turbo%20Racing%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.04, review)</td><td><code>fe4b4ab432016207b90a3a95875b0f32ac14b42c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ufouria (E).nes</code></td><td>4</td><td>0</td><td>8</td><td>54</td><td><a href="build/batch-skip/Europe/Ufouria%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>ad6f93b83bcc0454f0dcdd68b364ae3001e76c15</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wizards &amp; Warriors (E).nes</code></td><td>7</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/Europe/Wizards%20%26%20Warriors%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.08, review)</td><td><code>61ff5043afb71553b21f04378b0e9f3179b5ef81</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wrath of the Black Manta (E) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>13</td><td><a href="build/batch-skip/Europe/Wrath%20of%20the%20Black%20Manta%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>949c82b9502bf8c1cc253e2df908b354c9e292e8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wrestlemania Challenge (E) [!].nes</code></td><td>2</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/Europe/Wrestlemania%20Challenge%20%28E%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>b49191922a536c89e9767d9ef8206bb8ff98a5e4</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>WWF Steel Cage Challenge (E).nes</code></td><td>4</td><td>1</td><td>0</td><td>6</td><td><a href="build/batch-skip/Europe/WWF%20Steel%20Cage%20Challenge%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>a5f605193269d7025ced1508fc2008ab8f06ed25</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Xevious (E).nes</code></td><td>0</td><td>0</td><td>0</td><td>11</td><td><a href="build/batch-skip/Europe/Xevious%20%28E%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.08, review)</td><td><code>81fc58bef97b2230ab622d4ef6d329fcd8922abe</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Zelda 2 - The Adventure of Link (E) (PRG 0).nes</code></td><td>1</td><td>0</td><td>0</td><td>13</td><td><a href="build/batch-skip/Europe/Zelda%202%20-%20The%20Adventure%20of%20Link%20%28E%29%20%28PRG%200%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>83829328f7f51dbe1caa129a488d1513cf4fecf0</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Zelda 2 - The Adventure of Link (E) (PRG 2).nes</code></td><td>1</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/Europe/Zelda%202%20-%20The%20Adventure%20of%20Link%20%28E%29%20%28PRG%202%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>354577d85f6cdaf105b708013b20ac936dc32fa1</code></td></tr>
+</tbody></table>
 
 </details>
 
-<details><summary>World (33 built)</summary>
+<details><summary>USA (796 built)</summary>
 
-| ROM file | Mapper | Warnings | Fallback diagnostics |
-|---|---:|---:|---:|
-| `1942 (JU).nes` | 0 | 2 | 3 |
-| `Balloon Fight (JU).nes` | 0 | 0 | 0 |
-| `Baseball (UE) [!].nes` | 0 | 11 | 22 |
-| `Bubble Bath Babes (UE) [!].nes` | 3 | 0 | 0 |
-| `Clu Clu Land (JU).nes` | 0 | 2 | 5 |
-| `Donkey Kong (JU).nes` | 0 | 0 | 0 |
-| `Donkey Kong 3 (JUE).nes` | 0 | 0 | 8 |
-| `Donkey Kong Jr. (JU).nes` | 0 | 1 | 1 |
-| `Dr Mario (JU) [a1].nes` | 1 | 2 | 10 |
-| `Dr Mario (JU).nes` | 1 | 2 | 10 |
-| `Duck Hunt (JUE).nes` | 0 | 0 | 0 |
-| `Excitebike (JU).nes` | 0 | 0 | 2 |
-| `Fantastic Adventures of Dizzy, The (Aladdin) (UE).nes` | 2 | 3 | 6 |
-| `Golf (JU).nes` | 0 | 0 | 0 |
-| `Gyromite (JUE).nes` | 0 | 0 | 0 |
-| `Hogan's Alley (JU).nes` | 0 | 2 | 7 |
-| `Ice Climber (JE).nes` | 0 | 7 | 0 |
-| `Kid Icarus (UE).nes` | 1 | 1 | 5 |
-| `Mach Rider (JU) [a1].nes` | 0 | 2 | 3 |
-| `Mach Rider (JU).nes` | 0 | 2 | 3 |
-| `Mario Bros (JU).nes` | 0 | 0 | 2 |
-| `Peek-A-Boo Poker (UE) [!].nes` | 3 | 1 | 0 |
-| `Pinball (JU).nes` | 0 | 1 | 3 |
-| `Popeye (JU) (PRG 0) [a1].nes` | 0 | 0 | 0 |
-| `Popeye (JU) (PRG 0).nes` | 0 | 0 | 0 |
-| `Popeye (JU) (PRG 1) [!].nes` | 0 | 0 | 0 |
-| `Soccer (JU).nes` | 0 | 0 | 0 |
-| `Stack-Up (JU).nes` | 0 | 0 | 0 |
-| `Super Mario Bros (JU) (PRG 0).nes` | 0 | 0 | 0 |
-| `Super Mario Bros (JU) (PRG 1).nes` | 0 | 0 | 0 |
-| `Tennis (JU).nes` | 0 | 0 | 0 |
-| `Urban Champion (JU).nes` | 0 | 0 | 0 |
-| `Wrecking Crew (JUE).nes` | 1 | 0 | 14 |
+<table><thead><tr><th>ROM file</th><th>Mapper</th><th>Warnings</th><th>Limitations</th><th>Fallback diagnostics</th><th>Screen</th><th>Intro check</th><th>SHA1</th></tr></thead><tbody>
+<tr style="background-color:#d9ead3"><td><code>10-Yard Fight (U).nes</code></td><td>0</td><td>0</td><td>1</td><td>18</td><td><a href="build/batch-skip/USA/10-Yard%20Fight%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.20, review)</td><td><code>6416170dd2b2a741cfdade7ebec1cefb664e99e4</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>1943 (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>72</td><td><a href="build/batch-skip/USA/1943%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.61)</td><td><code>443d235fbdd0e0b3adb1dcf18c6caa7eceec8bee</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>3-D Battles of World Runner, The (U).nes</code></td><td>2</td><td>1</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/3-D%20Battles%20of%20World%20Runner%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.70)</td><td><code>75b6cc94a952875c936dabfbb6157f9a11c5ac49</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>720 (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>28</td><td><a href="build/batch-skip/USA/720%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.00, review)</td><td><code>b92ca0784c6012e0978cb9c42fe0c2919b83cf32</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>8 Eyes (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/8%20Eyes%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>fddc581f9837c47628fcfba01f258f3318af9641</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Abadox (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Abadox%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.06, review)</td><td><code>e20d3f4fefa0ad7de198f957563f70b11410af52</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>AD&amp;D Dragon Strike (U) [a1].nes</code></td><td>4</td><td>0</td><td>1</td><td>12</td><td><a href="build/batch-skip/USA/AD%26D%20Dragon%20Strike%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.19, review)</td><td><code>7a888c56b64ffd5a1b2653fa6b6d9c207fb6006f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>AD&amp;D Dragon Strike (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>12</td><td><a href="build/batch-skip/USA/AD%26D%20Dragon%20Strike%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.20, review)</td><td><code>3159713a9a1c27fb4df49a99e6115334734e5020</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>AD&amp;D Heroes of the Lance (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>56</td><td><a href="build/batch-skip/USA/AD%26D%20Heroes%20of%20the%20Lance%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.42)</td><td><code>d9328b02916d365c97ed21074333257968e55f91</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>AD&amp;D Hillsfar (U) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>22</td><td><a href="build/batch-skip/USA/AD%26D%20Hillsfar%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>806eb65696593368bef9b62e63b1d8624c637030</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>AD&amp;D Pool of Radiance (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/AD%26D%20Pool%20of%20Radiance%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.20, review)</td><td><code>3c6d57e4bde2a993618257063c86f94e746149e9</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Addams Family - Pugsley&#x27;s Scavenger Hunt, The (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/Addams%20Family%20-%20Pugsley%27s%20Scavenger%20Hunt%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.04, review)</td><td><code>4fc0d34e3914199b1cfe849a1bbf24e975d062e5</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Addams Family, The (U).nes</code></td><td>1</td><td>0</td><td>1</td><td>9</td><td><a href="build/batch-skip/USA/Addams%20Family%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>c831410a86a9b759a1e5ec53e8e1ee6789c79569</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Adventures in the Magic Kingdom (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>13</td><td><a href="build/batch-skip/USA/Adventures%20in%20the%20Magic%20Kingdom%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.21, review)</td><td><code>132d56afa2369efbc62010637df37eb15075c7ff</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Adventures of Bayou Billy, The (U).nes</code></td><td>1</td><td>1</td><td>1</td><td>10</td><td><a href="build/batch-skip/USA/Adventures%20of%20Bayou%20Billy%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Different (0.03, review)</td><td><code>7ebcfdc5cebfcd64bb371ede1af42e1b36a7e3e1</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Adventures of Captain Comic, The (U).nes</code></td><td>11</td><td>0</td><td>0</td><td>26</td><td><a href="build/batch-skip/USA/Adventures%20of%20Captain%20Comic%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.49)</td><td><code>8763d97d889e8d2ca4d4f3369f94e5173025580a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Adventures of Dino Riki (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>117</td><td><a href="build/batch-skip/USA/Adventures%20of%20Dino%20Riki%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.20, review)</td><td><code>d0a91cbf4b268e898f17e1b4ad2c0eff6f2cd7bf</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Adventures of Lolo (U) [!].nes</code></td><td>1</td><td>1</td><td>0</td><td>16</td><td><a href="build/batch-skip/USA/Adventures%20of%20Lolo%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>e66048b864f656495a4eb9771b91ac822d6a5c38</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Adventures of Lolo 2 (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>24</td><td><a href="build/batch-skip/USA/Adventures%20of%20Lolo%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>47d217722bc2375163ebb4b0821dd6eb3acb38ff</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Adventures of Lolo 3 (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/USA/Adventures%20of%20Lolo%203%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Different (0.10, review)</td><td><code>b512c9e14ff7cf3ed5a93c79f1be86e870e00f87</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Adventures of Rad Gravity, The (U).nes</code></td><td>1</td><td>1</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Adventures%20of%20Rad%20Gravity%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>946c7124a2d4774522c2664c75103ef960bc54b9</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Adventures of Rocky and Bullwinkle and Friends, The (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/USA/Adventures%20of%20Rocky%20and%20Bullwinkle%20and%20Friends%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30 s (review)</a></td><td>Different (0.04, review)</td><td><code>282d14d15f4b407ea1ace44e150d2766127f3689</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Adventures of Tom Sawyer (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>12</td><td><a href="build/batch-skip/USA/Adventures%20of%20Tom%20Sawyer%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.83)</td><td><code>3d8828fa7ae7108b50979db60f737b95c85b2289</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Air Fortress (U).nes</code></td><td>1</td><td>1</td><td>0</td><td>5</td><td><a href="build/batch-skip/USA/Air%20Fortress%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.07, review)</td><td><code>1b72fc01e717b2f498960dc52bf31d2f0f2feeb3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Airwolf (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>11</td><td><a href="build/batch-skip/USA/Airwolf%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.10, review)</td><td><code>377261e0ed050c1f363a778854a463112e02c567</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Al Unser Jr Turbo Racing (U) [a1].nes</code></td><td>1</td><td>0</td><td>0</td><td>30</td><td><a href="build/batch-skip/USA/Al%20Unser%20Jr%20Turbo%20Racing%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.21, review)</td><td><code>b98acc9bfa29da6618738c3c00597f820f04498a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Al Unser Jr Turbo Racing (U) [a2].nes</code></td><td>1</td><td>0</td><td>0</td><td>30</td><td><a href="build/batch-skip/USA/Al%20Unser%20Jr%20Turbo%20Racing%20%28U%29%20%5Ba2%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.21, review)</td><td><code>1d66edfd624c20e3f971bcb7b6f25bad8c7d18e6</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Al Unser Jr Turbo Racing (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>30</td><td><a href="build/batch-skip/USA/Al%20Unser%20Jr%20Turbo%20Racing%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.03, review)</td><td><code>b6432e0bd03395a2ff964e74067d37cebba8d236</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Alfred Chicken (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>32</td><td><a href="build/batch-skip/USA/Alfred%20Chicken%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>c1bc357fce0aee0973e8d1f7aac75a68d52bea02</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Alien 3 (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Alien%203%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.20, review)</td><td><code>9f6c768850a49a4b50597d952523a927b2b6b48b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Alien Syndrome (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>13</td><td><a href="build/batch-skip/USA/Alien%20Syndrome%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Similar (0.35)</td><td><code>c168859abb5fd221b3f2f5f9be191b577d39075b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>All-Pro Basketball (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/All-Pro%20Basketball%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>249f81368ed63feba0395bf8ce649e7724338029</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Alpha Mission (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Alpha%20Mission%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>a58f8aa49e7292035ad22a82b67cfe57ebff6c56</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Amagon (U) [a1].nes</code></td><td>2</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Amagon%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.48)</td><td><code>4829a0d03a5cb00e7a74ae49e6b4f13a6fb2551d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Amagon (U) [a2].nes</code></td><td>2</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Amagon%20%28U%29%20%5Ba2%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.48)</td><td><code>1f560fd5b13f970459d5dc21ba6ecdec78713594</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Amagon (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Amagon%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.47)</td><td><code>b38f511063e51d109ed5475b73deb68bf1adab98</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>American Gladiators (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/USA/American%20Gladiators%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.10, review)</td><td><code>091f12953f4f2c3afb34d3e6f5438ab499a35d43</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Anticipation (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Anticipation%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.02, review)</td><td><code>3634826a2a03074928052f90928da10dc715e77b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Arch Rivals (U).nes</code></td><td>7</td><td>0</td><td>1</td><td>6</td><td><a href="build/batch-skip/USA/Arch%20Rivals%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.23, review)</td><td><code>5b530e973604a7db8bdd87df5e9ff5de377b6931</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Archon (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/USA/Archon%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>bba67e11a28b8eceb1e1feded17f917abce058ff</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Arkanoid (U).nes</code></td><td>3</td><td>1</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Arkanoid%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.32)</td><td><code>b2b30c4f30dd853c215c17b0c67cfe63d61a3062</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Arkista&#x27;s Ring (U) [!].nes</code></td><td>3</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Arkista%27s%20Ring%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.59)</td><td><code>940d3dac5144e2a6399bad3bbe260d93270af10e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Astyanax (U) (Prototype).nes</code></td><td>4</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Astyanax%20%28U%29%20%28Prototype%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.15, review)</td><td><code>d2c2f075d168e1038809a6b7b6d55035b76159db</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Astyanax (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Astyanax%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>1787c6235fbf16337bb4789817cfe0b15ab3aad7</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Athena (U) [a1].nes</code></td><td>2</td><td>0</td><td>0</td><td>17</td><td><a href="build/batch-skip/USA/Athena%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Different (0.06, review)</td><td><code>bffc505c2edc20503a44a8ef8da9a26c416d01d2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Athena (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>17</td><td><a href="build/batch-skip/USA/Athena%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>8526bf8919b36a891af39cfe447186fb5795af28</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Athletic World (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Athletic%20World%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30 s (review)</a></td><td>Crash</td><td><code>31a992387c1a1179fe60bc5d1c7c8fc98a6a0ed9</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Attack of the Killer Tomatoes (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Attack%20of%20the%20Killer%20Tomatoes%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>9482b61be3f66179abf97377871f7ad85af5495a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Baby Boomer (U).nes</code></td><td>11</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/USA/Baby%20Boomer%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.07, review)</td><td><code>3603dcdd69a12be5b8d00caa0a76cd96c1ee417c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Back to the Future (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Back%20to%20the%20Future%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.04, review)</td><td><code>e97ae831c57414cf1c6b95ce591e106429a7361c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Back to the Future 2 &amp; 3 (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>24</td><td><a href="build/batch-skip/USA/Back%20to%20the%20Future%202%20%26%203%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.76)</td><td><code>2b35156e7726a41fabc32c117402f0dc14731709</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bad Dudes (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>104</td><td><a href="build/batch-skip/USA/Bad%20Dudes%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.20, review)</td><td><code>f19ededc60d3925b75bae71b72448757fd59c3db</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bad News Baseball (U).nes</code></td><td>1</td><td>0</td><td>5</td><td>33</td><td><a href="build/batch-skip/USA/Bad%20News%20Baseball%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.01, review)</td><td><code>ce53e57e2f8f91fb56524ab70fe735fe77459eed</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bad Street Brawler (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/USA/Bad%20Street%20Brawler%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.39)</td><td><code>40ac269cdafcc860698c76fde8927d571f1d36e7</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bandai Golf - Challenge Pebble Beach (U).nes</code></td><td>3</td><td>0</td><td>2</td><td>24</td><td><a href="build/batch-skip/USA/Bandai%20Golf%20-%20Challenge%20Pebble%20Beach%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.34)</td><td><code>4b345929f8d6b5e48f1dd1076515b8e1dcc006f8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Barbie (U) (Rev 3).nes</code></td><td>1</td><td>0</td><td>1</td><td>3</td><td><a href="build/batch-skip/USA/Barbie%20%28U%29%20%28Rev%203%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>c6f359757fb8e0cb9eb97399d7e2f093aa39b3cb</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Barbie (U) (Rev X).nes</code></td><td>1</td><td>0</td><td>1</td><td>3</td><td><a href="build/batch-skip/USA/Barbie%20%28U%29%20%28Rev%20X%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>b42fb8cb404c230cef46314f0be4a28445541454</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bard&#x27;s Tale - Tales of the Unknown, The (U) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/USA/Bard%27s%20Tale%20-%20Tales%20of%20the%20Unknown%2C%20The%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.03, review)</td><td><code>233884b2ac34518a4ce2ab5cd6a035d135bacbc5</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Barker Bill&#x27;s Trick Shooting (U).nes</code></td><td>1</td><td>3</td><td>1</td><td>0</td><td><a href="build/batch-skip/USA/Barker%20Bill%27s%20Trick%20Shooting%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>096e9259ca025483c3f29c50616d5b0d2d8d0f13</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Base Wars (U) [a1].nes</code></td><td>4</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Base%20Wars%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.25, review)</td><td><code>34356d73c8a549aa43ad02da7318f9a3cf71354b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Base Wars (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Base%20Wars%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.25, review)</td><td><code>b4b19652ee2a00c48aae6ec09d63cea283e722c8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Baseball Simulator 1.000 (U).nes</code></td><td>1</td><td>0</td><td>1</td><td>76</td><td><a href="build/batch-skip/USA/Baseball%20Simulator%201.000%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>70146fc7e267fb0deb2da3ccd3e818e3f162b9ec</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Baseball Stars (U).nes</code></td><td>1</td><td>0</td><td>2</td><td>144</td><td><a href="build/batch-skip/USA/Baseball%20Stars%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.00, review)</td><td><code>ff1e9f9e214a678704c4725a77dcc03c71cbe4f0</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Baseball Stars 2 (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>32</td><td><a href="build/batch-skip/USA/Baseball%20Stars%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.01, review)</td><td><code>e5d535857440450501c4174568aede68409a91ec</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bases Loaded (U).nes</code></td><td>1</td><td>0</td><td>9</td><td>65</td><td><a href="build/batch-skip/USA/Bases%20Loaded%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>b4524d47ee487fd6e2c64381dee34af991f834bf</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bases Loaded 2 (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Bases%20Loaded%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>634bad41c3a0673bd877afed549a5fafaa2e7b5f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bases Loaded 3 (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>42</td><td><a href="build/batch-skip/USA/Bases%20Loaded%203%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>21fc739db1eeba34dafc3768c87484ade69f88ed</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bases Loaded 4 (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>57</td><td><a href="build/batch-skip/USA/Bases%20Loaded%204%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>b607701f743abd29513aad1b6c3116adadb548aa</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Batman (U) (Prototype).nes</code></td><td>4</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Batman%20%28U%29%20%28Prototype%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.09, review)</td><td><code>c534b9511627f64dc068a59c0c5765cd76bbf631</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Batman (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Batman%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.09, review)</td><td><code>73b33e67e3c9e1116f9fcb021b10bb1171b8696a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Batman Returns (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>52</td><td><a href="build/batch-skip/USA/Batman%20Returns%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>43a0fee6878cdf35288395524923cb8c61e6974a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Battle Chess (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>36</td><td><a href="build/batch-skip/USA/Battle%20Chess%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.05, review)</td><td><code>229fb2ac6ce5978b830c860473d6cf5ca794268a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Battle of Olympus, The (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>14</td><td><a href="build/batch-skip/USA/Battle%20of%20Olympus%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.42)</td><td><code>f78bc7278e8e753e75e73bda9e5f9d055121231a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Battle Tank (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/USA/Battle%20Tank%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.44)</td><td><code>54a09fd17e0ec8d52f7ef46cf9a8cd198fd4c32d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Battleship (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Battleship%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.08, review)</td><td><code>90249278550105f776712673b14787f604d0df18</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Battletoads (U).nes</code></td><td>7</td><td>1</td><td>1</td><td>55</td><td><a href="build/batch-skip/USA/Battletoads%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.00, review)</td><td><code>5c3a497a82be60704dedf45248b6ad9b32c855ab</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Battletoads Double Dragon (U).nes</code></td><td>7</td><td>0</td><td>2</td><td>66</td><td><a href="build/batch-skip/USA/Battletoads%20Double%20Dragon%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>61832d0f955cff169ff059bd557be4f522b15b7c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Beetlejuice (U) [!].nes</code></td><td>7</td><td>0</td><td>27</td><td>69</td><td><a href="build/batch-skip/USA/Beetlejuice%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Different (0.14, review)</td><td><code>cd3c92b7c27940c53da8ed11b905048af439942a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Best of the Best Championship Karate (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/USA/Best%20of%20the%20Best%20Championship%20Karate%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.56)</td><td><code>9dc03739a57ed18a23f2cf016592b63efc5b8a67</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bible Adventures (U) (V1.2).nes</code></td><td>11</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/USA/Bible%20Adventures%20%28U%29%20%28V1.2%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Similar (0.46)</td><td><code>75ac28e42f0d36785ab407d4443965df8c98882c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bible Adventures (U) (V1.3).nes</code></td><td>11</td><td>0</td><td>0</td><td>14</td><td><a href="build/batch-skip/USA/Bible%20Adventures%20%28U%29%20%28V1.3%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Similar (0.70)</td><td><code>d5affff8e726832c70752ecc9e27a9552e8c402a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bible Buffet (U) (Ver 6.0).nes</code></td><td>11</td><td>0</td><td>0</td><td>47</td><td><a href="build/batch-skip/USA/Bible%20Buffet%20%28U%29%20%28Ver%206.0%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.19, review)</td><td><code>0a10131394a60742eeeb867725cf1d4ea40adfda</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Big Bird&#x27;s Hide and Speak (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>36</td><td><a href="build/batch-skip/USA/Big%20Bird%27s%20Hide%20and%20Speak%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.55)</td><td><code>75c71cc6d187c855b3e982edcea8eccb729ee917</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bigfoot (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Bigfoot%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.48)</td><td><code>5767fa70b4b9928ed758a8e24b50ada4ef6a6eb4</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bill &amp; Ted&#x27;s Excellent Video Game Adventure (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Bill%20%26%20Ted%27s%20Excellent%20Video%20Game%20Adventure%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>bb3a2c8fcc6801a3658b5cd4e5c10bbbe1a96cb1</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bill Elliott&#x27;s NASCAR Challenge (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>7</td><td><a href="build/batch-skip/USA/Bill%20Elliott%27s%20NASCAR%20Challenge%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.15, review)</td><td><code>a677abfc4fa5ddd76092e41ae02cf3fd7eb05f9b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bionic Commando (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/USA/Bionic%20Commando%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.09, review)</td><td><code>68f46b6a6e9c093a146cdbcc079325ba572179d5</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Black Bass USA, The (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>14</td><td><a href="build/batch-skip/USA/Black%20Bass%20USA%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.03, review)</td><td><code>cf9b7095cdf800c8af7717d09b8ab0e0f2632995</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Blackjack (U).nes</code></td><td>79</td><td>0</td><td>4</td><td>1</td><td><a href="build/batch-skip/USA/Blackjack%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>77116240d981e17b785eef19a7d9611d77d14732</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Blades of Steel (U).nes</code></td><td>2</td><td>3</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Blades%20of%20Steel%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.05, review)</td><td><code>1aa1e36483d766ece1e8a72409bf12397ff262d6</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Blaster Master (U) (Prototype).nes</code></td><td>1</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Blaster%20Master%20%28U%29%20%28Prototype%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.11, review)</td><td><code>7c5348bb2165bd24c0d88e7072c3e8eb61eed9e8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Blaster Master (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Blaster%20Master%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Different (0.14, review)</td><td><code>4a29311c1ac8904af4a14d56b0c5eef927cf7df4</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Blue Marlin, The (U).nes</code></td><td>4</td><td>2</td><td>0</td><td>30</td><td><a href="build/batch-skip/USA/Blue%20Marlin%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.16, review)</td><td><code>a7d7f7073553ab28afbe4a65143bdc0282730013</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Blues Brothers, The (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Blues%20Brothers%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.13, review)</td><td><code>6e93b3bdbb67b014b68b982a99b597158fca8e4b</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Bo Jackson Baseball (U).nes</code></td><td>4</td><td>2</td><td>2</td><td>62</td><td><a href="build/batch-skip/USA/Bo%20Jackson%20Baseball%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>a6188a9d96a3b9203152463773ecfcf0e42c1e2a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bomberman (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Bomberman%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.03, review)</td><td><code>12531701e633d2196c9a15f944b101a8205248e4</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bomberman 2 (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>19</td><td><a href="build/batch-skip/USA/Bomberman%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>dbbf5f7293e2d14eb8c3ba8abc7e1d2f967f9c2b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bonk&#x27;s Adventure (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>23</td><td><a href="build/batch-skip/USA/Bonk%27s%20Adventure%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.20, review)</td><td><code>776c8db58d968ffacec93006c5471787a716eb2a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Boulder Dash (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>13</td><td><a href="build/batch-skip/USA/Boulder%20Dash%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.01, review)</td><td><code>37c9bf2fa2589022ba75f7a27ce22fb1691a06af</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Boy and His Blob - Trouble on Blobolonia, A (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>13</td><td><a href="build/batch-skip/USA/Boy%20and%20His%20Blob%20-%20Trouble%20on%20Blobolonia%2C%20A%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.05, review)</td><td><code>74e43903d7b7a8d6b17e53f2774a4b2d26a2ea9a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bram Stoker&#x27;s Dracula (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>7</td><td><a href="build/batch-skip/USA/Bram%20Stoker%27s%20Dracula%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.85)</td><td><code>336563dd332b155706541a911644f0bd29067c45</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Break Time (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>7</td><td><a href="build/batch-skip/USA/Break%20Time%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.27, review)</td><td><code>fea36a3ff19e3cdd3da52a94025ae2dd13ba600d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Breakthru (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>89</td><td><a href="build/batch-skip/USA/Breakthru%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 45 s (review)</a></td><td>Similar (0.44)</td><td><code>f21d03e1522741399ba5c11abbe96e8cf4889b88</code></td></tr>
+<tr><td><code>Bubble Bobble (U).nes</code></td><td>1</td><td>6</td><td>0</td><td>12</td><td><a href="build/batch-skip/USA/Bubble%20Bobble%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.00, review)</td><td><code>0e40052299ada46f6c2d1172323366f872f90570</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bubble Bobble Part 2 (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/Bubble%20Bobble%20Part%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.54)</td><td><code>8b3d397f9a2385c9f2b57e5817e421c94583f7a3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bucky O&#x27;Hare (U) [!].nes</code></td><td>4</td><td>0</td><td>1</td><td>42</td><td><a href="build/batch-skip/USA/Bucky%20O%27Hare%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.22, review)</td><td><code>1e8f1fcb0b77a6ac0b038ffd85b3cec680bbfb57</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bugs Bunny Birthday Bash (Prototype) (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Bugs%20Bunny%20Birthday%20Bash%20%28Prototype%29%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>e700d6952b5b30a682190fafcfaee57af2823fef</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bugs Bunny Birthday Blowout, The (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>11</td><td><a href="build/batch-skip/USA/Bugs%20Bunny%20Birthday%20Blowout%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 45 s (review)</a></td><td>Different (0.24, review)</td><td><code>1fa4f11f5a5b39e0f9ac4323e681a07cab9b80c9</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bugs Bunny Crazy Castle, The (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>24</td><td><a href="build/batch-skip/USA/Bugs%20Bunny%20Crazy%20Castle%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>3769f52f919019098c4dd3ce81e029a015e720dd</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bugs Bunny Fun House (Prototype) (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>30</td><td><a href="build/batch-skip/USA/Bugs%20Bunny%20Fun%20House%20%28Prototype%29%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>cc7aac0dba57436336886f6650848469a31cfbc1</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bump&#x27;n&#x27;Jump (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>12</td><td><a href="build/batch-skip/USA/Bump%27n%27Jump%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 45 s (review)</a></td><td>Crash</td><td><code>ad557aa7da55236f71a517ef09fe1a74fa353462</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Burai Fighter (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>11</td><td><a href="build/batch-skip/USA/Burai%20Fighter%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.06, review)</td><td><code>85d9e0a9b8d66ddf8e05bc70cd5d75465efcdc60</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Burger Time (U) [!].nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Burger%20Time%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>98d432fb86fc1dac95c80180fc3ae51198569091</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Cabal (U) [a1].nes</code></td><td>7</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Cabal%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30 s (review)</a></td><td>Similar (0.53)</td><td><code>1e3f8931a94692fb60d6f447d2d3a1913a453e4c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Cabal (U).nes</code></td><td>7</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Cabal%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30 s (review)</a></td><td>Similar (0.34)</td><td><code>2ca85d4d144a9c61bc9e14580b66ebcc68b7dab9</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Caesar&#x27;s Palace (U).nes</code></td><td>7</td><td>0</td><td>8</td><td>17</td><td><a href="build/batch-skip/USA/Caesar%27s%20Palace%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Different (0.00, review)</td><td><code>91d5e55e61b84c924412ff70eb4402fcf9d3775d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>California Games (U) [a1].nes</code></td><td>2</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/USA/California%20Games%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.05, review)</td><td><code>c70ee142245ab219da7ba49f1d2fd4554969c7f3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>California Games (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/USA/California%20Games%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.05, review)</td><td><code>283d4d7fd03ac1d83094d7f13721f47b3b9d4d74</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Captain America and the Avengers (U).nes</code></td><td>4</td><td>1</td><td>2</td><td>351</td><td><a href="build/batch-skip/USA/Captain%20America%20and%20the%20Avengers%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.62)</td><td><code>ca1492c06858d7ff6b56846747f00297fafeeec2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Captain Planet and the Planeteers (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/USA/Captain%20Planet%20and%20the%20Planeteers%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>8b399632ccbb98104864ef5163f7cffdea99d802</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Captain SkyHawk (U).nes</code></td><td>7</td><td>0</td><td>2</td><td>62</td><td><a href="build/batch-skip/USA/Captain%20SkyHawk%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.21, review)</td><td><code>6b88f8af2ff01b7f44c1ac0ac1a1acaa62fca8a8</code></td></tr>
+<tr><td><code>Casino Kid (U).nes</code></td><td>2</td><td>7</td><td>1</td><td>59</td><td><a href="build/batch-skip/USA/Casino%20Kid%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>3248834bc6b84ff12cde0ccdce1b3b8bf761cd5f</code></td></tr>
+<tr><td><code>Casino Kid 2 (U).nes</code></td><td>2</td><td>7</td><td>0</td><td>72</td><td><a href="build/batch-skip/USA/Casino%20Kid%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>1e3fae5258ff1206527f7f4278f29ce2be198234</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Castelian (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Castelian%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.19, review)</td><td><code>3def6ccb01b4e571939d57bd65658db27da71d4f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Castle of Dragon (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>23</td><td><a href="build/batch-skip/USA/Castle%20of%20Dragon%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>795761bbfa1616d266c17dfbc5ff0f00c41e5275</code></td></tr>
+<tr><td><code>Castlequest (U).nes</code></td><td>3</td><td>17</td><td>0</td><td>77</td><td><a href="build/batch-skip/USA/Castlequest%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30 s (review)</a></td><td>Different (0.12, review)</td><td><code>600b0d2ae76722a62b42be02c0b0becd7ff0a178</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Castlevania (U) (PRG 0).nes</code></td><td>2</td><td>0</td><td>0</td><td>19</td><td><a href="build/batch-skip/USA/Castlevania%20%28U%29%20%28PRG%200%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30, 45 s (review)</a></td><td>Different (0.21, review)</td><td><code>a31b8bd5b370a9103343c866f3c2b2998e889341</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Castlevania (U) (PRG 1).nes</code></td><td>2</td><td>0</td><td>0</td><td>17</td><td><a href="build/batch-skip/USA/Castlevania%20%28U%29%20%28PRG%201%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30, 45 s (review)</a></td><td>Different (0.21, review)</td><td><code>0d6e5910d09cba12fb8b61123e6f3087a90f503c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Castlevania 2 - Simon&#x27;s Quest (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>21</td><td><a href="build/batch-skip/USA/Castlevania%202%20-%20Simon%27s%20Quest%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.19, review)</td><td><code>d6b96fd98ae480c694a103fe9a5d7d84eeafb6f7</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Caveman Games (U).nes</code></td><td>1</td><td>0</td><td>2</td><td>14</td><td><a href="build/batch-skip/USA/Caveman%20Games%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>df31125028d8607bc9a5a0dfb6bbb44afef8376a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Challenge of the Dragon (U).nes</code></td><td>11</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Challenge%20of%20the%20Dragon%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.18, review)</td><td><code>0c150d01f7344775358d2fdd40c494fb39ba7548</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Championship Bowling (U) [!].nes</code></td><td>3</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/USA/Championship%20Bowling%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.50)</td><td><code>abc650bf5207de40c29a32a21c41c20d083edd57</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Championship Pool (U).nes</code></td><td>2</td><td>0</td><td>4</td><td>13</td><td><a href="build/batch-skip/USA/Championship%20Pool%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (-0.00, review)</td><td><code>78e34000b29e51c1371ff596f4de85b55e873d4f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Chessmaster, The (U).nes</code></td><td>1</td><td>0</td><td>1</td><td>29</td><td><a href="build/batch-skip/USA/Chessmaster%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>9b4968837583d04f0ce092f30ac027468c4b4404</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Chiller (U) [!].nes</code></td><td>11</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Chiller%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.17, review)</td><td><code>5d28a2d9a77038def9dab40af5798997e35dce61</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Chip &#x27;n Dale Rescue Rangers (U) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/Chip%20%27n%20Dale%20Rescue%20Rangers%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.19, review)</td><td><code>39a5fdb7efd4425a8769fd3073b00dd85f6cd574</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Chip &#x27;n Dale Rescue Rangers 2 (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>29</td><td><a href="build/batch-skip/USA/Chip%20%27n%20Dale%20Rescue%20Rangers%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>a60ba28aca558fe3527d46b0df33bdd038d4c635</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Chubby Cherub (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>45</td><td><a href="build/batch-skip/USA/Chubby%20Cherub%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.34)</td><td><code>0b4ee7ff417f28a7fac603f6273f24cda985cfa8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Circus Caper (U).nes</code></td><td>1</td><td>0</td><td>1</td><td>30</td><td><a href="build/batch-skip/USA/Circus%20Caper%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.12, review)</td><td><code>2c0017f31c63b2235ade9dab5c5ed13ec051fe1f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Circus Charlie.nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Circus%20Charlie.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.60)</td><td><code>aec0e6cab23f5442a6b540b0d412af96cc78c505</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>CIRCUS.NES</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/CIRCUS.NES/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.59)</td><td><code>c310fd08866a215e71b9713b115da260f9d722dd</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>City Connection (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/City%20Connection%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Similar (0.58)</td><td><code>c35245e1ba2355f29f75379dff75e69dec9091a1</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Clash At Demonhead (U) [a1].nes</code></td><td>1</td><td>0</td><td>0</td><td>18</td><td><a href="build/batch-skip/USA/Clash%20At%20Demonhead%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.22, review)</td><td><code>3c2a921f8731492f373648cc1826cc1cf871679a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Clash At Demonhead (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>18</td><td><a href="build/batch-skip/USA/Clash%20At%20Demonhead%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.09, review)</td><td><code>87513184f1397e058da6d514da7863b7d043bfa7</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Classic Concentration (U).nes</code></td><td>7</td><td>0</td><td>8</td><td>38</td><td><a href="build/batch-skip/USA/Classic%20Concentration%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.07, review)</td><td><code>03f850c5f6b1a2e164656b10e090ba8356a10673</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Cliffhanger (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/USA/Cliffhanger%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>c49c67a0b7ffc879ee818b4eb9dc59a9a1f49717</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Cobra Command (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>13</td><td><a href="build/batch-skip/USA/Cobra%20Command%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>8a0063ae587dd56ab2a33fc9043e3473114edb40</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Cobra Triangle (U).nes</code></td><td>7</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Cobra%20Triangle%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.57)</td><td><code>36636860236c9b83bd6fc92085eba010d1c514da</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Code Name Viper (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Code%20Name%20Viper%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>3f7428865ea2e95632e32e8c3638207fed12bb52</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Color A Dinosaur (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Color%20A%20Dinosaur%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Crash</td><td><code>cc41b336e78771e2aeeba77a62e7b0e2f6d34836</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Commando (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Commando%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>b665b128215f7cf0dcdf91e7ba75fc406885216c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Conan (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>14</td><td><a href="build/batch-skip/USA/Conan%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>608e8498958e6062d2d6ecb01ed6ecc8c27e3fe3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Conflict (U) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>22</td><td><a href="build/batch-skip/USA/Conflict%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.06, review)</td><td><code>25958bf5e7084508df6f4ef130cfdd1cf2f99f92</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Conquest of the Crystal Palace (U).nes</code></td><td>4</td><td>0</td><td>7</td><td>33</td><td><a href="build/batch-skip/USA/Conquest%20of%20the%20Crystal%20Palace%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.16, review)</td><td><code>9369adbb9bdc25861877285773d14c747e48c500</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Contra (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Contra%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.55)</td><td><code>c9ea66bb7cb30ad5343f1721b1d4d3219859319b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Contra Force (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>44</td><td><a href="build/batch-skip/USA/Contra%20Force%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 45 s (review)</a></td><td>Different (0.07, review)</td><td><code>5c4e1931ec0ca595cbae208e8159d5ca75759ad8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Cool World (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Cool%20World%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>62b7bf0c95f77e5d49e7f9bf6879c3fe32699416</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Cowboy Kid (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>56</td><td><a href="build/batch-skip/USA/Cowboy%20Kid%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>3f12e2ac5e074e7970735d896331bb7e5ef5bb73</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Crash&#x27;n The Boys Street Challenge (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>12</td><td><a href="build/batch-skip/USA/Crash%27n%20The%20Boys%20Street%20Challenge%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20 s (review)</a></td><td>Crash</td><td><code>077be75bcc66f2323dbb23b2fb7834a6efa097ea</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Crystal Mines (U).nes</code></td><td>11</td><td>0</td><td>0</td><td>39</td><td><a href="build/batch-skip/USA/Crystal%20Mines%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.02, review)</td><td><code>4d068ea8f41675d3d2471211df1b4709d07c4fe7</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Crystalis (Prototype) (U) [a1].nes</code></td><td>4</td><td>0</td><td>1</td><td>73</td><td><a href="build/batch-skip/USA/Crystalis%20%28Prototype%29%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30, 45 s (review)</a></td><td>Similar (0.38)</td><td><code>33c004e3c09d92a9c1b7b5ce017deba227b3ab99</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Crystalis (Prototype) (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>73</td><td><a href="build/batch-skip/USA/Crystalis%20%28Prototype%29%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30, 45 s (review)</a></td><td>Similar (0.47)</td><td><code>b234319eca7b19b371920925cae654acf2281787</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Crystalis (U) [a1].nes</code></td><td>4</td><td>0</td><td>1</td><td>68</td><td><a href="build/batch-skip/USA/Crystalis%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.34)</td><td><code>3740b53514342e92380a978be815d9841f31fc08</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Crystalis (U) [a2].nes</code></td><td>4</td><td>0</td><td>1</td><td>69</td><td><a href="build/batch-skip/USA/Crystalis%20%28U%29%20%5Ba2%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.34)</td><td><code>2f6581f34c4e066543ed8591ebd56d70d02a2bba</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Crystalis (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>68</td><td><a href="build/batch-skip/USA/Crystalis%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.42)</td><td><code>fd0dcde4f1708b30d5c3de1e463f1dde89c5cb64</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Cyberball (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>46</td><td><a href="build/batch-skip/USA/Cyberball%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>926f5b6bfbe158b3e565968c51d95192f55f59df</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Cybernoid - The Fighting Machine (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Cybernoid%20-%20The%20Fighting%20Machine%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>76994e2b2226b250f055be6286877cdd38da571e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Dance Aerobics (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Dance%20Aerobics%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>eebc75e9de3001c8cc69f2f8a7f58048ab42d2d8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Danny Sullivan&#x27;s Indy Heat (U).nes</code></td><td>7</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Danny%20Sullivan%27s%20Indy%20Heat%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>45404aeac39e5855034c43554ca252de17131bbe</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Darkman (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Darkman%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.18, review)</td><td><code>21b4a65356b54815153303f14832bf5b1b8d3b83</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Darkwing Duck (U) (Prototype).nes</code></td><td>1</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/Darkwing%20Duck%20%28U%29%20%28Prototype%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.01, review)</td><td><code>ed35e43e0b3e46091ff73d69c7620e2a4da42496</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Darkwing Duck (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/Darkwing%20Duck%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.01, review)</td><td><code>565ded435cf7e771abf1ef8fe9b74bcfdb02d05a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Dash Galaxy in the Alien Asylum (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Dash%20Galaxy%20in%20the%20Alien%20Asylum%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.70)</td><td><code>a0a70eef5948f05236099a14aeb1657b43f90624</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Day Dreamin&#x27; Davey (U).nes</code></td><td>1</td><td>1</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Day%20Dreamin%27%20Davey%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>4c88391318e3bd79c14bff6724a377688e47261b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Days of Thunder (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Days%20of%20Thunder%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>af67d15f29588318b764fc96703be48df4d5a8fe</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Deadly Towers (U).nes</code></td><td>7</td><td>0</td><td>1</td><td>6</td><td><a href="build/batch-skip/USA/Deadly%20Towers%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.05, review)</td><td><code>5ad3fee9630046db1150abc8fd8e54f267a64172</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Death Race (U).nes</code></td><td>11</td><td>0</td><td>0</td><td>12</td><td><a href="build/batch-skip/USA/Death%20Race%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>16da6d9c71aa41c26c0f9487a7b348ded994f197</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Defender 2 (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Defender%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.23, review)</td><td><code>a9228fec33620c1ed2f55269ebe022e1bc0ca3e4</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Defender of the Crown (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Defender%20of%20the%20Crown%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Similar (0.61)</td><td><code>a6c1dfc88934514bffd0f363c0db961541fc80ba</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Defenders of Dynatron City (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>7</td><td><a href="build/batch-skip/USA/Defenders%20of%20Dynatron%20City%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.02, review)</td><td><code>5a979137158b458ce08a08e0996dea518ea18028</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Deja Vu (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Deja%20Vu%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>b15bb34cc2392323ac16de1a6ea4198de1971dc1</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Demon Sword (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>46</td><td><a href="build/batch-skip/USA/Demon%20Sword%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>546c18f248481a45e2bd155c4aa45c03ebe4aebc</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Desert Commander (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>70</td><td><a href="build/batch-skip/USA/Desert%20Commander%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>1bd618f4c7eaf98ba1c9c070162f41c394c36a77</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Destination Earthstar (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Destination%20Earthstar%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.28)</td><td><code>69ca48c3a8f6ccda31df7a7ea280077287c85585</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Destiny of an Emperor (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>13</td><td><a href="build/batch-skip/USA/Destiny%20of%20an%20Emperor%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.08, review)</td><td><code>1d0c4eb62e959ab172cca34cafdf88796fcf4c5b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Dick Tracy (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/Dick%20Tracy%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Different (0.10, review)</td><td><code>66a1dd97389ba92ac2cbb956858ecf48be32cd18</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Die Hard (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>16</td><td><a href="build/batch-skip/USA/Die%20Hard%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 45 s (review)</a></td><td>Different (0.28, review)</td><td><code>47d52828efaf573f4f4675f0571a603ba8fcf7e3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Dig Dug II (U) [!].nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Dig%20Dug%20II%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.36)</td><td><code>e21a7594cd07b478c4d823eabc367a833f9adb9e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Digger - The Legend of the Lost City (U).nes</code></td><td>7</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Digger%20-%20The%20Legend%20of%20the%20Lost%20City%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>a3aa8100733d15f50c9166fab6533ba56577174a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Dirty Harry (U).nes</code></td><td>4</td><td>0</td><td>3</td><td>62</td><td><a href="build/batch-skip/USA/Dirty%20Harry%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>399e3c8724692c36cd713c4faf78a16de9881112</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Donkey Kong Jr. Math (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>19</td><td><a href="build/batch-skip/USA/Donkey%20Kong%20Jr.%20Math%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.00, review)</td><td><code>f05e358803ee665aca2f84a34d9010d01e604b2b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Double Dare (U).nes</code></td><td>7</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Double%20Dare%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>f8bdeed573bd4324b5ab174bede444c4f53a49d0</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Double Dragon (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/USA/Double%20Dragon%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.32)</td><td><code>a242e4d087babcd929e317f2b7c27ce7f75eb68f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Double Dragon 2 - The Revenge (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Double%20Dragon%202%20-%20The%20Revenge%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20 s (review)</a></td><td>Different (0.11, review)</td><td><code>e4fbbe69b3b539b198ae0e037fdc2558074a283f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Double Dragon 3 - The Sacred Stones (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/USA/Double%20Dragon%203%20-%20The%20Sacred%20Stones%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20 s (review)</a></td><td>Similar (0.44)</td><td><code>18ecc9cad3b1c36653867ea02a8465f2046aa459</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Double Dribble (U) (PRG 0).nes</code></td><td>2</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/USA/Double%20Dribble%20%28U%29%20%28PRG%200%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.69)</td><td><code>a4f9ab32f3a971695d2fa34804db0409db216629</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Double Dribble (U) (PRG 1) [!].nes</code></td><td>2</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/USA/Double%20Dribble%20%28U%29%20%28PRG%201%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.69)</td><td><code>8ebaa4e726eabb4cd7b64fcb6d012e21f24a26ee</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Double Strike (U) (V1.0).nes</code></td><td>79</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Double%20Strike%20%28U%29%20%28V1.0%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.23, review)</td><td><code>f74743d24b877183d735de08397f34215fb2493f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Double Strike (U) (V1.1).nes</code></td><td>79</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Double%20Strike%20%28U%29%20%28V1.1%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.23, review)</td><td><code>038e8cf3db4840ceb3bfe615f83e8afc03c7d11c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Dr Chaos (U).nes</code></td><td>2</td><td>0</td><td>1</td><td>2</td><td><a href="build/batch-skip/USA/Dr%20Chaos%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>ce489cf4d432fda3c345c0735ec4d550959296bd</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Dr Jekyll and Mr Hyde (U).nes</code></td><td>1</td><td>1</td><td>0</td><td>39</td><td><a href="build/batch-skip/USA/Dr%20Jekyll%20and%20Mr%20Hyde%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.41)</td><td><code>3385afbdef21c423b7f1db3ada436a184e94dde1</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Drac&#x27;s Night Out (Prototype) (U) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>23</td><td><a href="build/batch-skip/USA/Drac%27s%20Night%20Out%20%28Prototype%29%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.12, review)</td><td><code>2bfb09932be1e547ffe5bd62b0cc6bd1f0c55ff2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Dragon Fighter (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/USA/Dragon%20Fighter%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Similar (0.42)</td><td><code>e0c1a3b01103808676c7f5a7a98e2bad6ee84a60</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Dragon Power (U).nes</code></td><td>66</td><td>0</td><td>2</td><td>17</td><td><a href="build/batch-skip/USA/Dragon%20Power%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>949d6ca07a0757e5c644964b6576bb6acfd7f086</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Dragon Spirit - The New Legend (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Dragon%20Spirit%20-%20The%20New%20Legend%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Similar (0.66)</td><td><code>01b206f8cba9669fc6166a62b78c1522475d863a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Dragon Warrior (U) (PRG 0).nes</code></td><td>1</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Dragon%20Warrior%20%28U%29%20%28PRG%200%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>6a50ce57097332393e0e8751924fd56456ef083c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Dragon Warrior (U) (PRG 1).nes</code></td><td>1</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Dragon%20Warrior%20%28U%29%20%28PRG%201%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>1ecc63aaac50a9612eaa8b69143858c3e48dd0ae</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Dragon Warrior 2 (U).nes</code></td><td>1</td><td>0</td><td>3</td><td>33</td><td><a href="build/batch-skip/USA/Dragon%20Warrior%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>f464c7045a489a248686e92164fde2903cfd013e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Dragon&#x27;s Lair (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>26</td><td><a href="build/batch-skip/USA/Dragon%27s%20Lair%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.33)</td><td><code>ffa05b13cf99a534facfc26c8078f21f36d00b56</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Duck Tales (U) (Prototype).nes</code></td><td>2</td><td>0</td><td>0</td><td>14</td><td><a href="build/batch-skip/USA/Duck%20Tales%20%28U%29%20%28Prototype%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.05, review)</td><td><code>5e237866f33cdbb2a51fa0d04d6ed3396a487875</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Duck Tales (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>14</td><td><a href="build/batch-skip/USA/Duck%20Tales%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.04, review)</td><td><code>f83191749d019d75eb5ff95d247ef25882c2571a</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Duck Tales 2 (U).nes</code></td><td>2</td><td>1</td><td>0</td><td>13</td><td><a href="build/batch-skip/USA/Duck%20Tales%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>e3d1720dd11456633299f08ea85e9e003b600c95</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Dudes With Attitude (U).nes</code></td><td>79</td><td>2</td><td>0</td><td>133</td><td><a href="build/batch-skip/USA/Dudes%20With%20Attitude%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>3c1af9bc625e179192658a3141425337fe1cfa8c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Dungeon Magic - Sword of the Elements (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/Dungeon%20Magic%20-%20Sword%20of%20the%20Elements%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.10, review)</td><td><code>dc84bc2f96a3aea9a240835e0633edf2a5408e25</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Dusty Diamond&#x27;s All-Star Softball (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>17</td><td><a href="build/batch-skip/USA/Dusty%20Diamond%27s%20All-Star%20Softball%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Similar (0.51)</td><td><code>742539542a7fa58d3f86ae5d172625eab7af49e6</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Dynowarz - Destruction of Spondylus (U).nes</code></td><td>1</td><td>0</td><td>1</td><td>6</td><td><a href="build/batch-skip/USA/Dynowarz%20-%20Destruction%20of%20Spondylus%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.04, review)</td><td><code>8e7f88eb94441b75b4f46563aefda94fbf307ad3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Earth Bound (Prototype) (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>36</td><td><a href="build/batch-skip/USA/Earth%20Bound%20%28Prototype%29%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.41)</td><td><code>4e026a8defc42118afa6f8d429fd341c48527601</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Earth Bound Zero (Neo Demiforce v1.01 Hack-1) (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>36</td><td><a href="build/batch-skip/USA/Earth%20Bound%20Zero%20%28Neo%20Demiforce%20v1.01%20Hack-1%29%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.58)</td><td><code>39c738200d0af1f0b94eca4cf0a1a825a747a1a2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Earth Bound Zero (Neo Demiforce v1.01 Hack-2) (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>36</td><td><a href="build/batch-skip/USA/Earth%20Bound%20Zero%20%28Neo%20Demiforce%20v1.01%20Hack-2%29%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.58)</td><td><code>fd6708004bb5f88b7fde3f8050df4deb36909bb0</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Elevator Action (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Elevator%20Action%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Similar (0.49)</td><td><code>8e1bacb45e381557ec36797a9239817c0fe04629</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Eliminator Boat Duel (U).nes</code></td><td>1</td><td>1</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Eliminator%20Boat%20Duel%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.34)</td><td><code>23628cf321943b12401accaf7ed340b84de0af02</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Evert &amp; Lendl Top Player&#x27;s Tennis (U).nes</code></td><td>1</td><td>0</td><td>1</td><td>24</td><td><a href="build/batch-skip/USA/Evert%20%26%20Lendl%20Top%20Player%27s%20Tennis%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>d3de04f554a5ae57750f12aedc810c0c3db3d2ea</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Exodus (U) (V4.0) [!].nes</code></td><td>11</td><td>1</td><td>0</td><td>48</td><td><a href="build/batch-skip/USA/Exodus%20%28U%29%20%28V4.0%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>27461c372300a21c710e882c6444859c119382fa</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>F-117a Stealth Fighter (U) [!].nes</code></td><td>4</td><td>0</td><td>2</td><td>254</td><td><a href="build/batch-skip/USA/F-117a%20Stealth%20Fighter%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>d01202f482155b868cfa9fbfe5ecaea7deccb6be</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>F-15 City War (U) [a1].nes</code></td><td>79</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/F-15%20City%20War%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.14, review)</td><td><code>6489e8ac485e70ef88e31dada9333be16160c1e4</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>F-15 City War (U).nes</code></td><td>79</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/F-15%20City%20War%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.14, review)</td><td><code>bcbaf1d0295db048296e24aa180cc3179b27409a</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>F-15 Strike Eagle (U).nes</code></td><td>4</td><td>1</td><td>0</td><td>33</td><td><a href="build/batch-skip/USA/F-15%20Strike%20Eagle%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30, 45 s (review)</a></td><td>Different (0.06, review)</td><td><code>f0918474d5e7ff448bb11f986a7ae7938bb00095</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Family Feud (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Family%20Feud%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.06, review)</td><td><code>c346f0df6332e288fb4216ba320b2a6b91699668</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Fantastic Adventures of Dizzy, The (1993 Version) (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>37</td><td><a href="build/batch-skip/USA/Fantastic%20Adventures%20of%20Dizzy%2C%20The%20%281993%20Version%29%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 45 s (review)</a></td><td>Different (0.27, review)</td><td><code>621fa9fd214c44e675e387456b14ece63d324400</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Fantasy Zone (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Fantasy%20Zone%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>a3d852930db34bb76c1ac1531311dd5552b8e7be</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Faria (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>31</td><td><a href="build/batch-skip/USA/Faria%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>2841d46704680033b183c7c07945dbbcb68427ed</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Faxanadu (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>7</td><td><a href="build/batch-skip/USA/Faxanadu%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.00, review)</td><td><code>34690743679841e67f88cc4973de97e86136ac0b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Felix the Cat (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>19</td><td><a href="build/batch-skip/USA/Felix%20the%20Cat%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Similar (0.49)</td><td><code>25d4550c454eaf38798f8d8f3683559342ed64ec</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ferrari - Grand Prix Challenge (U) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/Ferrari%20-%20Grand%20Prix%20Challenge%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>bee319db995fc25dd6ee88217e10420aab7310ca</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Fester&#x27;s Quest (U) (Prototype).nes</code></td><td>1</td><td>0</td><td>0</td><td>11</td><td><a href="build/batch-skip/USA/Fester%27s%20Quest%20%28U%29%20%28Prototype%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.02, review)</td><td><code>945b2d4b216e1b1a495334d2961b6ebd321901d3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Fester&#x27;s Quest (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>11</td><td><a href="build/batch-skip/USA/Fester%27s%20Quest%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.03, review)</td><td><code>df91b37aabcf7742bb80ec2b7f5384df7940be58</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Final Fantasy (U) [a1].nes</code></td><td>1</td><td>0</td><td>1</td><td>16</td><td><a href="build/batch-skip/USA/Final%20Fantasy%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.13, review)</td><td><code>c59a92e3d8bda71612125b7cf863bd6e8bdd529d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Final Fantasy (U).nes</code></td><td>1</td><td>0</td><td>1</td><td>16</td><td><a href="build/batch-skip/USA/Final%20Fantasy%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.76)</td><td><code>80ce108fbc066c985d4fb541bd68e9a7c8994feb</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Fire &#x27;n Ice (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>70</td><td><a href="build/batch-skip/USA/Fire%20%27n%20Ice%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.66)</td><td><code>1bbdc0322eb7e9481af35925030527662ebbd570</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Firehouse Rescue (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Firehouse%20Rescue%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.15, review)</td><td><code>321cee222b202ee8acd02ca61414f6ea09b7921a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Fist of the North Star (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Fist%20of%20the%20North%20Star%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.17, review)</td><td><code>10d6d3500aba774a5ecb1f5b938768bb0540f8e5</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Flight of the Intruder (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Flight%20of%20the%20Intruder%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>18e4116d04aa688a8a8629f3b6770ec8436d2778</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Flintstones - The Rescue of Dino &amp; Hoppy, The (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/USA/Flintstones%20-%20The%20Rescue%20of%20Dino%20%26%20Hoppy%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>549de66388ff02e33a40bf7ef83e207f98a50888</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Flintstones 2 - The Surprise at Dinosaur Peak!, The (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/Flintstones%202%20-%20The%20Surprise%20at%20Dinosaur%20Peak%21%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.08, review)</td><td><code>5a6ae3e6897414758a8791783f3a482e5a2dd0fb</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Flying Dragon - The Secret Scroll (U).nes</code></td><td>2</td><td>0</td><td>1</td><td>8</td><td><a href="build/batch-skip/USA/Flying%20Dragon%20-%20The%20Secret%20Scroll%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.10, review)</td><td><code>3193682d39be24e7e1f51d44911867c66a8f452b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Flying Warriors (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>40</td><td><a href="build/batch-skip/USA/Flying%20Warriors%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>eaaa2339661fa6c00a547df1d2bde13be1e8fe59</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Formula One Built To Win (U) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>34</td><td><a href="build/batch-skip/USA/Formula%20One%20Built%20To%20Win%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>226fa7c12ba3a12cd795877ba0d122974871343d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Frankenstein - The Monster Returns (U).nes</code></td><td>1</td><td>0</td><td>1</td><td>50</td><td><a href="build/batch-skip/USA/Frankenstein%20-%20The%20Monster%20Returns%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>b167bf3bd1ae666f635227c7ae1cbd2fa41ba5e9</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Free Fall (U) (Prototype) [!].nes</code></td><td>11</td><td>0</td><td>0</td><td>12</td><td><a href="build/batch-skip/USA/Free%20Fall%20%28U%29%20%28Prototype%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.24, review)</td><td><code>b8131fa7a051bd1f4589118b1c9cb09a7efb59c2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Freedom Force (U) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/USA/Freedom%20Force%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.17, review)</td><td><code>e1e78e9bb58859b9b7e2e6990c491b6473a89add</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Friday the 13th (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>46</td><td><a href="build/batch-skip/USA/Friday%20the%2013th%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.00, review)</td><td><code>f7897f46a4dcfef1e484d80b10f0810f986f9e25</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Fun House (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Fun%20House%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 45 s (review)</a></td><td>Different (0.27, review)</td><td><code>7fff854eefb50e0a36ae9d0c63cc3e9ee34630c1</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Galactic Crusader (Sachen) (U).nes</code></td><td>11</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/USA/Galactic%20Crusader%20%28Sachen%29%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.06, review)</td><td><code>2647d4f6b7346fa399ed79e1c19dabc1c045889c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Galaga (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Galaga%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.01, review)</td><td><code>da54c223d79fa59eb95437854b677cf69b5cac8a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Galaxy 5000 (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>22</td><td><a href="build/batch-skip/USA/Galaxy%205000%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.03, review)</td><td><code>cd11e05e8eaed1d3158e88857df0fce270ae7ff6</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Gargoyle&#x27;s Quest 2 - The Demon Darkness (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>16</td><td><a href="build/batch-skip/USA/Gargoyle%27s%20Quest%202%20-%20The%20Demon%20Darkness%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.12, review)</td><td><code>2380b3439b2f1ea98d63db99758671fa8faf601c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Gauntlet (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/Gauntlet%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.03, review)</td><td><code>a3daf32268297fc0132127fb143119500bd465ec</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Gauntlet 2 (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>13</td><td><a href="build/batch-skip/USA/Gauntlet%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>d21a27ba7f0ad9dbf8b410e349b28945cb513697</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Genghis Khan (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/USA/Genghis%20Khan%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>d6bd57d34d1a5de613c6d0317846c88c9a9ed3e4</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>George Foreman&#x27;s KO Boxing (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>35</td><td><a href="build/batch-skip/USA/George%20Foreman%27s%20KO%20Boxing%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>8e946fa9f8a5361d851804783df55c2fa14b8d69</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ghostbusters (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/USA/Ghostbusters%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.03, review)</td><td><code>c2fae32ac6c49da99cd779badbb64825e35d4c2f</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Ghostbusters 2 (U).nes</code></td><td>1</td><td>1</td><td>0</td><td>7</td><td><a href="build/batch-skip/USA/Ghostbusters%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.29)</td><td><code>046864d6d7c13ecb6e97908f2a1542edb0f9c450</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ghosts&#x27;n Goblins (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>7</td><td><a href="build/batch-skip/USA/Ghosts%27n%20Goblins%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.41)</td><td><code>1e7e0147dd9275737ca2143de2047cbc9bb12698</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ghoul School (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Ghoul%20School%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Different (0.03, review)</td><td><code>473114f0027e20775115530f928c80ef563ca1f8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>GI Joe (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>16</td><td><a href="build/batch-skip/USA/GI%20Joe%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>d64aee0326d862664eeb35a9010cae31217a0c69</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>GI Joe - The Atlantis Factor (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/GI%20Joe%20-%20The%20Atlantis%20Factor%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>ab57331556b5c5456c67a24a21da91a6c1decd73</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Gilligan&#x27;s Island (U).nes</code></td><td>2</td><td>0</td><td>1</td><td>11</td><td><a href="build/batch-skip/USA/Gilligan%27s%20Island%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Similar (0.49)</td><td><code>2d25ef6d60b97e90dcadcbd2c0e3ec03309bf1e4</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Goal! (U).nes</code></td><td>1</td><td>0</td><td>6</td><td>1</td><td><a href="build/batch-skip/USA/Goal%21%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>63dc432e6aff442ffdf6694a7a298ea7c9644594</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Godzilla - Monster of Monsters! (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>263</td><td><a href="build/batch-skip/USA/Godzilla%20-%20Monster%20of%20Monsters%21%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20 s (review)</a></td><td>Similar (0.48)</td><td><code>9471686d4c29ce460a20fa64406dcb532a1c7e32</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Godzilla 2 - War of the Monsters (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Godzilla%202%20-%20War%20of%20the%20Monsters%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.16, review)</td><td><code>bf8f5a164ee2ac9fde8306ed94a613b8094e5490</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Gold Medal Challenge &#x27;92 (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>59</td><td><a href="build/batch-skip/USA/Gold%20Medal%20Challenge%20%2792%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>e9de71fd82afa704fb97e4a7bb5bb9afb8691e30</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Golf Grand Slam (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Golf%20Grand%20Slam%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.26, review)</td><td><code>bc72096d38725ba66aee39c0656d26692cb2cd29</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Golgo 13 - Top Secret Episode (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/USA/Golgo%2013%20-%20Top%20Secret%20Episode%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>e9e0c43fa6ba6a0b0fe35cd4f677e4f20f4ea75b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Goonies 2, The (U) [a1].nes</code></td><td>2</td><td>0</td><td>0</td><td>26</td><td><a href="build/batch-skip/USA/Goonies%202%2C%20The%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.36)</td><td><code>c5778f35c7bf17143a3fbc8dc07f2c118009a033</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Goonies 2, The (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>26</td><td><a href="build/batch-skip/USA/Goonies%202%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.09, review)</td><td><code>0a5b8fd5e46f56203f8bf12e888f4f2ea1616aa8</code></td></tr>
+<tr><td><code>Gotcha! (U).nes</code></td><td>3</td><td>6</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Gotcha%21%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.03, review)</td><td><code>82df2202f81bfa6dabef3105991c2e13c283e1d2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Gradius (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>7</td><td><a href="build/batch-skip/USA/Gradius%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.39)</td><td><code>17d740e1e79350e1f0a6565908767e8585606a98</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Great Waldo Search, The (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>7</td><td><a href="build/batch-skip/USA/Great%20Waldo%20Search%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Similar (0.43)</td><td><code>137aad36f5a68c4bea6d69d13f41a727a1eb3cb2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Greg Norman&#x27;s Golf Power (U).nes</code></td><td>1</td><td>0</td><td>3</td><td>32</td><td><a href="build/batch-skip/USA/Greg%20Norman%27s%20Golf%20Power%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.15, review)</td><td><code>e8dffb5035c1478898d6d287870a3ce1b424e89a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Gremlins 2 - The New Batch (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Gremlins%202%20-%20The%20New%20Batch%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>7b3cc145cfdb80aac8e1a005a3e36c9c16a56ea9</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Guardian Legend, The (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>72</td><td><a href="build/batch-skip/USA/Guardian%20Legend%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>d00d73c7764a4c3513892b97afb939f30e522245</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Guerrilla War (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Guerrilla%20War%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>a0325e0b158d6acec54aeb0abd0f8f00e83e158c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Gun Nac (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/USA/Gun%20Nac%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>8d7c9af46d4f3ad427ba7ac23a667dd8a8d45ca5</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Gun Smoke (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Gun%20Smoke%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.20, review)</td><td><code>612f2aa339bf1ae54b466f1574752cd753097503</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Harlem Globetrotters (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>49</td><td><a href="build/batch-skip/USA/Harlem%20Globetrotters%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.41)</td><td><code>9fef23b72d08870885df6c5b3f053b20a81c527c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Hatris (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Hatris%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.31)</td><td><code>7f0eb54362927cb5fd2c6a65cdf95d45a620dc03</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Heavy Barrel (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>17</td><td><a href="build/batch-skip/USA/Heavy%20Barrel%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.15, review)</td><td><code>e2472cf182961f8fbc378ac41ced33e408a54c27</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Heavy Shreddin&#x27; (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Heavy%20Shreddin%27%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>70913f26f9c913c78bd87a038556abd49e7bc283</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Hero Quest (U) (Prototype) [!].nes</code></td><td>2</td><td>1</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/Hero%20Quest%20%28U%29%20%28Prototype%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.30)</td><td><code>96a25850f3d7a4d3e7454a4bce90fb3a27f2b15e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Hollywood Squares (U).nes</code></td><td>7</td><td>0</td><td>0</td><td>30</td><td><a href="build/batch-skip/USA/Hollywood%20Squares%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>6e4df921a752fcbb7f3c44064e94bef6f945e05e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Home Alone (U) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>18</td><td><a href="build/batch-skip/USA/Home%20Alone%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.01, review)</td><td><code>e9eafc223336e93665571158ad8f2dd8a229248a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Home Alone 2 - Lost in New York (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>6</td><td><a href="build/batch-skip/USA/Home%20Alone%202%20-%20Lost%20in%20New%20York%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>99e049b3855d445042e563acb4897796f76f484c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Hook (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>7</td><td><a href="build/batch-skip/USA/Hook%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30 s (review)</a></td><td>Similar (0.41)</td><td><code>37efdb13a6088bf770c14bc3562ede7a7975599f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Hoops (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Hoops%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>88673645fcc3324b1afef53ce18159f37bfa24de</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Hudson Hawk (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Hudson%20Hawk%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>456daa7a983d1e215d9e516db7ce5703cdf2d2f4</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Hudson&#x27;s Adventure Island (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>28</td><td><a href="build/batch-skip/USA/Hudson%27s%20Adventure%20Island%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 45 s (review)</a></td><td>Different (0.09, review)</td><td><code>22ee75b82f4a6412aa6bb940e109704975b95185</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Hudson&#x27;s Adventure Island 2 (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>39</td><td><a href="build/batch-skip/USA/Hudson%27s%20Adventure%20Island%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.02, review)</td><td><code>f53fd2b03cfc5cf28d68021b47815e8710c3b44d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Hudson&#x27;s Adventure Island 3 (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>89</td><td><a href="build/batch-skip/USA/Hudson%27s%20Adventure%20Island%203%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.18, review)</td><td><code>6b73cd5c62048f463bebf557352b2f4b6ee81651</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Hunt for Red October, The (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Hunt%20for%20Red%20October%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.00, review)</td><td><code>005a306f56a59f644aa087dbcdf62fbfcd11027a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Hydlide (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Hydlide%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.26, review)</td><td><code>4672256b7e1f705c894608685bcecf62ed423810</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>I Can Remember (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/I%20Can%20Remember%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>1973bdaf5632c8f5f441f8a2cadf1fd5625f0c0c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ice Climber (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Ice%20Climber%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.08, review)</td><td><code>09d97003bf9d676f24a75cf3e1dced28cda3be59</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ice Hockey (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Ice%20Hockey%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.53)</td><td><code>eea6f7f80fe966969a71209bfe9bbcdb0bbde394</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Ikari 3 - The Rescue (U).nes</code></td><td>1</td><td>1</td><td>0</td><td>34</td><td><a href="build/batch-skip/USA/Ikari%203%20-%20The%20Rescue%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Similar (0.35)</td><td><code>b4c29b2cb75113f36a32beee120cad54e8b6fb84</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ikari Warriors (U) (PRG 0).nes</code></td><td>2</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/USA/Ikari%20Warriors%20%28U%29%20%28PRG%200%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.00, review)</td><td><code>6eadbbe4c2a1f7ede2978f149b63270c72db281f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ikari Warriors (U) (PRG 1) [!].nes</code></td><td>2</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/USA/Ikari%20Warriors%20%28U%29%20%28PRG%201%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>68a41caad8e2bf83b59a9337dc849d944a13c192</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ikari Warriors 2 - Victory Road (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/Ikari%20Warriors%202%20-%20Victory%20Road%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>2a43aefd2768874e211b6eba74441bf295c64ba6</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Image Fight (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>18</td><td><a href="build/batch-skip/USA/Image%20Fight%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.02, review)</td><td><code>508ae922ada0082bb48a265baa7dbb52df04af1d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Immortal, The (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>29</td><td><a href="build/batch-skip/USA/Immortal%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>e8e8120f4db2eb26549b04634b13a1abf5a6f3d3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Incredible Crash Dummies, The (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>3</td><td><a href="build/batch-skip/USA/Incredible%20Crash%20Dummies%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>936d7a6451d00b6a523ae9a880d5c257c3c7b268</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Indiana Jones and the Last Crusade (Taito) (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Indiana%20Jones%20and%20the%20Last%20Crusade%20%28Taito%29%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>3edc6357e31db02b134ba4c319c04311f63a5a89</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Indiana Jones and the Last Crusade (UBI Soft) (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>16</td><td><a href="build/batch-skip/USA/Indiana%20Jones%20and%20the%20Last%20Crusade%20%28UBI%20Soft%29%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Crash</td><td><code>bc45ee64cb6b8d19b14d512d86b192a736854b24</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Indiana Jones and the Temple of Doom (Tengen) (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/USA/Indiana%20Jones%20and%20the%20Temple%20of%20Doom%20%28Tengen%29%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>5953cf0a1ace4f84ee0028ee9a1ddf8ad8e27949</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Indiana Jones and the Temple of Doom (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/USA/Indiana%20Jones%20and%20the%20Temple%20of%20Doom%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>215f2828d0de19132c68310ae0e66bcb9b4f8400</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Infiltrator (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Infiltrator%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>09a733dafb53d30e3f7b9d8a8486b6afd160b7c9</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Iron Tank (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Iron%20Tank%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20 s (review)</a></td><td>Different (0.01, review)</td><td><code>3fdc9dae8a9464ce995203f06557170c706bbc6a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ironsword - Wizards &amp; Warriors 2 (U).nes</code></td><td>7</td><td>0</td><td>1</td><td>22</td><td><a href="build/batch-skip/USA/Ironsword%20-%20Wizards%20%26%20Warriors%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Different (0.12, review)</td><td><code>97b79e432f62403fb9f877090850c41112a9a168</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Isolated Warrior (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Isolated%20Warrior%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>78083631fb965c239bc6e36783e094fdc87688a1</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ivan Ironman Stewart&#x27;s Super Offroad (U).nes</code></td><td>7</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Ivan%20Ironman%20Stewart%27s%20Super%20Offroad%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.04, review)</td><td><code>7aaa9447085f012e2aa0f56bbeec9f0c7aec6b79</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Jack Nicklaus&#x27; Greatest 18 Holes of Champ. Golf (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Jack%20Nicklaus%27%20Greatest%2018%20Holes%20of%20Champ.%20Golf%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>5c0420751b20f23a45b84bbabf0062917dd3f13e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Jackal (U) [a1].nes</code></td><td>2</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Jackal%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.55)</td><td><code>f23bb0b516b699d488e57b98dacc6a0ac31615cc</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Jackal (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Jackal%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.55)</td><td><code>6ae152e9a223ff2d4c226de2835489fb2f8cbd02</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Jackie Chan&#x27;s Action Kung Fu (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/USA/Jackie%20Chan%27s%20Action%20Kung%20Fu%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>48308ad01ed49b928e38ee7de18feb9f917a6c1e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>James Bond Jr (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/USA/James%20Bond%20Jr%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>f820df88e0045a884e38cbf3d40c7fa021740806</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Jaws (U) [!].nes</code></td><td>3</td><td>0</td><td>0</td><td>16</td><td><a href="build/batch-skip/USA/Jaws%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.32)</td><td><code>52d1645037756d76a656ea358e88209aefbd1bd6</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Jaws (U) [a1].nes</code></td><td>3</td><td>0</td><td>0</td><td>17</td><td><a href="build/batch-skip/USA/Jaws%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.32)</td><td><code>a556e4fb5f8d084cca048c9922f153ff602286b4</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Jaws (U) [a2].nes</code></td><td>3</td><td>0</td><td>0</td><td>16</td><td><a href="build/batch-skip/USA/Jaws%20%28U%29%20%5Ba2%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.09, review)</td><td><code>af37f9aa365d60f46f223476b60490c3d0e06872</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Jeopardy! (U).nes</code></td><td>7</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Jeopardy%21%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.04, review)</td><td><code>453aac7e29ebd6d1a4c4409482817bab7c43dfa5</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Jeopardy! 25th Anniversary Edition (U).nes</code></td><td>7</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Jeopardy%21%2025th%20Anniversary%20Edition%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.15, review)</td><td><code>44ae6d2e2ffb202f3bbdb678fcade84340415b4e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Jeopardy! Junior Edition (U).nes</code></td><td>7</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Jeopardy%21%20Junior%20Edition%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.14, review)</td><td><code>baca2c6bf68f3776f34c855f798ec58e094f8f34</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Jetsons - Cogswell&#x27;s Caper!, The (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>80</td><td><a href="build/batch-skip/USA/Jetsons%20-%20Cogswell%27s%20Caper%21%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>6e0406cca9314127d3074fd8dad3cf30030defd1</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Jimmy Connor&#x27;s Tennis (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Jimmy%20Connor%27s%20Tennis%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.06, review)</td><td><code>f130a645944f76bd39cd6454d20881c643b83ce1</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Joe &amp; Mac (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Joe%20%26%20Mac%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>8abfbc330bd1e2505b7605cefbe62a3a2c67a2e9</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>John Elway&#x27;s Quarterback (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/John%20Elway%27s%20Quarterback%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.06, review)</td><td><code>5e44cea620e33e3c7c04c67163b0a9c612939c47</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Jordan Vs Bird - One On One (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Jordan%20Vs%20Bird%20-%20One%20On%20One%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>ce8415b6a7585a752d1979ef87d4227591789e97</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Joshua (U) (Ver 5.0 CHR 6.0).nes</code></td><td>11</td><td>1</td><td>2</td><td>63</td><td><a href="build/batch-skip/USA/Joshua%20%28U%29%20%28Ver%205.0%20CHR%206.0%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.13, review)</td><td><code>011a7ce0c86929a5788a67ed49c5dc587c53f991</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Joshua (U) (Ver 6.0) [!].nes</code></td><td>11</td><td>0</td><td>0</td><td>70</td><td><a href="build/batch-skip/USA/Joshua%20%28U%29%20%28Ver%206.0%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 30, 45 s (review)</a></td><td>Different (0.12, review)</td><td><code>4856a12ba4f01e0ca41bfa6c95039fc302a60724</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Journey to Silius (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/USA/Journey%20to%20Silius%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.37)</td><td><code>fe8620e1c3bcc5dd66291a55e94f996145098492</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Joust (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Joust%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.09, review)</td><td><code>1d27731a7dd8b9a80c501e121ea12a3c35c77898</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Joypad Test Cartridge (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Joypad%20Test%20Cartridge%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>7eca9c48564428ab7c696817c4c139511c89f63a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Jungle Book, The (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/USA/Jungle%20Book%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.05, review)</td><td><code>de69b5c20bf3a72179845312c30b4d15716e0f87</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Jurassic Park (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>24</td><td><a href="build/batch-skip/USA/Jurassic%20Park%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>3429cd3d0af90ef2315d63c641826dbf35e3c4b8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Kabuki - Quantum Fighter (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Kabuki%20-%20Quantum%20Fighter%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30, 45 s (review)</a></td><td>Different (0.09, review)</td><td><code>53e4dd50f9c96840ed67d8e25a244ea1e5384bd5</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Karate Champ (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>19</td><td><a href="build/batch-skip/USA/Karate%20Champ%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Different (0.02, review)</td><td><code>33d5ecace27259ba3161096de339da39e75f8be8</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Karate Kid, The (U).nes</code></td><td>3</td><td>2</td><td>0</td><td>5</td><td><a href="build/batch-skip/USA/Karate%20Kid%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.11, review)</td><td><code>4bf8a8670145e130a1e5dfb1e9b10c035bfc7a6f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Karnov (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>71</td><td><a href="build/batch-skip/USA/Karnov%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.47)</td><td><code>fd296fa8d67b23af852abb2b3b74eefcd38126b3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Kick Master (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>85</td><td><a href="build/batch-skip/USA/Kick%20Master%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>7c6f5fcfe7591e985eea1fcbf44f1ccce6a084f3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Kickle Cubicle (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>39</td><td><a href="build/batch-skip/USA/Kickle%20Cubicle%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>7d7af91d14aebb980a119f31a525def9dbb021f2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Kid Klown (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>21</td><td><a href="build/batch-skip/USA/Kid%20Klown%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>b585aa4d3c226ee902e12010e3511360828e980e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Kid Kool (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Kid%20Kool%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>2865f65153a9eefcd61aba2d2a071f256f202273</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Kid Niki - Radical Ninja (U) (PRG 0).nes</code></td><td>1</td><td>0</td><td>0</td><td>66</td><td><a href="build/batch-skip/USA/Kid%20Niki%20-%20Radical%20Ninja%20%28U%29%20%28PRG%200%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>60b0aff096f5145e15731dd68deb961ec36f15e9</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Kid Niki - Radical Ninja (U) (PRG 1) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>61</td><td><a href="build/batch-skip/USA/Kid%20Niki%20-%20Radical%20Ninja%20%28U%29%20%28PRG%201%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>6ee7a70e13371823f706895fbce7dd2b9be8cc88</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>King Neptune&#x27;s Adventure (U).nes</code></td><td>11</td><td>0</td><td>0</td><td>56</td><td><a href="build/batch-skip/USA/King%20Neptune%27s%20Adventure%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>fa6ed1bab491647789fd92e4f0e8e6bda7a01c5e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>King of Kings, The (U) (V1.1).nes</code></td><td>11</td><td>0</td><td>0</td><td>24</td><td><a href="build/batch-skip/USA/King%20of%20Kings%2C%20The%20%28U%29%20%28V1.1%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30, 45 s (review)</a></td><td>Similar (0.61)</td><td><code>065cca441d6a0696fbcc613ee352ea7d173596b3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>King of Kings, The (U) (V1.2) [!].nes</code></td><td>11</td><td>0</td><td>0</td><td>24</td><td><a href="build/batch-skip/USA/King%20of%20Kings%2C%20The%20%28U%29%20%28V1.2%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30 s (review)</a></td><td>Similar (0.61)</td><td><code>17a394a9765c37e34ed6d55ef10986f99ce5f548</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>King of Kings, The (U) (V1.3).nes</code></td><td>11</td><td>0</td><td>0</td><td>26</td><td><a href="build/batch-skip/USA/King%20of%20Kings%2C%20The%20%28U%29%20%28V1.3%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30 s (review)</a></td><td>Similar (0.60)</td><td><code>3bc0aa563a25d4108eba4d5df6111372a992a1e4</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>King of Kings, The (U) (V5.0 CHR 1.3).nes</code></td><td>11</td><td>0</td><td>0</td><td>24</td><td><a href="build/batch-skip/USA/King%20of%20Kings%2C%20The%20%28U%29%20%28V5.0%20CHR%201.3%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30 s (review)</a></td><td>Similar (0.60)</td><td><code>12f38e27465cb631e0545c636028ec79fda787cf</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>King&#x27;s Knight (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/King%27s%20Knight%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.29)</td><td><code>b43816495eb567d88fb2f25cdd9950384fa5c905</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>King&#x27;s Quest V (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>17</td><td><a href="build/batch-skip/USA/King%27s%20Quest%20V%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>2b8f4e760f8f3bfa8af4964146394deec4c69685</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Kings of the Beach (U).nes</code></td><td>3</td><td>1</td><td>2</td><td>2</td><td><a href="build/batch-skip/USA/Kings%20of%20the%20Beach%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30 s (review)</a></td><td>Similar (0.42)</td><td><code>04a8b2e8fc552a51d792f3b29211aae032585d94</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Kirby&#x27;s Adventure (U) (PRG 0).nes</code></td><td>4</td><td>0</td><td>0</td><td>25</td><td><a href="build/batch-skip/USA/Kirby%27s%20Adventure%20%28U%29%20%28PRG%200%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>6bb9ac9f3a25bc4fe0a50abf24a3dcc00c731971</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Kirby&#x27;s Adventure (U) (PRG 1) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>25</td><td><a href="build/batch-skip/USA/Kirby%27s%20Adventure%20%28U%29%20%28PRG%201%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>f324e7c8c3ad102ecdcca011ecc494f6f345d768</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Kiwi Kraze (U).nes</code></td><td>4</td><td>0</td><td>2</td><td>35</td><td><a href="build/batch-skip/USA/Kiwi%20Kraze%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>42f1f567339e02398d32f3b07c13ad4134a49a21</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Klash Ball (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>266</td><td><a href="build/batch-skip/USA/Klash%20Ball%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Different (0.01, review)</td><td><code>2b791921f36329b824ca2672acf7a6a91c65f8fd</code></td></tr>
+<tr><td><code>Knight Rider (U).nes</code></td><td>1</td><td>9</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Knight%20Rider%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.29)</td><td><code>c0958d55674c897401c0da15c238e1c03adaf756</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Krazy Kreatures (U) [a1].nes</code></td><td>3</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Krazy%20Kreatures%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (-0.02, review)</td><td><code>58c3ab93662b654f2bb994fd418dacf162bc0fe2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Krazy Kreatures (U).nes</code></td><td>79</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Krazy%20Kreatures%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (-0.02, review)</td><td><code>2f67c23b05f930d746be226524ffe284598817c4</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Krion Conquest, The (U) [a1].nes</code></td><td>4</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/USA/Krion%20Conquest%2C%20The%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>b43875bb6f74c1a691f8235f2ce51d5539f255e8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Krion Conquest, The (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/USA/Krion%20Conquest%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>8887894d6e4443a0ee4c35362779c7625a4cf68e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Krusty&#x27;s Fun House (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>9</td><td><a href="build/batch-skip/USA/Krusty%27s%20Fun%20House%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>3306f88891e361153dff4ed6f40ab6a92d819e65</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Kung Fu (U) [a1].nes</code></td><td>0</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Kung%20Fu%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.51)</td><td><code>d84af42148a0dea78b5bf88837cadfafa3f6c631</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Kung Fu (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Kung%20Fu%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.51)</td><td><code>c054a885fb9b00d3f6797a35ba5579f2896a254a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Kung-Fu Heroes (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Kung-Fu%20Heroes%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Similar (0.51)</td><td><code>14e652a39689d9b00a4ceeadebfc4cdaf5c3a0ad</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Last Action Hero (U) [!].nes</code></td><td>4</td><td>0</td><td>5</td><td>32</td><td><a href="build/batch-skip/USA/Last%20Action%20Hero%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (-0.02, review)</td><td><code>9747f74f2f44b36724d4ac918b7b9c49dc77242a</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Last Ninja, The (U).nes</code></td><td>4</td><td>2</td><td>2</td><td>52</td><td><a href="build/batch-skip/USA/Last%20Ninja%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>01ea132a014b655dfd0ef67da8629cec3a28eba1</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Last Starfighter, The (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>11</td><td><a href="build/batch-skip/USA/Last%20Starfighter%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>cd7357f1bd15c423e2760f018d3fdd31445da6f8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Lee Trevino&#x27;s Fighting Golf (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>35</td><td><a href="build/batch-skip/USA/Lee%20Trevino%27s%20Fighting%20Golf%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.39)</td><td><code>8bfb8264e8af94364e89b3b4c52f09b87d6dcbfc</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Legacy of the Wizard (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>36</td><td><a href="build/batch-skip/USA/Legacy%20of%20the%20Wizard%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>512a6a3dd1cc822f468003ac2c21f3e082432232</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Legend of Kage, The (U).nes</code></td><td>3</td><td>0</td><td>1</td><td>4</td><td><a href="build/batch-skip/USA/Legend%20of%20Kage%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.42)</td><td><code>111854f03bdee7185a4b2c95749edcaf53b13417</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Legend of the Ghost Lion (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>24</td><td><a href="build/batch-skip/USA/Legend%20of%20the%20Ghost%20Lion%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>cf21cd7746e04b8b056419f534b85a52b85f8827</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Legend of Zelda, The (U) (PRG 0).nes</code></td><td>1</td><td>0</td><td>2</td><td>33</td><td><a href="build/batch-skip/USA/Legend%20of%20Zelda%2C%20The%20%28U%29%20%28PRG%200%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.15, review)</td><td><code>dab79c84934f9aa5db4e7dad390e5d0c12443fa2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Legend of Zelda, The (U) (PRG 1).nes</code></td><td>1</td><td>0</td><td>0</td><td>19</td><td><a href="build/batch-skip/USA/Legend%20of%20Zelda%2C%20The%20%28U%29%20%28PRG%201%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>3701381a82fc7d52b2dd3e8892047b30a114ab43</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Legendary Wings (U).nes</code></td><td>2</td><td>0</td><td>1</td><td>9</td><td><a href="build/batch-skip/USA/Legendary%20Wings%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.36)</td><td><code>6940d834e7fc26597a8d06cb1509dfc1e999c77c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Legends of the Diamond (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>95</td><td><a href="build/batch-skip/USA/Legends%20of%20the%20Diamond%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>b72b313fcdbcc52dffb2f2eadea089ca8647141e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Lemmings (U).nes</code></td><td>1</td><td>0</td><td>1</td><td>77</td><td><a href="build/batch-skip/USA/Lemmings%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>62e587ce49ff641fac3be1e6268d21038212d0fa</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Lethal Weapon (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Lethal%20Weapon%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30 s (review)</a></td><td>Different (0.15, review)</td><td><code>48cc6cf036bf9c1d3bd491365455b8378a104e52</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Lifeforce (U).nes</code></td><td>2</td><td>0</td><td>2</td><td>26</td><td><a href="build/batch-skip/USA/Lifeforce%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>56167c8fb79645b830934aba5f916d44bb36cad6</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Little League Baseball - Championship Series (U).nes</code></td><td>1</td><td>0</td><td>2</td><td>152</td><td><a href="build/batch-skip/USA/Little%20League%20Baseball%20-%20Championship%20Series%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>d498dbcba0f3522ccb8383e064d146eb36fcd03f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Little Mermaid, The (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>7</td><td><a href="build/batch-skip/USA/Little%20Mermaid%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.05, review)</td><td><code>9928127046674b2b1346c44f28f657da9648e738</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Little Nemo - The Dream Master (U).nes</code></td><td>4</td><td>0</td><td>2</td><td>24</td><td><a href="build/batch-skip/USA/Little%20Nemo%20-%20The%20Dream%20Master%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>1fc0ee2265a49974f99dffa92802c2331de86d93</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Little Ninja Brothers (U).nes</code></td><td>4</td><td>0</td><td>2</td><td>73</td><td><a href="build/batch-skip/USA/Little%20Ninja%20Brothers%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.20, review)</td><td><code>406aff51e1856c398423283b11cc48bf817ba0f9</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Little Samson (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>36</td><td><a href="build/batch-skip/USA/Little%20Samson%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>3d0d71ea765d98c8dfea02d034443d278c0fbc0c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Lode Runner (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Lode%20Runner%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.36)</td><td><code>ea09aec11efc4b42ebc644ea243c2284001fe34f</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Lone Ranger, The (U).nes</code></td><td>4</td><td>1</td><td>7</td><td>129</td><td><a href="build/batch-skip/USA/Lone%20Ranger%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30 s (review)</a></td><td>Different (0.27, review)</td><td><code>6b6dbfb4538ab3fca7d1bb4d89c6ca4cb32aedf9</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Loopz (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>11</td><td><a href="build/batch-skip/USA/Loopz%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.39)</td><td><code>ccc33b5c33b7d4117ccf5a4acbf6efd9ab29442a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Low G Man (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>26</td><td><a href="build/batch-skip/USA/Low%20G%20Man%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>f353e85c0f074ff5d77f1359e19bec660668b235</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Lunar Pool (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>12</td><td><a href="build/batch-skip/USA/Lunar%20Pool%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>79d35b9e5497a32200f56f9f86c7a0ebbe2dc52b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>M.U.L.E. (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>13</td><td><a href="build/batch-skip/USA/M.U.L.E.%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>418809404da933941edda03823f3e274de5c62d0</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>M.U.S.C.L.E. (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/M.U.S.C.L.E.%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.55)</td><td><code>94560e44ce3834e69e2684a102491ac66bfe3699</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mad Max (U) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>13</td><td><a href="build/batch-skip/USA/Mad%20Max%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>d7bc3dc0f95c9294c9d98bed070e942fe4246f2f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mafat Conspiracy - Golgo 13 (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Mafat%20Conspiracy%20-%20Golgo%2013%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>5a8f0a99dc1dab26909bd08b949d849c108c25e8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Magic Darts (U).nes</code></td><td>1</td><td>0</td><td>1</td><td>0</td><td><a href="build/batch-skip/USA/Magic%20Darts%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.11, review)</td><td><code>11a75f5cd785ec8643200a705d91508295b06368</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Magic Johnson&#x27;s Fast Break (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>39</td><td><a href="build/batch-skip/USA/Magic%20Johnson%27s%20Fast%20Break%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>7c37794d27e29dccf5158e8de32b12a890a58991</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Magic of Scheherazade, The (U).nes</code></td><td>1</td><td>1</td><td>2</td><td>23</td><td><a href="build/batch-skip/USA/Magic%20of%20Scheherazade%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>8c863a7ba62d3fe61585da0aa823f195e15cf5d7</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Magician (U) (Prototype).nes</code></td><td>4</td><td>1</td><td>0</td><td>10</td><td><a href="build/batch-skip/USA/Magician%20%28U%29%20%28Prototype%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>273593adaab8cc0affcc2faf41c1d785735248ad</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Magician (U).nes</code></td><td>4</td><td>1</td><td>0</td><td>10</td><td><a href="build/batch-skip/USA/Magician%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>603091de998318a0893d5c0fe677d0c9f6b8f09f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Magmax (U) (Prototype).nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Magmax%20%28U%29%20%28Prototype%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.20, review)</td><td><code>c23b61b95ad5f6fd93e74cf5152978cf32d843f5</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Magmax (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Magmax%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.23, review)</td><td><code>5436c556dbb9487bc78d805cd2fd85e421637dd9</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Major League Baseball (U) [a1].nes</code></td><td>3</td><td>2</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Major%20League%20Baseball%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>60e3cd9e150d2209bd27b5d8c7c8f30594442181</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Major League Baseball (U).nes</code></td><td>3</td><td>2</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Major%20League%20Baseball%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>314c95a468589b3136df700bc3a76dee0f41f256</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Maniac Mansion (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>7</td><td><a href="build/batch-skip/USA/Maniac%20Mansion%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Different (0.13, review)</td><td><code>07a1984a74a81143f06fc466818ec4a4cc11802e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mappy-Land (U).nes</code></td><td>4</td><td>0</td><td>2</td><td>7</td><td><a href="build/batch-skip/USA/Mappy-Land%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20 s (review)</a></td><td>Crash</td><td><code>68168cd5ae72adc614858a0b03a62934e47481b3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Marble Madness (U).nes</code></td><td>7</td><td>0</td><td>0</td><td>27</td><td><a href="build/batch-skip/USA/Marble%20Madness%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>c0dc9988d2e9003513deec8b6fe0bdc3d19d204d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mario is Missing! (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Mario%20is%20Missing%21%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20 s (review)</a></td><td>Crash</td><td><code>8ae6049cfa556676820ec938331795b506db9763</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mario&#x27;s Time Machine! (U) [a1].nes</code></td><td>4</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Mario%27s%20Time%20Machine%21%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>792dde041c120812219d65e3701f0d233ec7f109</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mario&#x27;s Time Machine! (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Mario%27s%20Time%20Machine%21%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>7539d7e92ac78cb149c63b7c97979f127ff0ac0b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Marvel&#x27;s X-Men (U) [a1].nes</code></td><td>2</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Marvel%27s%20X-Men%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.62)</td><td><code>e3fe691a2061359cea469ab4d69fde16780c54b1</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Marvel&#x27;s X-Men (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Marvel%27s%20X-Men%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.01, review)</td><td><code>73a77854d7139671c51051402661decdc3166fdb</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Master Chu &amp; The Drunkard Hu (U).nes</code></td><td>11</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Master%20Chu%20%26%20The%20Drunkard%20Hu%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 45 s (review)</a></td><td>Similar (0.32)</td><td><code>4143f283056a5ad500f70ffaa9406a204591f6ee</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>MC Kids (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>17</td><td><a href="build/batch-skip/USA/MC%20Kids%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>0fabf7ee8ed5bdc855daa5b16c49efc4b94497ba</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mechanized Attack (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Mechanized%20Attack%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.15, review)</td><td><code>7ac704367a42ee41eee838a2cc0a520cbaed77aa</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mega Man (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Mega%20Man%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.17, review)</td><td><code>f0cc04fbebb2552687309da9af94750f7161d722</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mega Man 2 (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>311</td><td><a href="build/batch-skip/USA/Mega%20Man%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.03, review)</td><td><code>6b5b9235c3f630486ed8f07a133b044eaa2e22b2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mega Man 3 (Prototype) (U) [!].nes</code></td><td>4</td><td>0</td><td>1</td><td>58</td><td><a href="build/batch-skip/USA/Mega%20Man%203%20%28Prototype%29%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.01, review)</td><td><code>70b2a67921bf2133051ed987bad98e427970f165</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mega Man 3 (U) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>57</td><td><a href="build/batch-skip/USA/Mega%20Man%203%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.01, review)</td><td><code>53197445e137e47a73fd4876b87e288ed0fed5c6</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mega Man 4 (U).nes</code></td><td>4</td><td>0</td><td>2</td><td>21</td><td><a href="build/batch-skip/USA/Mega%20Man%204%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>2ae9a049dafc8c7577584b4b9256f7ef8932b29c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mega Man 5 (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>30</td><td><a href="build/batch-skip/USA/Mega%20Man%205%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20 s (review)</a></td><td>Crash</td><td><code>1748e9b6ecff0c01dd14ecc7a48575e74f88b778</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mega Man 6 (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/USA/Mega%20Man%206%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>32774f6a0982534272679ac424c4191f1be5f689</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Menace Beach (U).nes</code></td><td>11</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/USA/Menace%20Beach%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.34)</td><td><code>89ac3d7e382d96deedbeead830ce8166a22f9eac</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mendel Palace (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/USA/Mendel%20Palace%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>15106c1e6bb67c5a69e9f84489495b0dfbdb9180</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Metal Fighter (U) [a1].nes</code></td><td>11</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/USA/Metal%20Fighter%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 45 s (review)</a></td><td>Different (0.24, review)</td><td><code>30c399c1063a3d875504e85def5403064bb984d4</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Metal Fighter (U).nes</code></td><td>11</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/USA/Metal%20Fighter%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 45 s (review)</a></td><td>Similar (0.36)</td><td><code>dd0cae6814531736fabda996abc7339f70f21ec3</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Metal Gear (U).nes</code></td><td>2</td><td>1</td><td>1</td><td>18</td><td><a href="build/batch-skip/USA/Metal%20Gear%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Similar (0.32)</td><td><code>d229ab42c26e049b8a8d008ee4f583308e91d804</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Metal Mech (U).nes</code></td><td>1</td><td>1</td><td>1</td><td>13</td><td><a href="build/batch-skip/USA/Metal%20Mech%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>491f6a151cb43c794f1e0984e3645e946b5f5600</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Metal Storm (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>7</td><td><a href="build/batch-skip/USA/Metal%20Storm%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.09, review)</td><td><code>f569f70dbbee96a348e053a958120f64f05b7d04</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Metroid (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>18</td><td><a href="build/batch-skip/USA/Metroid%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.00, review)</td><td><code>166a5b1344b17f98b6b18794094f745f8a7435b8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Michael Andretti&#x27;s World Grand Prix (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>8</td><td><a href="build/batch-skip/USA/Michael%20Andretti%27s%20World%20Grand%20Prix%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>3042c2b2243425f1c89f8c8297e9cf79cb2517e4</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mickey Mousecapade (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Mickey%20Mousecapade%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.24, review)</td><td><code>f2de7c7ebe079b4a60e2450f4e033230aeff8dcb</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mickey&#x27;s Adventures in Numberland (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>18</td><td><a href="build/batch-skip/USA/Mickey%27s%20Adventures%20in%20Numberland%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.26, review)</td><td><code>bd6ac08d5e5b74ab08975a0cd02679bf6b654a36</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mickey&#x27;s Safari in Letterland (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>13</td><td><a href="build/batch-skip/USA/Mickey%27s%20Safari%20in%20Letterland%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>0b42574cb6017f65f88c344d3edaefafa18f8459</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Micro Machines (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/Micro%20Machines%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>ec7bb4d11afa5a955010bb9a548c1460eac08fe0</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Might and Magic (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>12</td><td><a href="build/batch-skip/USA/Might%20and%20Magic%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>8de4f9dd211a02df5b328fb7305bd651f07e8859</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mighty Bomb Jack (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/USA/Mighty%20Bomb%20Jack%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>d102ec518b3f395e484e04d3e46377d9893375ac</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mighty Final Fight (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>12</td><td><a href="build/batch-skip/USA/Mighty%20Final%20Fight%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20 s (review)</a></td><td>Different (0.02, review)</td><td><code>1bb410bc457694fe3109791b6be8f75bf157b8c8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Millipede (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Millipede%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.13, review)</td><td><code>b22faf3bd79baf5a1a176dd54160f04391ace500</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Milon&#x27;s Secret Castle (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>7</td><td><a href="build/batch-skip/USA/Milon%27s%20Secret%20Castle%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.47)</td><td><code>59e13172cd293ae86f037baf664659f18febe0e6</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Miracle Piano Teaching System, The (U).nes</code></td><td>1</td><td>0</td><td>2</td><td>14</td><td><a href="build/batch-skip/USA/Miracle%20Piano%20Teaching%20System%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.41)</td><td><code>f98c66ce2c1c73796081634b231355e7551e3931</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mission Cobra (U).nes</code></td><td>11</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Mission%20Cobra%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.02, review)</td><td><code>dfc0f93e54a824dc52443f625fdcc1d6791caebd</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mission Impossible (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/Mission%20Impossible%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>eacd57547df701791d3b73f6df26b9f1b89452f1</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Monopoly (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Monopoly%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>5db2c9e02d3551292a0218f73875f9f08318ecb9</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Monster in My Pocket (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Monster%20in%20My%20Pocket%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Similar (0.28)</td><td><code>b3aec4e889c480402dac7265855a698101376e14</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Monster Party (U).nes</code></td><td>1</td><td>0</td><td>1</td><td>14</td><td><a href="build/batch-skip/USA/Monster%20Party%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.05, review)</td><td><code>8104f45f12526b7547f06ab766d35009327bba2e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Monster Truck Rally (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Monster%20Truck%20Rally%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>8e44581df8fc310ba15b0cffb177246c5fd5656b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Moon Ranger (U).nes</code></td><td>11</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Moon%20Ranger%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (-0.00, review)</td><td><code>1eadd4ff160fd225f0159504ac5d7659c2eca894</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Motor City Patrol (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/USA/Motor%20City%20Patrol%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.02, review)</td><td><code>8f3babf76eebbd523877105fb74514c2f4169693</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ms Pac-Man (Namco) (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/Ms%20Pac-Man%20%28Namco%29%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.02, review)</td><td><code>bd16dea7eb7c1bf3fa7e63d977ccc9e29dab3174</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ms Pac-Man (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Ms%20Pac-Man%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (-0.01, review)</td><td><code>28088aedf3c7e6ebd3c92d23feb06e7608527c8d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Muppet Adventure - Chaos at the Carnival (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Muppet%20Adventure%20-%20Chaos%20at%20the%20Carnival%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.18, review)</td><td><code>34ed8555790641a7f5511bc8cbe13e0ccfa405b9</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mutant Virus, The (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Mutant%20Virus%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.00, review)</td><td><code>c301368ae8b92de2dca9ce707bbb150694a157df</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>NARC (U).nes</code></td><td>7</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/USA/NARC%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>748fcca3d704f88ee923095b08d950a8564703c5</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>NES Open Tournament Golf (U) [a1].nes</code></td><td>1</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/NES%20Open%20Tournament%20Golf%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>c2cfee80863935c7bbdd39636f30356ccaa68725</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>NES Open Tournament Golf (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/NES%20Open%20Tournament%20Golf%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>9929a93e67595a0d20200d1ef2a0d4cf2a566a97</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>NES Play Action Football (U).nes</code></td><td>4</td><td>0</td><td>5</td><td>42</td><td><a href="build/batch-skip/USA/NES%20Play%20Action%20Football%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>fbb58ef1dbe3d794ecca02597c99cdd137834284</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>NES PowerPad Test Cart (U) [!].nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/NES%20PowerPad%20Test%20Cart%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.08, review)</td><td><code>ea3e4a91fc7536961afb0b2200bac215faeeebd6</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>NES Test Cart (Official Nintendo) (U) [!].nes</code></td><td>0</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/NES%20Test%20Cart%20%28Official%20Nintendo%29%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 30, 45 s (review)</a></td><td>Similar (0.64)</td><td><code>2cb4d0766c3e475ac102cc3c73edf9bf138d435d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>NFL Football (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>16</td><td><a href="build/batch-skip/USA/NFL%20Football%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.21, review)</td><td><code>ea41419e55fb8e91cb30a5128cd3c20666de4b0e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Nigel Mansell&#x27;s World Championship Challenge (U).nes</code></td><td>1</td><td>0</td><td>1</td><td>4</td><td><a href="build/batch-skip/USA/Nigel%20Mansell%27s%20World%20Championship%20Challenge%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>bbe5cf2dfa0b5422776a530d6f1b617238a8569f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Nightmare On Elm Street, A (U).nes</code></td><td>7</td><td>0</td><td>0</td><td>33</td><td><a href="build/batch-skip/USA/Nightmare%20On%20Elm%20Street%2C%20A%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>b2d2e8a85dcec7a4b7a9a6a24f59be3103f7d49c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Nightshade (U) [a1].nes</code></td><td>4</td><td>0</td><td>1</td><td>56</td><td><a href="build/batch-skip/USA/Nightshade%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.10, review)</td><td><code>ca56223ef33403e519b3b59209f1e4dd5886b1a6</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Nightshade (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>56</td><td><a href="build/batch-skip/USA/Nightshade%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.10, review)</td><td><code>75db8d9678dccb0f1341df03d9c35a80d567558f</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Ninja Crusaders (U).nes</code></td><td>4</td><td>1</td><td>0</td><td>16</td><td><a href="build/batch-skip/USA/Ninja%20Crusaders%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.08, review)</td><td><code>4fe73b8f03c8181f425cf6583b1f21bf048e0aeb</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ninja Gaiden (U) [a1].nes</code></td><td>1</td><td>0</td><td>0</td><td>12</td><td><a href="build/batch-skip/USA/Ninja%20Gaiden%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.60)</td><td><code>ee0752b82a7ef0e8badeab966a0db423c79b1027</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ninja Gaiden (U) [a2].nes</code></td><td>1</td><td>0</td><td>0</td><td>12</td><td><a href="build/batch-skip/USA/Ninja%20Gaiden%20%28U%29%20%5Ba2%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.60)</td><td><code>82e8d9e63a2f7cdaefc89ca3a8946b793b15db76</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ninja Gaiden (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>12</td><td><a href="build/batch-skip/USA/Ninja%20Gaiden%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.18, review)</td><td><code>ca513f841d75efeb33bb8099fb02beeb39f6bb9c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ninja Gaiden 2 - The Dark Sword of Chaos (U) (Prototype).nes</code></td><td>4</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Ninja%20Gaiden%202%20-%20The%20Dark%20Sword%20of%20Chaos%20%28U%29%20%28Prototype%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.14, review)</td><td><code>844db3125888a310c28d3dcac93e822efa2b347a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ninja Gaiden 2 - The Dark Sword of Chaos (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Ninja%20Gaiden%202%20-%20The%20Dark%20Sword%20of%20Chaos%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.14, review)</td><td><code>b1796660e4a4cefc72181d4bf4f97999bc048a77</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ninja Gaiden 3 - The Ancient Ship of Doom (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>30</td><td><a href="build/batch-skip/USA/Ninja%20Gaiden%203%20-%20The%20Ancient%20Ship%20of%20Doom%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.04, review)</td><td><code>3f2e6dac76ba14efc177b5653ab043e53a04d365</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ninja Kid (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/USA/Ninja%20Kid%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.22, review)</td><td><code>fbc7b428c7156216ffd31796874a05baf824f5ec</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Nintendo World Cup (U).nes</code></td><td>4</td><td>0</td><td>3</td><td>10</td><td><a href="build/batch-skip/USA/Nintendo%20World%20Cup%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.07, review)</td><td><code>75a2abb0d34be656ee98a9417f85a90ea4a2cbf8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Nobunaga&#x27;s Ambition (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/Nobunaga%27s%20Ambition%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>6a76c8d01d6d90b5939baada51f3c5fb5ddeb864</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>North &amp; South (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>12</td><td><a href="build/batch-skip/USA/North%20%26%20South%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 30 s (review)</a></td><td>Crash</td><td><code>da1d5fb3d856cee918a57e510a93d32e33af2843</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Operation Secret Storm (U).nes</code></td><td>11</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Operation%20Secret%20Storm%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.30)</td><td><code>8408f0801b1e6e62112d3d4b3c632f7b7f6ec7f3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Operation Wolf (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>26</td><td><a href="build/batch-skip/USA/Operation%20Wolf%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.07, review)</td><td><code>58a2d8fd7049c3b5582516633ca6a23a91291b9e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Orb 3D (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Orb%203D%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.10, review)</td><td><code>d992b4e8235406151bf4473bc59f013cbb3fc6f9</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Othello (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/Othello%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>024cf42b87c0a150437964e4ba987f723e0f7653</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Overlord (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/USA/Overlord%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>ad715aa734215a57d56e00d0dd9eeeb3407e0d2f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>P&#x27;radikus Conflict (U).nes</code></td><td>11</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/P%27radikus%20Conflict%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.05, review)</td><td><code>022c620fc7ee0325e959c03382b7dfc6523a5027</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Pac-Man (Tengen) (U) [!].nes</code></td><td>0</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Pac-Man%20%28Tengen%29%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.14, review)</td><td><code>f1d9eb92f931ed925bd6119d00d1023a45da583f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Pac-Man (U) (Namco).nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Pac-Man%20%28U%29%20%28Namco%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.14, review)</td><td><code>e7d818e128593109b5c480497a050facc0744f1b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Pac-Man (U) [!].nes</code></td><td>0</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Pac-Man%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.14, review)</td><td><code>727176933c25de055e7daa92e8b943f67cae4d9b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Pacmania (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/USA/Pacmania%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>cba1df600099a7cc484657aa8b4ce47ac4f89ee8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Palamedes (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Palamedes%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.12, review)</td><td><code>b0279f1ea509bf57fe641d33e071330d0794075f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Panic Restaurant (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>27</td><td><a href="build/batch-skip/USA/Panic%20Restaurant%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>e6ad766b7f42113325deb96917ccd81da92eefa7</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Paperboy (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>11</td><td><a href="build/batch-skip/USA/Paperboy%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>ca7641ae940cf656c12e8e697a50c34959f1d468</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Paperboy 2 (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Paperboy%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>ca66bbd5607d96d72045c96a17f0d03967a7f260</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Perfect Fit (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Perfect%20Fit%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.02, review)</td><td><code>0a365eef8e5d93916bab5dbaaa2f51e8b601bcda</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Pesterminator (U).nes</code></td><td>11</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Pesterminator%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>e2798f1b0f34fb4177b032ad37c6117632a2b8f7</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Peter Pan &amp; The Pirates (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>24</td><td><a href="build/batch-skip/USA/Peter%20Pan%20%26%20The%20Pirates%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>f184a09e423f799a17cf2e487ac935eae72687fa</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Phantom Fighter (U).nes</code></td><td>1</td><td>0</td><td>3</td><td>23</td><td><a href="build/batch-skip/USA/Phantom%20Fighter%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30, 45 s (review)</a></td><td>Different (0.14, review)</td><td><code>373b6c4721e73142ea77be78439e741d6f86ad29</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Pictionary (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>36</td><td><a href="build/batch-skip/USA/Pictionary%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>e125e0f65927c7ee16eb71b4c84e0534dc74e9f7</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Pinball Quest (U) [a1].nes</code></td><td>1</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/USA/Pinball%20Quest%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.17, review)</td><td><code>f7c01f9037bb8d6bbb1cd1428d38a54845bc1917</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Pinball Quest (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/USA/Pinball%20Quest%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.04, review)</td><td><code>1c99ddd0a0addf875dadffcf899ff4d8c5be953e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Pirates! (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Pirates%21%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>e4b73c8569251eec54c0dce2bef366ae43ba3dab</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Platoon (U) (PRG 0).nes</code></td><td>1</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Platoon%20%28U%29%20%28PRG%200%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.25, review)</td><td><code>0f778b8e16e53928738bcad01ed240e1ab39a214</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Platoon (U) (PRG 1) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Platoon%20%28U%29%20%28PRG%201%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.17, review)</td><td><code>22b1ce5e88a05422e3d58e97a41a3de048a570fb</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Port Test Cartridge (U).nes</code></td><td>0</td><td>1</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Port%20Test%20Cartridge%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>a30f7cdc60ae696b65e56034e4b1521ab38d8dc9</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>POW - Prisoners of War (U).nes</code></td><td>1</td><td>0</td><td>1</td><td>84</td><td><a href="build/batch-skip/USA/POW%20-%20Prisoners%20of%20War%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>7c3f5571851e5d6ac7ad86e53af013dc7af5bcf5</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Power Blade (U) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>14</td><td><a href="build/batch-skip/USA/Power%20Blade%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.38)</td><td><code>05b6f9358f886c6b0fbd159c21293094ca31f713</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Power Blade 2 (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>41</td><td><a href="build/batch-skip/USA/Power%20Blade%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.33)</td><td><code>452ad656cce8ea861af5647c46c5757c23368407</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Power Punch 2 (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>22</td><td><a href="build/batch-skip/USA/Power%20Punch%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.09, review)</td><td><code>5950803a3d337c59bab75f775fdbf406e5fd7d69</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Predator (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Predator%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.01, review)</td><td><code>48e6610a4a3db096aa9b5d386eab7f359318086d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Prince of Persia (U) [a1].nes</code></td><td>2</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Prince%20of%20Persia%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30, 45 s (review)</a></td><td>Different (0.14, review)</td><td><code>d80b1ddb65d567f7a090729f321cf4cd273d463e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Prince of Persia (U) [a2].nes</code></td><td>2</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Prince%20of%20Persia%20%28U%29%20%5Ba2%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30, 45 s (review)</a></td><td>Different (0.14, review)</td><td><code>e0a09ec4cb36daae928bf7cb0a8a8b53b8541cb6</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Prince of Persia (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Prince%20of%20Persia%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30, 45 s (review)</a></td><td>Different (0.12, review)</td><td><code>6b58f149f34fa829135619c58700caaa95b9cde3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Princess Tomato in Salad Kingdom (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>16</td><td><a href="build/batch-skip/USA/Princess%20Tomato%20in%20Salad%20Kingdom%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30 s (review)</a></td><td>Different (0.21, review)</td><td><code>ea664585720e588b643a38d87e47ee1c279864ee</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Pro Action Replay (No Cart Present) (U) [!].nes</code></td><td>0</td><td>0</td><td>0</td><td>12</td><td><a href="build/batch-skip/USA/Pro%20Action%20Replay%20%28No%20Cart%20Present%29%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>80255870d0a56dd47f5bb4c019a8a70a13c47e38</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Pro Action Replay (Rev B) (U) [!].nes</code></td><td>0</td><td>0</td><td>0</td><td>12</td><td><a href="build/batch-skip/USA/Pro%20Action%20Replay%20%28Rev%20B%29%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.07, review)</td><td><code>fd4af441cff02d74f9282819c22f4ac140e6fa1c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Pro Wrestling (U).nes</code></td><td>2</td><td>0</td><td>1</td><td>2</td><td><a href="build/batch-skip/USA/Pro%20Wrestling%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.00, review)</td><td><code>471da639a9533c8cb593e73a589b976341b9dda1</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Punisher, The (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>14</td><td><a href="build/batch-skip/USA/Punisher%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>e1b29a14727391738b0a48c9ae409a76012ec2ac</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Puss &#x27;n Boots - Pero&#x27;s Great Adventure (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Puss%20%27n%20Boots%20-%20Pero%27s%20Great%20Adventure%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.01, review)</td><td><code>6bbf9464374e5486c644f2aee6c775965de987c6</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Puzzle (U) [a1].nes</code></td><td>3</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Puzzle%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.03, review)</td><td><code>45c19e55fa2f65c68ca25eddf8f31e41beec740d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Puzzle (U) [a2].nes</code></td><td>3</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Puzzle%20%28U%29%20%5Ba2%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.31)</td><td><code>b5792bc32aaf28c7f044675dcba2fad4e2cb9e93</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Puzzle (U) [a3].nes</code></td><td>3</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Puzzle%20%28U%29%20%5Ba3%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.31)</td><td><code>7729985d8cc4b9c26fc2c2c90f0fbb285e6f5d35</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Puzzle (U).nes</code></td><td>79</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Puzzle%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.31)</td><td><code>3bb74833ec514c81315e569ed6299143240fcda2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Puzznic (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Puzznic%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.07, review)</td><td><code>10ebbb19f07535d0d2766fcfc52ff2af6fe5c0ba</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Pyramid (U) (Sachen).nes</code></td><td>0</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Pyramid%20%28U%29%20%28Sachen%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.04, review)</td><td><code>38e55c0e7274e87694943a4690d65ddf2d1f4305</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Pyramid (U) (Sachen-Hacker).nes</code></td><td>3</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/USA/Pyramid%20%28U%29%20%28Sachen-Hacker%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.11, review)</td><td><code>f65726004e41798d6d52959124acb941626a9cf1</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Q-bert (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>14</td><td><a href="build/batch-skip/USA/Q-bert%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.02, review)</td><td><code>6aca50d8c260daa05360870d092b97835818f4eb</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Qix (U).nes</code></td><td>1</td><td>0</td><td>1</td><td>67</td><td><a href="build/batch-skip/USA/Qix%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>d9492dd8f558b7db25e6fee6b95f008e9f7e6061</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Quattro Adventure (Aladdin) (U).nes</code></td><td>2</td><td>0</td><td>1</td><td>12</td><td><a href="build/batch-skip/USA/Quattro%20Adventure%20%28Aladdin%29%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.38)</td><td><code>d8f2beca74882186d3c2ca117c2b8b3d2ad13718</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Race America (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/USA/Race%20America%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>d1ca82d85e17324994ed1f8d5510b8ee5bd19377</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Racket Attack (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Racket%20Attack%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>a246a944e8b0fa0cdbe3116843cf4ff12bc1964c</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Rad Racer (U).nes</code></td><td>1</td><td>1</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Rad%20Racer%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.11, review)</td><td><code>97f4195a0113caa268ce4f8729dfb719c6d6d460</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rad Racer 2 (U) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Rad%20Racer%202%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.00, review)</td><td><code>03d82ce1955d3999eed2770beada7d4e4830ea7d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Raid 2020 (U) [!].nes</code></td><td>11</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Raid%202020%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.10, review)</td><td><code>38e3580d7750263495e0639c703c974d5f3b0074</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Raid on Bungeling Bay (U) [a2].nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Raid%20on%20Bungeling%20Bay%20%28U%29%20%5Ba2%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>5d7780f18b5d6a1fa45918c58360bdf39d78da94</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Raid on Bungeling Bay (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Raid%20on%20Bungeling%20Bay%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>31c0f267ff8246db4c206c460ca6c99cd3390f8d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rainbow Islands - The Story of Bubble Bobble 2 (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>7</td><td><a href="build/batch-skip/USA/Rainbow%20Islands%20-%20The%20Story%20of%20Bubble%20Bobble%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>ffd2213439aa3818e88215fac318b15616f9e894</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rally Bike (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Rally%20Bike%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>1d09681605e838acefcca32dcfb0d3377aa970e3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rambo (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Rambo%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.47)</td><td><code>7e98bb35e267ff8c7bace94ce650ef8ca6aa1615</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rampage (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>19</td><td><a href="build/batch-skip/USA/Rampage%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>fafafb1f7d3e0cb0c46a81bbe7521473ac851537</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rampart (U).nes</code></td><td>4</td><td>0</td><td>9</td><td>23</td><td><a href="build/batch-skip/USA/Rampart%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>05b0946ca7baf6aa17a070ea48243e8cdf64ec45</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>RBI Baseball (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>17</td><td><a href="build/batch-skip/USA/RBI%20Baseball%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>a69bc8ac50ececb005e36e94862795f69ba33545</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>RBI Baseball 2 (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>23</td><td><a href="build/batch-skip/USA/RBI%20Baseball%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Similar (0.70)</td><td><code>62fc74752901971d070ddb84fb02fabae24ea72e</code></td></tr>
+<tr><td><code>RBI Baseball 3 (U).nes</code></td><td>4</td><td>11</td><td>0</td><td>23</td><td><a href="build/batch-skip/USA/RBI%20Baseball%203%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Similar (0.60)</td><td><code>cd6fedc53d1c5adba1746427fbe006f29dfe4dc7</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>RC Pro-Am (U) (PRG 1).nes</code></td><td>1</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/RC%20Pro-Am%20%28U%29%20%28PRG%201%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>99cdd0e241a8909813c9f2fdc87e754576818a21</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>RC Pro-Am 2 (U).nes</code></td><td>7</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/RC%20Pro-Am%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.00, review)</td><td><code>8c68582bdaa32fbc8c7cd858991d4e00d3b1569c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Remote Control (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>34</td><td><a href="build/batch-skip/USA/Remote%20Control%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>6af83192707f983f435a8f98a3a513e08a652f59</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ren &amp; Stimpy Show, The (U).nes</code></td><td>4</td><td>0</td><td>2</td><td>12</td><td><a href="build/batch-skip/USA/Ren%20%26%20Stimpy%20Show%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>168274f3ca2efa3e40892eb69f9ace5d3c2795b9</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Renegade (U).nes</code></td><td>2</td><td>0</td><td>2</td><td>6</td><td><a href="build/batch-skip/USA/Renegade%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.52)</td><td><code>bce48217b901a2bbd81fb89586661da6a442a179</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rescue - The Embassy Mission (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>31</td><td><a href="build/batch-skip/USA/Rescue%20-%20The%20Embassy%20Mission%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>171c5e22c0730be76769532fb056182be1c363dd</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ring King (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Ring%20King%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.15, review)</td><td><code>0d38ea51ac34a21caf2103650cb5cc07ea979bf3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>River City Ransom (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>52</td><td><a href="build/batch-skip/USA/River%20City%20Ransom%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.26, review)</td><td><code>a8612a36d9d2739d2b321b6ebb97c2757ccca410</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Road Runner (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Road%20Runner%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Similar (0.41)</td><td><code>d0be4cc78adfc4263b5f56d78b289130fb455d4e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>RoadBlasters (U).nes</code></td><td>1</td><td>0</td><td>1</td><td>2</td><td><a href="build/batch-skip/USA/RoadBlasters%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>0bc1ecdda6e58632dfc657d019cd087f142f7f54</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Robin Hood - Prince of Thieves (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>69</td><td><a href="build/batch-skip/USA/Robin%20Hood%20-%20Prince%20of%20Thieves%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.20, review)</td><td><code>6f00bfe52a221bdd75fe80ff08a6ea5159e545bc</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Robo Warrior (U).nes</code></td><td>2</td><td>0</td><td>10</td><td>26</td><td><a href="build/batch-skip/USA/Robo%20Warrior%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.33)</td><td><code>b5686d7a66804ba0eb0220a6ee90b754ddd83053</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Robocop (U).nes</code></td><td>4</td><td>1</td><td>0</td><td>26</td><td><a href="build/batch-skip/USA/Robocop%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.00, review)</td><td><code>9103a9355fe00769bef3fe74f8dfef29fedebabf</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Robocop 2 (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Robocop%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.46)</td><td><code>c44e300605a970bfcbd85dd06c65629d13771e04</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Robocop 3 (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Robocop%203%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>77bab039b13a974a46686a7647c0affd00b4a9ad</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Robocop Vs The Terminator (Prototype) (U) [a1].nes</code></td><td>4</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Robocop%20Vs%20The%20Terminator%20%28Prototype%29%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 30, 45 s (review)</a></td><td>Similar (0.36)</td><td><code>b514c529fc05ea01d58e273fc655da367f8f63b0</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Robocop Vs The Terminator (Prototype) (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Robocop%20Vs%20The%20Terminator%20%28Prototype%29%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 30, 45 s (review)</a></td><td>Different (0.21, review)</td><td><code>c9bc04fd58f433cb5048402f7a8f0a7770467cc1</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Robodemons (U).nes</code></td><td>11</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/USA/Robodemons%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.65)</td><td><code>1bebbda9f3f6019c5a32028f684e97e3bcee09ad</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rock &#x27;n&#x27; Ball (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Rock%20%27n%27%20Ball%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.02, review)</td><td><code>155baa851550c05d3972970cc7f2a29eb89e7fb2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rocket Ranger (U) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/USA/Rocket%20Ranger%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>ca0b0ce614dc07be39f3390fca01e7f0369def0f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rocketeer, The (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Rocketeer%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.78)</td><td><code>f37d21b60f6275a0aa10161414a50dbb993aa971</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rockin&#x27; Kats (U) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>11</td><td><a href="build/batch-skip/USA/Rockin%27%20Kats%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.11, review)</td><td><code>5622733d98001d1bea864da2afaff3f0eba5c5e5</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Roger Clemens MVP Baseball (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>29</td><td><a href="build/batch-skip/USA/Roger%20Clemens%20MVP%20Baseball%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.17, review)</td><td><code>66afc24f24e7059680e2c299f71f7db340fd6560</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rollerball (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/USA/Rollerball%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>bf47ae90d69f0914e4251419d090e04af952fe59</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rollerblade Racer (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Rollerblade%20Racer%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.13, review)</td><td><code>4d7e8f20a5f0d48b7c80bb206153182af7a53a8a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rollergames (U) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>21</td><td><a href="build/batch-skip/USA/Rollergames%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.09, review)</td><td><code>d99e795ce620d880dae3ec68e3bf60571a6ba1ce</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rolling Thunder (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Rolling%20Thunder%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>86f01cf0a78778f3c57b98285c821686abac126c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Romance of the Three Kingdoms (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>40</td><td><a href="build/batch-skip/USA/Romance%20of%20the%20Three%20Kingdoms%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>6509cc0bf967f21910a777171e77860ec1ec8f6e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Roundball - 2-on-2 Challenge (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>27</td><td><a href="build/batch-skip/USA/Roundball%20-%202-on-2%20Challenge%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.08, review)</td><td><code>dd7424b984ee74407cbef3dddbb9f2597bc49560</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rush&#x27;n Attack (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Rush%27n%20Attack%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.74)</td><td><code>d3040c8f4abd0ff200b0504fed3b33a792eef162</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Rygar (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Rygar%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.01, review)</td><td><code>f2ca0b0d35925b4158223c220f03067aea0922d0</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>SCAT - Special Cybernetic Attack Team (U).nes</code></td><td>1</td><td>0</td><td>1</td><td>3</td><td><a href="build/batch-skip/USA/SCAT%20-%20Special%20Cybernetic%20Attack%20Team%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.24, review)</td><td><code>74a15693eebc2c01c7982c0c9a3f294bc26f53a7</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Secret Scout (U).nes</code></td><td>11</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Secret%20Scout%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.08, review)</td><td><code>4534d2ef157af9e7f9b04a6d6558ca01cf3c1b59</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Section Z (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Section%20Z%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Similar (0.45)</td><td><code>93e3548481f35111602f2fbf0e843bea4dfec56c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Seicross (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Seicross%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.48)</td><td><code>c2591a5d6dd1bb43218e90a045bee0d8f8a68235</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Sesame Street 123 (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Sesame%20Street%20123%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>d8154a3cd8f7216cabe8a4c2f676dc60348d9a28</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Sesame Street ABC (U) [a1].nes</code></td><td>1</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Sesame%20Street%20ABC%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>8728824b1ff9207ff670214afa84cc10ff31b6d7</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Sesame Street ABC (U) [a2].nes</code></td><td>1</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Sesame%20Street%20ABC%20%28U%29%20%5Ba2%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>63561738bbb9893a96640e2da68630268512c4b5</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Sesame Street ABC (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Sesame%20Street%20ABC%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>27d87117338458218ecb8b9d003c88dfc6a01abf</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Sesame Street ABC - 123 (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/USA/Sesame%20Street%20ABC%20-%20123%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20 s (review)</a></td><td>Different (0.02, review)</td><td><code>33a825fa7f5a6311eff943acccc3c57d8ac6991b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Sesame Street Countdown (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>26</td><td><a href="build/batch-skip/USA/Sesame%20Street%20Countdown%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Different (0.09, review)</td><td><code>55987600a5b220f4b31d3afe8de38f3bff15c238</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Shadow of the Ninja (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>28</td><td><a href="build/batch-skip/USA/Shadow%20of%20the%20Ninja%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.35)</td><td><code>27445eb7f2fbc9f9d96cd5c03481083107eeddc7</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Shadowgate (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Shadowgate%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>8120ce92f6ac56c61766c52006ba14ca6508938b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Shatterhand (U).nes</code></td><td>4</td><td>0</td><td>2</td><td>97</td><td><a href="build/batch-skip/USA/Shatterhand%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>babda9f84894bbf6bae56d1ee9c94376c731f08f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Shingen The Ruler (U) [a1].nes</code></td><td>1</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/USA/Shingen%20The%20Ruler%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.67)</td><td><code>50c677e04732497c83fa2e4c623fa64b4edcc499</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Shingen The Ruler (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/USA/Shingen%20The%20Ruler%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.19, review)</td><td><code>16d13f703a281f19c56fb86c09d642d3d090b8ae</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Shockwave (U).nes</code></td><td>11</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Shockwave%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.03, review)</td><td><code>64364e791e88da1558b1e2d9e50c26029b5c6bcd</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Shooting Range (U).nes</code></td><td>3</td><td>0</td><td>1</td><td>10</td><td><a href="build/batch-skip/USA/Shooting%20Range%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.22, review)</td><td><code>e3bb45c92aa325c1fa8e37d189626594c49290a0</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Short Order - Eggsplode (U).nes</code></td><td>1</td><td>0</td><td>1</td><td>21</td><td><a href="build/batch-skip/USA/Short%20Order%20-%20Eggsplode%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.76)</td><td><code>a2753cc0b5450c3eaa594856756141352d035165</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Side Pocket (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Side%20Pocket%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>fd8daa107d73e6369371f26af66dd61e063ceb1f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Silent Assault (U).nes</code></td><td>11</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Silent%20Assault%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.56)</td><td><code>2bdfaa5d4482557211a3debae5569b5fe5bc3f8f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Silent Service (U) [a1].nes</code></td><td>2</td><td>0</td><td>0</td><td>16</td><td><a href="build/batch-skip/USA/Silent%20Service%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 45 s (review)</a></td><td>Similar (0.42)</td><td><code>8740c74c12c9b05f4b07cec25d84c8d9707917b8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Silent Service (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>16</td><td><a href="build/batch-skip/USA/Silent%20Service%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30 s (review)</a></td><td>Similar (0.42)</td><td><code>44e2812145ee5a5937d0f7b608b0db1796c837ef</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Silk Worm (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>99</td><td><a href="build/batch-skip/USA/Silk%20Worm%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>07890a8df3e74b3155ac88cf73488e50416e68c3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Silver Surfer (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>30</td><td><a href="build/batch-skip/USA/Silver%20Surfer%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>880cb1e51502f4b3efd320b3708447d0608bdd5a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Simpsons - Bart Vs the Space Mutants, The (U).nes</code></td><td>1</td><td>0</td><td>1</td><td>0</td><td><a href="build/batch-skip/USA/Simpsons%20-%20Bart%20Vs%20the%20Space%20Mutants%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>5b019da421710e7cbb6a66b16a84c2c2fc2e01cf</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Simpsons - Bart Vs the World, The (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>3</td><td><a href="build/batch-skip/USA/Simpsons%20-%20Bart%20Vs%20the%20World%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>2fddc32abbcf368b2f85ebcbeabe9ae6ae63fb7b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Simpsons - Bartman Meets Radioactive Man, The (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>46</td><td><a href="build/batch-skip/USA/Simpsons%20-%20Bartman%20Meets%20Radioactive%20Man%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20 s (review)</a></td><td>Crash</td><td><code>d238eaded5a32018e215be465763a134eb8f79cf</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Skate or Die 2 - The Search for Double Trouble (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>22</td><td><a href="build/batch-skip/USA/Skate%20or%20Die%202%20-%20The%20Search%20for%20Double%20Trouble%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>4858ea2208d45ede8a5bd21f9ad9be899741707c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Skate or Die! (U) [a1].nes</code></td><td>2</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Skate%20or%20Die%21%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.07, review)</td><td><code>b3c4d99241723c994f7ee3bdaac6dda555010cad</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Skate or Die! (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Skate%20or%20Die%21%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.07, review)</td><td><code>69dd73dc3231ab69f1e193457a15cd675bce0d99</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ski or Die (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>23</td><td><a href="build/batch-skip/USA/Ski%20or%20Die%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.19, review)</td><td><code>0e1b8b2cd60f57a405366bb6b0c65c9c16d650c0</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Sky Kid (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Sky%20Kid%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30 s (review)</a></td><td>Similar (0.57)</td><td><code>08309c6e886f044f76d3314c58df095a5d0d0d5a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Sky Shark (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>17</td><td><a href="build/batch-skip/USA/Sky%20Shark%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>dbbfbabfd38f708099e0f88d077f227a2dd9ff67</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Slalom (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Slalom%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.04, review)</td><td><code>35076dd398d52b3c51f451baf834c3f494c19ec5</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Smash TV (U) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>14</td><td><a href="build/batch-skip/USA/Smash%20TV%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>727b34a15bd183cc94b2c5a5d15217d125332be9</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Snake Rattle&#x27;n Roll (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/USA/Snake%20Rattle%27n%20Roll%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Similar (0.55)</td><td><code>0981572527834e180e20df74cea5e14cf57ccb1a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Snake&#x27;s Revenge (U).nes</code></td><td>1</td><td>0</td><td>1</td><td>34</td><td><a href="build/batch-skip/USA/Snake%27s%20Revenge%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.05, review)</td><td><code>49f1369c0e3926da1ae4ef9baa6c41f8c649b893</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Snoopy&#x27;s Silly Sports Spectacular (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>190</td><td><a href="build/batch-skip/USA/Snoopy%27s%20Silly%20Sports%20Spectacular%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>bfcd3289b80d59b58fed8d40132cc8d709717447</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Snow Bros (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>13</td><td><a href="build/batch-skip/USA/Snow%20Bros%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.54)</td><td><code>e72f81a205833fee863fa6607b3a44225ccbbc5a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Solar Jetman - Hunt for the Golden Warpship (U).nes</code></td><td>7</td><td>0</td><td>2</td><td>19</td><td><a href="build/batch-skip/USA/Solar%20Jetman%20-%20Hunt%20for%20the%20Golden%20Warpship%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>872b91a2f7a2f635061ef43f79e7f7e9f59f5c50</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Solitaire (U).nes</code></td><td>79</td><td>0</td><td>4</td><td>1</td><td><a href="build/batch-skip/USA/Solitaire%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>fbddc347218ca346b50d699431ab446a15faf4ee</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Solomon&#x27;s Key (U) [!].nes</code></td><td>3</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Solomon%27s%20Key%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Different (0.01, review)</td><td><code>ee504f11f05e9360f6459a57e422ecaa52cb0b27</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Solstice (U) [a1].nes</code></td><td>7</td><td>1</td><td>1</td><td>57</td><td><a href="build/batch-skip/USA/Solstice%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>4b43080db31e11dbedf746e7b79af9d1f01dcc6e</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Solstice (U).nes</code></td><td>7</td><td>1</td><td>1</td><td>56</td><td><a href="build/batch-skip/USA/Solstice%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>992da7fac9248204cddcdf2e37412007359603ba</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Space Shuttle Project (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Space%20Shuttle%20Project%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.59)</td><td><code>0066dabbfc1e67502b4a28bb46c9f37d7d01c4c2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Spelunker (U) [!].nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Spelunker%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.36)</td><td><code>c439e6e49cf97521475007ceec9369e618e298df</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Spider-Man - Return of the Sinister Six (U) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/Spider-Man%20-%20Return%20of%20the%20Sinister%20Six%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>7041c255a6612376454a580621afb79cfe22adac</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Spiritual Warfare (U) (Ver 6.0).nes</code></td><td>11</td><td>0</td><td>0</td><td>54</td><td><a href="build/batch-skip/USA/Spiritual%20Warfare%20%28U%29%20%28Ver%206.0%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Similar (0.52)</td><td><code>bd8c86276bf304e9eac0b8f034f3ef483881a37f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Spiritual Warfare (U) (Ver 6.1).nes</code></td><td>11</td><td>0</td><td>0</td><td>71</td><td><a href="build/batch-skip/USA/Spiritual%20Warfare%20%28U%29%20%28Ver%206.1%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.00, review)</td><td><code>1fe9d9aa3b3a0fded867ac3def39f55758cd0cc4</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Spot (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/USA/Spot%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.17, review)</td><td><code>86fb26e8415df93f0ad38934d81f2f1aa51e635d</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Spy Hunter (U).nes</code></td><td>3</td><td>2</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Spy%20Hunter%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30 s (review)</a></td><td>Different (0.00, review)</td><td><code>1c277735e6be9b2bb10a440777a452090b476f1c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Spy Vs Spy (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Spy%20Vs%20Spy%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.08, review)</td><td><code>dfaf190201de98354eade98b78d71f2172c4eab6</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Sqoon (U).nes</code></td><td>0</td><td>0</td><td>1</td><td>0</td><td><a href="build/batch-skip/USA/Sqoon%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>4f1d13418adabcc8b96cba6b2de7cf75f6917289</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Stadium Events (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>30</td><td><a href="build/batch-skip/USA/Stadium%20Events%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>20426352762638cc15707a000c9851b02ad0011d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Stanley - The Search for Dr Livingston (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Stanley%20-%20The%20Search%20for%20Dr%20Livingston%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>4d172d1bb2740448d99dd11ab330d632e97dd8f3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Star Force (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Star%20Force%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>881bd152f6ee107495961abb9fd0fdffbd3ad1a4</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Star Soldier (U).nes</code></td><td>3</td><td>2</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Star%20Soldier%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.10, review)</td><td><code>b8450ce305c57a2159d4bb426afd3fd268627bc7</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Star Trek - 25th Anniversary (U).nes</code></td><td>4</td><td>1</td><td>2</td><td>225</td><td><a href="build/batch-skip/USA/Star%20Trek%20-%2025th%20Anniversary%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>d0dc7c7f4fb8d4d2c55fa4c1dc3c727cdcc8884a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Star Trek - The Next Generation (U).nes</code></td><td>2</td><td>0</td><td>1</td><td>10</td><td><a href="build/batch-skip/USA/Star%20Trek%20-%20The%20Next%20Generation%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>de9d6378afe4e2bc91de72b68147d99d591b2e5f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Star Voyager (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Star%20Voyager%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.11, review)</td><td><code>3ef71e8bd53fcf7b66680b197307111487631ccd</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Star Wars (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Star%20Wars%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30 s (review)</a></td><td>Different (0.12, review)</td><td><code>372cbd8991c8a1d5ed15189b47d5990fba5d4485</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Star Wars - The Empire Strikes Back (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/USA/Star%20Wars%20-%20The%20Empire%20Strikes%20Back%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>d6d5abc2477fb25e8f95dbea0110422400b88dfe</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Starship Hector (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>39</td><td><a href="build/batch-skip/USA/Starship%20Hector%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30 s (review)</a></td><td>Different (0.09, review)</td><td><code>eedcbd3fd1cea8f249f6fbb5322bb004b5fe5bba</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Startropics (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>11</td><td><a href="build/batch-skip/USA/Startropics%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>270b69f4c3d5803bc962cce59016494f5eb7351c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Startropics 2 - Zoda&#x27;s Revenge (U) [a1].nes</code></td><td>4</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/Startropics%202%20-%20Zoda%27s%20Revenge%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>f653624662d2a409a3e2b7fda554c7d4f26f478a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Startropics 2 - Zoda&#x27;s Revenge (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/Startropics%202%20-%20Zoda%27s%20Revenge%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>397cb78a6ca39997b86ac5e6f3c80ba56cd6cb7e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Stealth ATF (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/USA/Stealth%20ATF%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.02, review)</td><td><code>3764566493a9b66e5ac41622f6da0ebe4f978d35</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Stinger (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Stinger%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.73)</td><td><code>70d8088dce879710ee2c685cb7f5bc98edd5e5da</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Street Cop (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Street%20Cop%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.16, review)</td><td><code>c8ea4c951b77b34fde871c1d21a52b51fdffafeb</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Street Fighter 2010 (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>13</td><td><a href="build/batch-skip/USA/Street%20Fighter%202010%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.10, review)</td><td><code>92f1dc8fc7c9420cf26d063611fa7d9067197740</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Strider (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>51</td><td><a href="build/batch-skip/USA/Strider%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>a91cf3ff63dd7a45c8c83bc0e192c1011d217609</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Sunday Funday (U).nes</code></td><td>11</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Sunday%20Funday%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>4e839b54668246f128608ad289d59312b8d2287e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super C (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Super%20C%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.44)</td><td><code>38c4288f31cdacfc5e563a3809cd235127adae7e</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Super Cars (U).nes</code></td><td>2</td><td>1</td><td>0</td><td>14</td><td><a href="build/batch-skip/USA/Super%20Cars%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.03, review)</td><td><code>4c9576d7ced30d9f00441a809b1c1d222dc2a572</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Dodge Ball (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>39</td><td><a href="build/batch-skip/USA/Super%20Dodge%20Ball%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.07, review)</td><td><code>42f954e9bd3256c011aba14c7e5b400abe35fde3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Glove Ball (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Super%20Glove%20Ball%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.06, review)</td><td><code>cd80eb3a8a4cd6f006ca14b72f200c8c66fb7f9b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Jeopardy! (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Super%20Jeopardy%21%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.02, review)</td><td><code>745399e38a06367ca0f69390117da6b214f339ec</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Mario Bros - Duck Hunt (U).nes</code></td><td>66</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Super%20Mario%20Bros%20-%20Duck%20Hunt%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.20, review)</td><td><code>663ddef71cc808c5382a3426ef6d03b5499a51c8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Mario Bros - Duck Hunt - Track Meet (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>32</td><td><a href="build/batch-skip/USA/Super%20Mario%20Bros%20-%20Duck%20Hunt%20-%20Track%20Meet%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.00, review)</td><td><code>92e9c4f35d90a45407de4017353fd07b27004c03</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Super Mario Bros 2 (U) (PRG 0).nes</code></td><td>4</td><td>1</td><td>1</td><td>10</td><td><a href="build/batch-skip/USA/Super%20Mario%20Bros%202%20%28U%29%20%28PRG%200%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.32)</td><td><code>26639636ef7b2e339b745959ecfd679aa7c640de</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Super Mario Bros 2 (U) (PRG 1).nes</code></td><td>4</td><td>1</td><td>1</td><td>8</td><td><a href="build/batch-skip/USA/Super%20Mario%20Bros%202%20%28U%29%20%28PRG%201%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.32)</td><td><code>d9f36f09b863acc8de374ea886abb146959078b3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Mario Bros 3 (U) (PRG 0).nes</code></td><td>4</td><td>0</td><td>0</td><td>40</td><td><a href="build/batch-skip/USA/Super%20Mario%20Bros%203%20%28U%29%20%28PRG%200%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 45 s (review)</a></td><td>Similar (0.64)</td><td><code>a03e7e526e79df222e048ae22214bca2bc49c449</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Mario Bros 3 (U) (PRG 1) [a1].nes</code></td><td>4</td><td>0</td><td>0</td><td>40</td><td><a href="build/batch-skip/USA/Super%20Mario%20Bros%203%20%28U%29%20%28PRG%201%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>374bbd7820e2c77af61420a99d76dbc007113ede</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Mario Bros 3 (U) (PRG 1) [a2].nes</code></td><td>4</td><td>0</td><td>1</td><td>48</td><td><a href="build/batch-skip/USA/Super%20Mario%20Bros%203%20%28U%29%20%28PRG%201%29%20%5Ba2%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>7299cb7b3a7ffcf96f84429c7551b94ea18df7c8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Mario Bros 3 (U) (PRG 1) [a3].nes</code></td><td>4</td><td>0</td><td>0</td><td>40</td><td><a href="build/batch-skip/USA/Super%20Mario%20Bros%203%20%28U%29%20%28PRG%201%29%20%5Ba3%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>7ca3b76d86f0e5e0808c5584951d6713a2fea666</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Mario Bros 3 (U) (PRG 1).nes</code></td><td>4</td><td>0</td><td>1</td><td>48</td><td><a href="build/batch-skip/USA/Super%20Mario%20Bros%203%20%28U%29%20%28PRG%201%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 45 s (review)</a></td><td>Similar (0.62)</td><td><code>6bd518e85eb46a4252af07910f61036e84b020d1</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Pitfall (U).nes</code></td><td>2</td><td>0</td><td>1</td><td>4</td><td><a href="build/batch-skip/USA/Super%20Pitfall%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30 s (review)</a></td><td>Different (0.10, review)</td><td><code>2373e952fecc5f7507f99476e82c298cab1f51cb</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Spike V&#x27;Ball (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>11</td><td><a href="build/batch-skip/USA/Super%20Spike%20V%27Ball%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.03, review)</td><td><code>5187384bd5694e38e96f2695e251b08717c63f81</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Sprint (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Super%20Sprint%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.04, review)</td><td><code>a9c608bdd4aee8c5824526e16351b7f66995a2a2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Spy Hunter (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>23</td><td><a href="build/batch-skip/USA/Super%20Spy%20Hunter%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30 s (review)</a></td><td>Crash</td><td><code>50b0b32f013ea7796a9eb9ff4779289048a9fa1a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Team Games (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>11</td><td><a href="build/batch-skip/USA/Super%20Team%20Games%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.19, review)</td><td><code>eb43f352d89f8025ad235cc47edcf946dda66aad</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Superman (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>80</td><td><a href="build/batch-skip/USA/Superman%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>02c305b3f85da35b4c15953d29a4d258b3f96222</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Swamp Thing (U) [!].nes</code></td><td>1</td><td>0</td><td>1</td><td>1</td><td><a href="build/batch-skip/USA/Swamp%20Thing%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>e0959ac946e8fc0fcf1d8228b3ba9e0e6a96f21e</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Sword Master (U).nes</code></td><td>4</td><td>1</td><td>1</td><td>26</td><td><a href="build/batch-skip/USA/Sword%20Master%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>25afbdab9ee4229d47421d6439022d27a8890f5d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Swords and Serpents (U) [a1].nes</code></td><td>2</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Swords%20and%20Serpents%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.04, review)</td><td><code>77f4ea6ebcdd71a5dab45b014dd300458e625b19</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Swords and Serpents (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Swords%20and%20Serpents%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Similar (0.36)</td><td><code>cd7c6fe5a198412cb1b9762778c28ddb63c1ef3b</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>T&amp;C 2 - Thrilla&#x27;s Surfari (U).nes</code></td><td>4</td><td>1</td><td>0</td><td>12</td><td><a href="build/batch-skip/USA/T%26C%202%20-%20Thrilla%27s%20Surfari%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>f06a219529e020526d588dff46c951f6f0e0dd67</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>T&amp;C Surf Design (U).nes</code></td><td>3</td><td>2</td><td>0</td><td>5</td><td><a href="build/batch-skip/USA/T%26C%20Surf%20Design%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.05, review)</td><td><code>7114bc8b0aad3094e59ccedba2845c1c032b15cc</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Taboo - The Sixth Sense (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Taboo%20-%20The%20Sixth%20Sense%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>50c01b7cb99c1287641258aaeba97f063a39150c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tag Team Wrestling (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Tag%20Team%20Wrestling%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.37)</td><td><code>a27e193fffef36f49203af4d27ca588d62a2ff07</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tagin&#x27; Dragon (U).nes</code></td><td>11</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Tagin%27%20Dragon%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.15, review)</td><td><code>31bc2514c780f9dab50d0d433ef190b044e3e486</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>TaleSpin (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>11</td><td><a href="build/batch-skip/USA/TaleSpin%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.21, review)</td><td><code>fb47c50d404ebab3274f2e9b1aac0be1f1bc9664</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Target Renegade (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/USA/Target%20Renegade%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>6614a12565041b7cf1923ebee3ae5e9715f84040</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tecmo Baseball (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Tecmo%20Baseball%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.22, review)</td><td><code>35f30990a362408e36ffd441d7c9f349eec81e6d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tecmo Bowl (U) (PRG 0).nes</code></td><td>1</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Tecmo%20Bowl%20%28U%29%20%28PRG%200%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.06, review)</td><td><code>a55025fc7b0540bc78c9073c0586c2a10eb3fab2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tecmo Bowl (U) (PRG 1).nes</code></td><td>1</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Tecmo%20Bowl%20%28U%29%20%28PRG%201%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.06, review)</td><td><code>8bff12bb34389810b0721174da281c91b911efbb</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tecmo Bowl (U) (Prototype).nes</code></td><td>1</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Tecmo%20Bowl%20%28U%29%20%28Prototype%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.06, review)</td><td><code>66497abdc09e370cde1f518d624e1aec25364f35</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tecmo Cup - Soccer Game (U) [a1].nes</code></td><td>1</td><td>0</td><td>4</td><td>10</td><td><a href="build/batch-skip/USA/Tecmo%20Cup%20-%20Soccer%20Game%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>99fa51d7ea456c915bfae2558ce3575495e13f6a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tecmo Cup - Soccer Game (U).nes</code></td><td>1</td><td>0</td><td>4</td><td>10</td><td><a href="build/batch-skip/USA/Tecmo%20Cup%20-%20Soccer%20Game%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>53b4881ac0f850ee012d341cfb20da72bc7944cc</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tecmo NBA Basketball (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>17</td><td><a href="build/batch-skip/USA/Tecmo%20NBA%20Basketball%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20 s (review)</a></td><td>Different (0.09, review)</td><td><code>772a0e56a33af150bb0aa911e410630d6af1102e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tecmo Super Bowl (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>89</td><td><a href="build/batch-skip/USA/Tecmo%20Super%20Bowl%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>755818fcf9902e237296cefd23a8fba0c35d25f2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tecmo World Wrestling (U).nes</code></td><td>1</td><td>0</td><td>3</td><td>19</td><td><a href="build/batch-skip/USA/Tecmo%20World%20Wrestling%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (-0.02, review)</td><td><code>9d66573a53bc0c4951117e2cb9bc3406c48c6ca1</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Teenage Mutant Ninja Turtles (U).nes</code></td><td>1</td><td>0</td><td>4</td><td>23</td><td><a href="build/batch-skip/USA/Teenage%20Mutant%20Ninja%20Turtles%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.00, review)</td><td><code>6e4cd6fa5c1b2df9ea78f85b95599bc4585ce9bb</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Teenage Mutant Ninja Turtles 2 (U).nes</code></td><td>4</td><td>0</td><td>2</td><td>58</td><td><a href="build/batch-skip/USA/Teenage%20Mutant%20Ninja%20Turtles%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 45 s (review)</a></td><td>Crash</td><td><code>40ff068d2a7be1202d843c2a9dc1220f087a094a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Teenage Mutant Ninja Turtles 3 (U).nes</code></td><td>4</td><td>0</td><td>16</td><td>110</td><td><a href="build/batch-skip/USA/Teenage%20Mutant%20Ninja%20Turtles%203%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30, 45 s (review)</a></td><td>Crash</td><td><code>30b6afb694ab5045b88f723a1ade44575c33fb69</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Teenage Mutant Ninja Turtles Tournament Fighters (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>18</td><td><a href="build/batch-skip/USA/Teenage%20Mutant%20Ninja%20Turtles%20Tournament%20Fighters%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.39)</td><td><code>182f901142530a509a7c9f5831b5a7f7f4c923a8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Terminator 2 - Judgement Day (U) (Prototype).nes</code></td><td>4</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/USA/Terminator%202%20-%20Judgement%20Day%20%28U%29%20%28Prototype%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>9be40ecb50163bfd5e76b7ffa19e9264fa917144</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Terminator 2 - Judgement Day (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>14</td><td><a href="build/batch-skip/USA/Terminator%202%20-%20Judgement%20Day%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>e0548a8390791bf7ad8a75e47bfdfc8827174300</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Terminator, The (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>24</td><td><a href="build/batch-skip/USA/Terminator%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>5b4c78a47ce7d494b7cdd2e952009c20f9c5b131</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Terra Cresta (U).nes</code></td><td>2</td><td>0</td><td>1</td><td>8</td><td><a href="build/batch-skip/USA/Terra%20Cresta%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.57)</td><td><code>940d7a8087773d9b66dfafd5813eddc82b3a477f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tetris (U) [!].nes</code></td><td>1</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Tetris%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.07, review)</td><td><code>a99f922e9da20b2a27e4398348505d2e9d15271b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tetris 2 (U) [!].nes</code></td><td>4</td><td>0</td><td>4</td><td>30</td><td><a href="build/batch-skip/USA/Tetris%202%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>0d2b2e9da78f7a748bce6a489529b4fe1edd7c1d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Three Stooges (U) (Prototype).nes</code></td><td>1</td><td>0</td><td>0</td><td>13</td><td><a href="build/batch-skip/USA/Three%20Stooges%20%28U%29%20%28Prototype%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>790962a56e99399873460be4499e8f953aa07f59</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Three Stooges (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>14</td><td><a href="build/batch-skip/USA/Three%20Stooges%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>9dd2b6918011582bf25ea489ae7bad860a5110db</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Thunder &amp; Lightning (U).nes</code></td><td>66</td><td>2</td><td>0</td><td>45</td><td><a href="build/batch-skip/USA/Thunder%20%26%20Lightning%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>9b12a41d425026da5516a04b3c0d375d63223ddb</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Thunderbirds (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>287</td><td><a href="build/batch-skip/USA/Thunderbirds%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>0ff868bcb44c72bbe3d4aaf21b355d1cd9dd9bf1</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Thundercade (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>11</td><td><a href="build/batch-skip/USA/Thundercade%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 30 s (review)</a></td><td>Different (0.00, review)</td><td><code>dbca566355d482f529d853dd6801b0b6868b18e4</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tiger-Heli (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/USA/Tiger-Heli%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>e0bc183e7823ae96a60c1ef682fa9f238bad9f10</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tiles of Fate (U).nes</code></td><td>79</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Tiles%20of%20Fate%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.28)</td><td><code>fc45759fd741661eb63917b1f253a16a9cc9f1f2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Time Lord (U).nes</code></td><td>7</td><td>0</td><td>0</td><td>21</td><td><a href="build/batch-skip/USA/Time%20Lord%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>e9061ddcd4d25d8e0f46b4c0a7dc8f81b3420d3b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Times of Lore (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>49</td><td><a href="build/batch-skip/USA/Times%20of%20Lore%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.43)</td><td><code>4bd05e1b014a93eb9855f1901f59bb16087d392b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tiny Toon Adventures (U).nes</code></td><td>4</td><td>0</td><td>4</td><td>44</td><td><a href="build/batch-skip/USA/Tiny%20Toon%20Adventures%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>110796622e50c2e8c20b1430acadc5bae5f36586</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tiny Toon Adventures 2 - Trouble in Wackyland (U).nes</code></td><td>4</td><td>0</td><td>3</td><td>83</td><td><a href="build/batch-skip/USA/Tiny%20Toon%20Adventures%202%20-%20Trouble%20in%20Wackyland%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30 s (review)</a></td><td>Different (0.04, review)</td><td><code>3c17a0bd435eee8e93a7a700ce2a082a66f8b62a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tiny Toon Adventures Cartoon Workshop (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>38</td><td><a href="build/batch-skip/USA/Tiny%20Toon%20Adventures%20Cartoon%20Workshop%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>c4997e93842c8a5b71f5abda0161fd962ea325f1</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>To The Earth (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/To%20The%20Earth%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>e3c7391e49819b39ab781cdfdb1f9307ed8bae67</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Toki (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>12</td><td><a href="build/batch-skip/USA/Toki%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.03, review)</td><td><code>aaca3416696b8bfe96fdd53f7c652aef5e10b211</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tom &amp; Jerry (and Tuffy) (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/USA/Tom%20%26%20Jerry%20%28and%20Tuffy%29%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>d6ebfe209995e8db14e82df952e8c5b10b025460</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tombs and Treasure (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>13</td><td><a href="build/batch-skip/USA/Tombs%20and%20Treasure%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>9c1de5cd49641d025d75c4024ee303ed0135673e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Toobin (U) [a1].nes</code></td><td>4</td><td>0</td><td>4</td><td>24</td><td><a href="build/batch-skip/USA/Toobin%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (-0.02, review)</td><td><code>6f287a0e71ff7d775abbeb11383a0ab5098e710f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Toobin (U).nes</code></td><td>4</td><td>0</td><td>4</td><td>24</td><td><a href="build/batch-skip/USA/Toobin%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.01, review)</td><td><code>3b287cb938e58a77c6d5aefdfb47fe9027c17055</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Top Gun (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Top%20Gun%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.62)</td><td><code>d144a1e16646cc52f0d5ca06dded7ef385cd1ac2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Top Gun - The Second Mission (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Top%20Gun%20-%20The%20Second%20Mission%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 45 s (review)</a></td><td>Different (0.02, review)</td><td><code>71cf3e617f618a8aafc62dfb33c3bfed912e1fef</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Total Recall (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Total%20Recall%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.10, review)</td><td><code>cf003abb938bfcaccb1e4f312c2100239ba86573</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Totally Rad (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Totally%20Rad%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>a49f3b003e2ad6840c9d925d5a6cbeb437e5208d</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Touch Down Fever (U).nes</code></td><td>1</td><td>1</td><td>0</td><td>23</td><td><a href="build/batch-skip/USA/Touch%20Down%20Fever%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>0b02a6038ac7e9e953438566757c8a942c57e220</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Toxic Crusaders (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>10</td><td><a href="build/batch-skip/USA/Toxic%20Crusaders%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.04, review)</td><td><code>b11174a299bb1a875ae83cb069690acf11816b8a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Track &amp; Field (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Track%20%26%20Field%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.24, review)</td><td><code>df8425d96b3ac613eec604d66b32e91b001488d0</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Track &amp; Field 2 (U).nes</code></td><td>1</td><td>1</td><td>3</td><td>76</td><td><a href="build/batch-skip/USA/Track%20%26%20Field%202%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>29bd3871447df2ad02a5ab1ec2c9256e85a5c359</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Treasure Master (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/Treasure%20Master%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>c7f9d0502dd0f57789c7d802a6b69722edeb9c57</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Trog (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>38</td><td><a href="build/batch-skip/USA/Trog%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.04, review)</td><td><code>da36075188c98c0434bc78ce0554942948f4228e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Trojan (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/USA/Trojan%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>647bb7fdcf9c37e36f744713c44665bfd9d26aa5</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Trolls on Treasure Island (U) [a1].nes</code></td><td>79</td><td>0</td><td>0</td><td>40</td><td><a href="build/batch-skip/USA/Trolls%20on%20Treasure%20Island%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>0bc82f267f9fd4067e1532c9199ca1423f458618</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Trolls on Treasure Island (U).nes</code></td><td>79</td><td>0</td><td>0</td><td>40</td><td><a href="build/batch-skip/USA/Trolls%20on%20Treasure%20Island%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>e47c83e796c538c70f66ebf58f1d8ed457186729</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Twin Cobra (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>12</td><td><a href="build/batch-skip/USA/Twin%20Cobra%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>8094576bcc0727666d749b81dd0ecfc60f0ff68f</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Twin Eagle (U).nes</code></td><td>2</td><td>2</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Twin%20Eagle%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.00, review)</td><td><code>2ddaeea37625601c626c65ad1bbb3f8502efd751</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>U-Force Test Cartridge (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/U-Force%20Test%20Cartridge%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.36)</td><td><code>cc89164059d820006c4c6e6b39cd691bd2b4aa7f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ultima - Exodus (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>54</td><td><a href="build/batch-skip/USA/Ultima%20-%20Exodus%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>f3214823cebdc63810e2e938b523e18883f1d9bb</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ultima - Quest of the Avatar (U).nes</code></td><td>1</td><td>0</td><td>1</td><td>8</td><td><a href="build/batch-skip/USA/Ultima%20-%20Quest%20of%20the%20Avatar%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.02, review)</td><td><code>63a1ed8210b24adca73a0647e0c3a5e78b791c27</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ultima - Warriors of Destiny (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>23</td><td><a href="build/batch-skip/USA/Ultima%20-%20Warriors%20of%20Destiny%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Different (0.13, review)</td><td><code>96aa5871a92d6265da62d7e319ba46d1427d4809</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ultimate Air Combat (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>25</td><td><a href="build/batch-skip/USA/Ultimate%20Air%20Combat%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>b1ca4ddb1bf86a6f28a9eba2a7535dd3dfabcc21</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ultimate Basketball (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Ultimate%20Basketball%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>452951fa0639c4fda00d40f9597535fdbc6dcbde</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ultimate League Soccer (U).nes</code></td><td>79</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Ultimate%20League%20Soccer%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.12, review)</td><td><code>05e1c8e4ed3cd6af304744a8dfc6f96ff200ff39</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ultimate Stuntman (U).nes</code></td><td>2</td><td>0</td><td>1</td><td>34</td><td><a href="build/batch-skip/USA/Ultimate%20Stuntman%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Different (0.01, review)</td><td><code>62fc4b40ee8802b11e78cdf3bf681a4e19c0f7b7</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Uninvited (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/USA/Uninvited%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Crash</td><td><code>795367cb73eb4fa137f15ee2b0e7bda8849c1b6f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Untouchables, The (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Untouchables%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>011e16289f77ef80962672f71673d1d70885d08d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Vegas Dream (U).nes</code></td><td>1</td><td>0</td><td>3</td><td>12</td><td><a href="build/batch-skip/USA/Vegas%20Dream%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>d1f65f92cf6775ba812c2a0b6f1a3e3f4e6e5339</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Venice Beach Volleyball (U).nes</code></td><td>79</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Venice%20Beach%20Volleyball%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 30 s (review)</a></td><td>Different (0.11, review)</td><td><code>f5f5312d7cb079a12dafd3b4f6ec3fb2fa845b22</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Vice - Project Doom (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/USA/Vice%20-%20Project%20Doom%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 45 s (review)</a></td><td>Different (0.15, review)</td><td><code>3e8f1e05f3b0bd08fc1d62ff0efe81d533b9af8c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Vindicators (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>11</td><td><a href="build/batch-skip/USA/Vindicators%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.45)</td><td><code>adfd9a5a460ae619da2abf5af6acc75231732b36</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Volleyball (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/Volleyball%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Different (0.05, review)</td><td><code>dca8c5e5072a813aa96547e12bc8c44d7a156987</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wacky Races (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>22</td><td><a href="build/batch-skip/USA/Wacky%20Races%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>b6756e23e49547bc49bdca7240f1737c90565b3a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wall Street Kid (U) [a1].nes</code></td><td>2</td><td>0</td><td>0</td><td>30</td><td><a href="build/batch-skip/USA/Wall%20Street%20Kid%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>3b07de583fdf353d0e78f46b161e1e0c955b45d1</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wall Street Kid (U) [a2].nes</code></td><td>2</td><td>0</td><td>0</td><td>30</td><td><a href="build/batch-skip/USA/Wall%20Street%20Kid%20%28U%29%20%5Ba2%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>7aca04613ec4e14df9c954f3e08605b5d981fadc</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wall Street Kid (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>30</td><td><a href="build/batch-skip/USA/Wall%20Street%20Kid%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>6eb4a7664fe482eaffc16ee1f768a1c9b51c2a6a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wally Bear and the No Gang (U).nes</code></td><td>11</td><td>0</td><td>1</td><td>6</td><td><a href="build/batch-skip/USA/Wally%20Bear%20and%20the%20No%20Gang%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 45 s (review)</a></td><td>Different (-0.00, review)</td><td><code>cd1ee26c0cef8c48b72cc4000ac7a577b8c4c0b5</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Wario&#x27;s Woods (U).nes</code></td><td>4</td><td>1</td><td>13</td><td>321</td><td><a href="build/batch-skip/USA/Wario%27s%20Woods%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>f0ba657b91d96062d9dbfbaea81bf6ad4b3e5023</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wayne Gretzky Hockey (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Wayne%20Gretzky%20Hockey%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>2470ce28d144f6d1320a81e8f1faeabd07bed462</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wayne&#x27;s World (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/USA/Wayne%27s%20World%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>325876352c2eb10e611bea09049262ddb6a1eb1f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>WCW World Championship Wrestling (U).nes</code></td><td>4</td><td>0</td><td>5</td><td>75</td><td><a href="build/batch-skip/USA/WCW%20World%20Championship%20Wrestling%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>1b6c051be8f53ff61ddab686d4aed3cd32901c3e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Werewolf - The Last Warrior (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>28</td><td><a href="build/batch-skip/USA/Werewolf%20-%20The%20Last%20Warrior%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>8580b3deeddfa75c12dfe2f6cab8d062e52fdb34</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wheel of Fortune (U).nes</code></td><td>7</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Wheel%20of%20Fortune%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.14, review)</td><td><code>6b395e3b7f273a256bc96c686419045200c73852</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wheel of Fortune - Starring Vanna White (U).nes</code></td><td>7</td><td>0</td><td>0</td><td>7</td><td><a href="build/batch-skip/USA/Wheel%20of%20Fortune%20-%20Starring%20Vanna%20White%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.42)</td><td><code>0c4ba37f78ee338a831b8615b0108370b4df26ee</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wheel of Fortune Family Edition (U).nes</code></td><td>7</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Wheel%20of%20Fortune%20Family%20Edition%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.30)</td><td><code>cbe5eaaf9a37c7f6e1e7dfcb79c48a50dee815d9</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wheel of Fortune Junior Edition (U).nes</code></td><td>7</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Wheel%20of%20Fortune%20Junior%20Edition%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.31)</td><td><code>e77ed74c6603eacf448049081896b52765c5a5f6</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Where in Time is Carmen Sandiego (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>19</td><td><a href="build/batch-skip/USA/Where%20in%20Time%20is%20Carmen%20Sandiego%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>36dd41ed147333726c42540a02ef9f305bd33b1e</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Where&#x27;s Waldo (U).nes</code></td><td>4</td><td>0</td><td>1</td><td>7</td><td><a href="build/batch-skip/USA/Where%27s%20Waldo%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.11, review)</td><td><code>caae9aa835c70d5ee3a376d9dcc461eb039a5df0</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Who Framed Roger Rabbit (U) [a1].nes</code></td><td>7</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Who%20Framed%20Roger%20Rabbit%20%28U%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>eee63d3bc3ed2a4cebf1f88907dd788e133ebfa6</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Who Framed Roger Rabbit (U).nes</code></td><td>7</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Who%20Framed%20Roger%20Rabbit%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>2d0637add8d84be3e1cb754a91346afa502904cd</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Whomp&#x27;Em (U).nes</code></td><td>4</td><td>1</td><td>0</td><td>11</td><td><a href="build/batch-skip/USA/Whomp%27Em%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>f5b48a4a18a3002838ac93eaf93c1ba4571501d2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Widget (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Widget%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Crash</td><td><code>57df3dea85358922edf703d93838f0f3dcbb9f8b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wild Gunman (U) [!].nes</code></td><td>0</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Wild%20Gunman%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.11, review)</td><td><code>de63926d0a4c81cc21c89120d82130584cf5326a</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wild Gunman (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/USA/Wild%20Gunman%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.00, review)</td><td><code>2a5c4f43a56a4c7a4ca73c4f3ee204ae0fbd8157</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Willow (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>22</td><td><a href="build/batch-skip/USA/Willow%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.01, review)</td><td><code>0460a424fc948ebd72cf98193c7842c49f818362</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Win, Lose or Draw (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>6</td><td><a href="build/batch-skip/USA/Win%2C%20Lose%20or%20Draw%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>49773466c4296d77f0697c073ed66d4fe3375459</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Winter Games (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Winter%20Games%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>3abc3f2605bb99fc2dd9e159d18a7045062bd015</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wizardry - Proving Grounds of the Mad Overlord (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/Wizardry%20-%20Proving%20Grounds%20of%20the%20Mad%20Overlord%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>f7a3c22bdd74807f2ab84f4a6afe8a4b73ccdbd4</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wizardry - The Knight of Diamonds (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>145</td><td><a href="build/batch-skip/USA/Wizardry%20-%20The%20Knight%20of%20Diamonds%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.07, review)</td><td><code>bd51cbd44fec74e89a9a36345df442cdcef757a0</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wizards &amp; Warriors (U).nes</code></td><td>7</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/USA/Wizards%20%26%20Warriors%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.10, review)</td><td><code>5c135a7971013cf6e3a2243bcdd6938cf5ba4b5b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wizards &amp; Warriors 3 (U).nes</code></td><td>7</td><td>0</td><td>2</td><td>33</td><td><a href="build/batch-skip/USA/Wizards%20%26%20Warriors%203%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.02, review)</td><td><code>9c04e7357e5b39cfd9d0a119c52102197b4a1be0</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wolverine (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>7</td><td><a href="build/batch-skip/USA/Wolverine%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>72279226339938a684292bf17bbaeef78b67c788</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>World Champ (U) [!].nes</code></td><td>4</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/USA/World%20Champ%20%28U%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.03, review)</td><td><code>c13fa2965265de19147630fbb7f9bb5ad68d85d3</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>World Class Track Meet (U).nes</code></td><td>3</td><td>0</td><td>0</td><td>26</td><td><a href="build/batch-skip/USA/World%20Class%20Track%20Meet%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>a069140afc09a659780590bf0fbcd8676ddbf48d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>World Games (U).nes</code></td><td>7</td><td>0</td><td>2</td><td>26</td><td><a href="build/batch-skip/USA/World%20Games%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>f74ebc05ace34eaaf08ff6e4640719cd78914451</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wrath of the Black Manta (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>13</td><td><a href="build/batch-skip/USA/Wrath%20of%20the%20Black%20Manta%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>37cbc4a0d34f81edd60cb18ab9889d4f73f88874</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wurm (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/USA/Wurm%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.01, review)</td><td><code>476b75145be6228100576aaf5ea330e7e8648255</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>WWF King of the Ring (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/USA/WWF%20King%20of%20the%20Ring%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Crash</td><td><code>207b859f3f842c9a722669667ebc4054672b75b1</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>WWF Steel Cage Challenge (U).nes</code></td><td>4</td><td>1</td><td>0</td><td>3</td><td><a href="build/batch-skip/USA/WWF%20Steel%20Cage%20Challenge%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>12e3489a5242c1fb67479046056e87efda056abd</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>WWF Wrestlemania (U).nes</code></td><td>7</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/WWF%20Wrestlemania%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>f721c5e1433975b801ea2b0981ebd862853528fd</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>WWF Wrestlemania Challenge (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/WWF%20Wrestlemania%20Challenge%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>8848dabf75b06560ffd743d83f2f081644a8ff7c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Xenophobe (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>7</td><td><a href="build/batch-skip/USA/Xenophobe%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.01, review)</td><td><code>32defa1d1ef48245c21c5cf8ac029be30fb0a12f</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Xevious (U).nes</code></td><td>0</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Xevious%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.06, review)</td><td><code>529de99af5d6812672fc6418a7318c0d2ad10745</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Xexyz (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>52</td><td><a href="build/batch-skip/USA/Xexyz%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20 s (review)</a></td><td>Crash</td><td><code>ba0772cb3f4542a1f1f665d1970e7c0ce5b4f467</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Yo! Noid (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>15</td><td><a href="build/batch-skip/USA/Yo%21%20Noid%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.05, review)</td><td><code>b99114f75f96f0901bb7c328e07f39afa3f0ea34</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Yoshi (U).nes</code></td><td>1</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/USA/Yoshi%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.15, review)</td><td><code>52353a04da82b715af738c338d994c6ab5a30add</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Yoshi&#x27;s Cookie (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>28</td><td><a href="build/batch-skip/USA/Yoshi%27s%20Cookie%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>f766507accc0976202c0124d991ddac182cd1aa8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Young Indiana Jones Chronicles, The (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/USA/Young%20Indiana%20Jones%20Chronicles%2C%20The%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 20 s (review)</a></td><td>Crash</td><td><code>3fdb2a4bcb84f6ba24738552c1141f5cebd23086</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Zanac (U).nes</code></td><td>2</td><td>0</td><td>0</td><td>45</td><td><a href="build/batch-skip/USA/Zanac%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.02, review)</td><td><code>7d568770dcda9dfd3e5a898c3a9f4a575533986b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Zelda 2 - The Adventure of Link (U).nes</code></td><td>1</td><td>0</td><td>1</td><td>21</td><td><a href="build/batch-skip/USA/Zelda%202%20-%20The%20Adventure%20of%20Link%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Crash</td><td><code>353489a57f24a429572e76bd455bc51d821f7036</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Zen Intergalactic Ninja (U).nes</code></td><td>4</td><td>0</td><td>4</td><td>88</td><td><a href="build/batch-skip/USA/Zen%20Intergalactic%20Ninja%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 45 s (review)</a></td><td>Different (0.09, review)</td><td><code>b230ffdd6fbe0180c48f181de792a7321b582273</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Zombie Nation (U).nes</code></td><td>4</td><td>0</td><td>0</td><td>65</td><td><a href="build/batch-skip/USA/Zombie%20Nation%20%28U%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>f060dee9d67471d3bfb78cba3c5baee881085244</code></td></tr>
+</tbody></table>
+
+</details>
+
+<details><summary>World (34 built)</summary>
+
+<table><thead><tr><th>ROM file</th><th>Mapper</th><th>Warnings</th><th>Limitations</th><th>Fallback diagnostics</th><th>Screen</th><th>Intro check</th><th>SHA1</th></tr></thead><tbody>
+<tr style="background-color:#d9ead3"><td><code>1942 (JU).nes</code></td><td>0</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/World/1942%20%28JU%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.39)</td><td><code>b06f395364f459df18b0c9084424a3c3c021304c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Balloon Fight (JU).nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/World/Balloon%20Fight%20%28JU%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.29)</td><td><code>be2c30d69b1eba76eaf1cc259dfa41f0f29b0fb2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Baseball (UE) [!].nes</code></td><td>0</td><td>0</td><td>0</td><td>27</td><td><a href="build/batch-skip/World/Baseball%20%28UE%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Crash</td><td><code>1bcf4dbe18a5379c115abb50b4ece876347c23f4</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Bubble Bath Babes (UE) [!].nes</code></td><td>3</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/World/Bubble%20Bath%20Babes%20%28UE%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.19, review)</td><td><code>7b96ea390a6d0e3140202a5b975dd964ec561908</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Clu Clu Land (JU).nes</code></td><td>0</td><td>0</td><td>1</td><td>6</td><td><a href="build/batch-skip/World/Clu%20Clu%20Land%20%28JU%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.15, review)</td><td><code>ceb12245283a1cbc98141d0109192f9cde2a3be8</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Donkey Kong (JU).nes</code></td><td>0</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/World/Donkey%20Kong%20%28JU%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 45 s (review)</a></td><td>Different (0.23, review)</td><td><code>d8dfacbfec34cdc871d73c901811551fe1706923</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Donkey Kong 3 (JUE).nes</code></td><td>0</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/World/Donkey%20Kong%203%20%28JUE%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.01, review)</td><td><code>ec6fa944c672a2522c8bc270a25842281c65ff5d</code></td></tr>
+<tr style="background-color:#fff2cc"><td><code>Donkey Kong Jr. (JU).nes</code></td><td>0</td><td>1</td><td>0</td><td>12</td><td><a href="build/batch-skip/World/Donkey%20Kong%20Jr.%20%28JU%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12 s (review)</a></td><td>Different (0.21, review)</td><td><code>02633e208732b598e3a8eb80b6e0e09926f25e83</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Dr Mario (JU) [a1].nes</code></td><td>1</td><td>0</td><td>0</td><td>12</td><td><a href="build/batch-skip/World/Dr%20Mario%20%28JU%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.10, review)</td><td><code>f8caaaad287a8a544206b25878902f40c448c1a5</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Dr Mario (JU).nes</code></td><td>1</td><td>0</td><td>0</td><td>12</td><td><a href="build/batch-skip/World/Dr%20Mario%20%28JU%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.11, review)</td><td><code>01de1e04c396298358e86468ba96148066688194</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Duck Hunt (JUE).nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/World/Duck%20Hunt%20%28JUE%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.69)</td><td><code>8e18068823635a115e2fc0925ff3bda209ec6a42</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Excitebike (JU).nes</code></td><td>0</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/World/Excitebike%20%28JU%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.02, review)</td><td><code>2e9897846e54a4a9865e87de7517c6710bdec255</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Fantastic Adventures of Dizzy, The (Aladdin) (UE).nes</code></td><td>2</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/World/Fantastic%20Adventures%20of%20Dizzy%2C%20The%20%28Aladdin%29%20%28UE%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.06, review)</td><td><code>5d991d25e75222e19bcf427e272a2d7c4383dd22</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Golf (JU).nes</code></td><td>0</td><td>0</td><td>0</td><td>3</td><td><a href="build/batch-skip/World/Golf%20%28JU%29.nes/screen.png">Captured (12, 20, 30, 45 s); low detail at 12, 20, 30, 45 s (review)</a></td><td>Different (0.00, review)</td><td><code>7ee365bbb3dbc8bffee7d714f8632e2e0c8f1904</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Gumshoe (UE).nes</code></td><td>66</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/World/Gumshoe%20%28UE%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.32)</td><td><code>d2c9308fdce6ac6a6ed4819ff51ff3985ced5c68</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Gyromite (JUE).nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/World/Gyromite%20%28JUE%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.00, review)</td><td><code>77b3a27b07cf7625227478ada2d42006cad3f7d6</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Hogan&#x27;s Alley (JU).nes</code></td><td>0</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/World/Hogan%27s%20Alley%20%28JU%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.40)</td><td><code>a70f09a3163b8c967c03db8c20005c828836cc4d</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Ice Climber (JE).nes</code></td><td>0</td><td>0</td><td>0</td><td>9</td><td><a href="build/batch-skip/World/Ice%20Climber%20%28JE%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.08, review)</td><td><code>1690e419bc2435739efbe59a64d83538ff7e16b4</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Kid Icarus (UE).nes</code></td><td>1</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/World/Kid%20Icarus%20%28UE%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.08, review)</td><td><code>ea586e7e2b884ed67b99eaec0678a8faf8c94f46</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mach Rider (JU) [a1].nes</code></td><td>0</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/World/Mach%20Rider%20%28JU%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.26, review)</td><td><code>9d81fc2cb579e02d51ae378b58f7ca9ec8111984</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mach Rider (JU).nes</code></td><td>0</td><td>0</td><td>0</td><td>5</td><td><a href="build/batch-skip/World/Mach%20Rider%20%28JU%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.26, review)</td><td><code>5b49f1cddf027f731448c2892c89964461c2232b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Mario Bros (JU).nes</code></td><td>0</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/World/Mario%20Bros%20%28JU%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.18, review)</td><td><code>9286a2db471d51713e9b75e68b47ffbf11e2d40b</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Peek-A-Boo Poker (UE) [!].nes</code></td><td>3</td><td>0</td><td>0</td><td>1</td><td><a href="build/batch-skip/World/Peek-A-Boo%20Poker%20%28UE%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.00, review)</td><td><code>ebc17fcf5c85dca0eaeb7cc76b68d41faed9ca80</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Pinball (JU).nes</code></td><td>0</td><td>0</td><td>0</td><td>4</td><td><a href="build/batch-skip/World/Pinball%20%28JU%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.28, review)</td><td><code>d2f25a027e390a0337bed7e0dc98d2d1d187d230</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Popeye (JU) (PRG 0) [a1].nes</code></td><td>0</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/World/Popeye%20%28JU%29%20%28PRG%200%29%20%5Ba1%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.31)</td><td><code>b005daa320ea75c3039e376376b5334e8b53986c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Popeye (JU) (PRG 0).nes</code></td><td>0</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/World/Popeye%20%28JU%29%20%28PRG%200%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.31)</td><td><code>0033eba3b718c54f5111e4f7d4c4d915a0e93897</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Popeye (JU) (PRG 1) [!].nes</code></td><td>0</td><td>0</td><td>0</td><td>8</td><td><a href="build/batch-skip/World/Popeye%20%28JU%29%20%28PRG%201%29%20%5B%21%5D.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.31)</td><td><code>53ca7541404e51c248d10fab198154f9970479b9</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Soccer (JU).nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/World/Soccer%20%28JU%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.23, review)</td><td><code>583aa2c7de404e373d49e23397a4f349ea432ab2</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Stack-Up (JU).nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/World/Stack-Up%20%28JU%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (0.00, review)</td><td><code>e9b3a7f8f65bfad7ab0ab2a424334ca5a9bbd3a0</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Mario Bros (JU) (PRG 0).nes</code></td><td>0</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/World/Super%20Mario%20Bros%20%28JU%29%20%28PRG%200%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.39)</td><td><code>ea343f4e445a9050d4b4fbac2c77d0693b1d0922</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Super Mario Bros (JU) (PRG 1).nes</code></td><td>0</td><td>0</td><td>0</td><td>2</td><td><a href="build/batch-skip/World/Super%20Mario%20Bros%20%28JU%29%20%28PRG%201%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.59)</td><td><code>b1952f6ee88775ce4baec034a04e145afb4930df</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Tennis (JU).nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/World/Tennis%20%28JU%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.55)</td><td><code>b2d7086c5db5abdd4b978b5421add7ee2fa6558c</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Urban Champion (JU).nes</code></td><td>0</td><td>0</td><td>0</td><td>0</td><td><a href="build/batch-skip/World/Urban%20Champion%20%28JU%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Similar (0.45)</td><td><code>26623b69661011af701b5beb23c37f9bf80d52f1</code></td></tr>
+<tr style="background-color:#d9ead3"><td><code>Wrecking Crew (JUE).nes</code></td><td>1</td><td>0</td><td>0</td><td>14</td><td><a href="build/batch-skip/World/Wrecking%20Crew%20%28JUE%29.nes/screen.png">Captured (12, 20, 30, 45 s)</a></td><td>Different (-0.11, review)</td><td><code>7d436eb91bcc416ff840ca7127bb209179231d1c</code></td></tr>
+</tbody></table>
 
 </details>
 <!-- batch-results:end -->

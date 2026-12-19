@@ -38,6 +38,12 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True, 
     extra = read_entries(entry_path(signature, out_dir), nestrace.Mem(c.prg, c.kind))
     extra.extend(candidates)
     P = nestrace.trace_with_pointers(c.prg, c.kind, extra, has_wram=c.wram_banks > 0)
+    if not interp:
+        required = []
+        if P.m1mode: required.append("MMC1 PRG modes 0-2")
+        if P.mode1 or P.mode1_unknown: required.append("MMC3 PRG mode 1")
+        if required:
+            sys.exit("--no-interp cannot be used with " + " or ".join(required))
     if unresolved is not None:
         unresolved.update(P.unresolved_calls)
 

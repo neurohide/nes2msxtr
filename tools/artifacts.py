@@ -57,7 +57,9 @@ def write_config(P, T, bank_of, banks, crop, interp, jit, plan, splash, w, c):
         f"DSEG_DYN: equ {plan.d_dyn}", f"DYN_SPLIT: equ {int(len(plan.dyn_parts) > 1)}", f"UXROM: equ {int(c.kind == 'uxrom')}", f"MMC3: equ {int(c.mmc3)}",
         f"MMC1: equ {int(c.kind == 'mmc1')}", f"WRAM: equ {int(c.wram_banks > 0)}",
         f"PRG32: equ {int(c.full)}", f"AXROM: equ {int(c.mapper == 7)}",
-        f"COLOR_DREAMS: equ {int(c.mapper == 11)}", f"CHR8: equ {int(c.chr8)}",
+        f"COLOR_DREAMS: equ {int(c.mapper == 11)}", f"GXROM: equ {int(c.mapper == 66)}",
+        f"NINA: equ {int(c.mapper == 79)}",
+        f"CHR8: equ {int(c.chr8)}",
         f"DSEG_WRAM: equ {plan.d_wram}", f"WRAM_MASK: equ {max(1, c.wram_banks) - 1}",
         f"WRAM_SHIFT: equ {3 if c.wram_banks == 2 else 2}",
         f"PRG_MASK: equ {len(c.prg) // P.mem.unit - 1}",
@@ -89,6 +91,8 @@ def write_tables(P, T, bank_of, interp, jit, multi, plan, w, c):
     irq = P.vectors["IRQ"] if c.mmc3 and P.vectors["IRQ"] in bank_of else None
     for name, v in (("call_nmi", plan.nmi), ("call_irq", irq)):
         if v is None: t += [f"{name}:", "        ret"]
+        elif name == "call_nmi" and P.nmi_ram is not None and interp:
+            t += [f"{name}:", f"        ld hl,${P.nmi_ram:04X}", "        jp dyn_call"]
         elif c.full:
             t += [f"{name}:", "        ld hl,$FFFB", "        call rom_rd", "        ld b,l",
                   "        ld hl,$FFFA", "        call rom_rd", "        ld h,b", "        ld b,0",

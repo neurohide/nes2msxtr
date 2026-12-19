@@ -57,6 +57,45 @@ class Mappers(unittest.TestCase):
             self.assertEqual(nestrace.mapper_id(fixture(3)[:7] + sig), 3)
         self.assertEqual(nestrace.mapper_id(fixture(7)[:7] + bytes([8, 1]) + bytes(7)), 263)
 
+    def test_countdown_bank_select(self):
+        # LDX #5 / LDA #0 / STX $8000 / STA $8001 / DEX / BPL: X is 5..0, mode 0
+        code = {0xC000: (2, "LDX", "imm", 5), 0xC002: (2, "LDA", "imm", 0),
+                0xC004: (3, "STX", "abs", 0x8000), 0xC007: (3, "STA", "abs", 0x8001),
+                0xC00A: (1, "DEX", "imp", None), 0xC00B: (2, "BPL", "rel", 0xF7)}
+        self.assertTrue(nestrace._countdown_store(code, 0xC004))
+        self.assertFalse(nestrace._countdown_store({**code, 0xC000: (2, "LDX", "imm", 0x45)}, 0xC004))
+        code[0xC00D] = (2, "BNE", "rel", 0xF7)      # another way into the loop
+        self.assertFalse(nestrace._countdown_store(code, 0xC004))
+
+    def test_dynamic_pla_pair_continues_after_both(self):
+        from translator import Translator
+        prg = bytearray(32768)
+        prg[0x4000:0x4006] = bytes.fromhex("2010c0 4c00c0")   # $C000: JSR $C010 / JMP $C000
+        prg[0x4010:0x4014] = bytes.fromhex("68 68 e8 60")     # $C010: PLA / PLA / INX / RTS
+        prg[-4:-2] = b"\x00\xc0"
+        tr = Translator(nestrace.trace(prg, "nrom"), False)
+        tr.mapper_dynamic = lambda t: True                    # MMC3 PRG mode 1 code
+        lines = {a: l for a, l, _ in tr.translate()}[0xC010]
+        self.assertEqual(lines[-2:], ["ld hl,49170", "jp dyn_jump"])   # $C012, not the 2nd PLA
+
+    def test_reset_prologue_empties_stack(self):
+        code = {0xC5C7: (2, "LDX", "imm", 0), 0xC5C9: (3, "STX", "abs", 0x2000),
+                0xC5CC: (3, "STX", "abs", 0x2001), 0xC5CF: (1, "DEX", "imp", None), 0xC5D0: (1, "TXS", "imp", None)}
+        self.assertTrue(nestrace._empties_stack(code, 0xC5D0))
+        self.assertTrue(nestrace._empties_stack({0xC000: (2, "LDX", "imm", 0xFF), 0xC002: (1, "TXS", "imp", None)}, 0xC002))
+        self.assertFalse(nestrace._empties_stack({**code, 0xC5CF: (1, "INX", "imp", None)}, 0xC5D0))
+        self.assertFalse(nestrace._empties_stack({0xC000: (2, "LDX", "zp", 0x10), 0xC002: (1, "TXS", "imp", None)}, 0xC002))
+
+    def test_mode_window_only_from_outside(self):
+        from types import SimpleNamespace
+        from translator import Translator
+        P = SimpleNamespace(mem=SimpleNamespace(mmc1=False, mmc3=True), mode1=set(), mode1_unknown={0xE037})
+        dyn = lambda cur, t: Translator.mapper_dynamic(SimpleNamespace(P=P, cur=cur), t)
+        self.assertTrue(dyn(0xE000, 0xC270))      # fixed $E000 bank into the R6/fixed window
+        self.assertFalse(dyn(0xC26E, 0xC270))     # inside the window: plain fall-through / jump
+        P.mode1_unknown = set()
+        self.assertFalse(dyn(0xE000, 0xC270))     # mode 0 only: static
+
 
 if __name__ == "__main__":
     unittest.main()

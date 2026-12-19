@@ -1032,8 +1032,13 @@ nc_sh:  srl c
 nc_ns:  ld a, c
         and 3
         ld b, a
+        ld a, (nt_r)            ; above a sprite-0 table split: the other table
+        ld hl, bg_row
+        cp (hl)
         ld a, (bg_shown)
-        or b
+        jr nc, nc_bt
+        xor 4
+nc_bt:  or b
         ld (nt_ehi), a          ; pattern bits 12-8: table*4 + palette
 if AXROM
         ; Repeat the selected physical page in all four nametables.
@@ -1112,7 +1117,24 @@ nc_hdifferent:
 nc_h1:  ld b, a
         jp nt_emit
 
+; -> A = NES line of the sprite-0 split: sprite 0 Y + 2 + first opaque row.
+s0_line:
+        ld a, (OAM + 1)
+        ld l, a
+        ld h, 0
+        ld a, (ppu_ctrl)
+        and 8
+        jr z, sl_t0
+        inc h
+sl_t0:  ld de, s0row
+        add hl, de
+        ld a, (OAM)
+        add a, (hl)
+        add a, 2
+        ret
+
 hm_dup: db 0                    ; horizontal mirroring: right half = left
+bg_row: db 0                    ; NT rows above it use the other BG table
 vm_dup: db CROP > 28            ; vertical mirroring: rows 30-59 = rows 0-29
 bg_masked: db 0                 ; BG palette hidden while NES $2001 bit 3 is clear
 
@@ -1701,10 +1723,38 @@ pa_spr: ld a, (ppu_ctrl)
         and $10
         rrca
         rrca
-        ld hl, bg_shown
-        cp (hl)
+        ld c, a                 ; C = table below the split (or everywhere)
+        ld b, 0                 ; B = first NT row below it, 0 = no table split
+        ld a, (split_on)        ; sprite-0 split to the other table (Shadowgate:
+        or a                    ; picture from $0000, menu from $1000)
+        jr z, pa_bgs
+        ld a, (top_ctrl)
+        and $10
+        rrca
+        rrca
+        cp c
+        jr z, pa_bgs
+        ld a, (top_sy)          ; shortcut: rows are screen rows only without a
+        ld hl, scroll_y         ; Y scroll; a scrolling split keeps one table
+        or (hl)
+        jr nz, pa_bgs
+        call s0_line
+        add a, 4                ; rows mostly above the line keep the top table
+        rrca
+        rrca
+        rrca
+        and $1F
+        ld b, a
+pa_bgs: ld a, (bg_row)
+        cp b
+        jr nz, pa_bgr
+        ld a, (bg_shown)
+        cp c
         jr z, pa_bg
-        ld (hl), a
+pa_bgr: ld a, b
+        ld (bg_row), a
+        ld a, c
+        ld (bg_shown), a
         call nt_refresh_all
 pa_bg:  ld a, (mir_v)            ; first X scroll with horizontal mirroring:
         ld hl, hm_dup           ; the map's right half becomes a copy
@@ -1762,18 +1812,7 @@ endif
         or b
         ld (bot_regs + 3), a
 pa_half:
-        ld a, (OAM + 1)         ; split line = sprite 0 Y + 2 + first opaque row
-        ld l, a
-        ld h, 0
-        ld a, (ppu_ctrl)
-        and 8
-        jr z, pa_t0
-        inc h
-pa_t0:  ld de, s0row
-        add hl, de
-        ld a, (OAM)
-        add a, (hl)
-        add a, 2                ; the game's new scroll shows from the line
+        call s0_line            ; the game's new scroll shows from the line
         sub CROP                ; after the hit
         jr c, pa_allbot
         jr z, pa_allbot

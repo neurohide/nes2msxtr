@@ -1,6 +1,7 @@
-; Interpreter bank only. 128 direct-mapped slots, each with a four-byte
-; PC and mapper tag, 20 bytes of native instructions and an exit to il.
-; Nothing in a generated block can change the mapper or call another block.
+; Interpreter bank only. 128 direct-mapped slots, each beginning with a
+; gateway to il, then a four-byte PC and mapper tag, a valid marker, up to 16
+; bytes of native instructions and an exit to il. Nothing in a generated
+; block can change the mapper or call another block.
 jit_enter:
         push af
         ld a,(in_nmi)
@@ -36,6 +37,8 @@ jit_lookup:
         ld de,jit_cache
         add hl,de
         push hl
+        ld de,3
+        add hl,de
         ld a,(hl)
         cp b
         jr nz,jit_cold
@@ -57,7 +60,7 @@ jit_lookup:
         jr z,jit_build
 jit_hit:
         pop hl
-        ld de,4
+        ld de,8
         add hl,de
         pop de
         pop bc
@@ -70,6 +73,8 @@ jit_skip:
 jit_cold:
         pop hl
         push hl
+        ld de,3
+        add hl,de
         ld (hl),b
         inc hl
         ld (hl),c
@@ -88,6 +93,7 @@ jit_cold:
         ei
         jp il
 jit_build:
+        inc hl                  ; skip the valid marker
         ex de,hl
 jit_next:
         push iy
@@ -145,7 +151,7 @@ jit_tail:
 jit_room:
         ld a,e
         and 31                  ; 32-byte aligned slot, reserve 8 for exit
-        cp 20                   ; offsets 4..19 have room for 5 more bytes
+        cp 20                   ; offsets 8..19 leave room for a 5-byte op
         jr c,jit_next
 jit_end:
         ld a,$fd                ; LD IY,next NES PC
@@ -189,4 +195,6 @@ jit_arg:
 jit_ops:
 ;@JIT_OPS@
 jit_cache:
-        defs $1000, 0
+; Each slot base is also a safe interpreter entry if a return or jump lands
+; on the cache boundary instead of the generated-code entry at base + 8.
+;@JIT_CACHE@

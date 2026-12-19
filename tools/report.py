@@ -5,12 +5,16 @@ from translator import SEG_BASE
 def write_report(P, T, banks, blob_end, jit, multi, name, plan, profile, rom_path, size, w, c):
     """Collect the final warnings and write report.txt and fallbacks.txt; prints the report."""
     T.warn = sorted(set(T.warn))
-    if getattr(P, "mode1", None):
-        T.warn.append("MMC3 PRG mode 1 ($8000 bit 6) selected at " + ", ".join(f"${a:04X}" for a in sorted(P.mode1))
-                      + "; only mode 0 is supported")
+    if getattr(P, "mode1", None) or getattr(P, "mode1_unknown", None):
+        if T.interp:
+            T.recovered.add("MMC3 PRG mode 1: mapper-aware runtime dispatch after control writes")
+        else:
+            T.warn.append("MMC3 PRG mode 1 requires the runtime interpreter")
     if getattr(P, "m1mode", None):
-        T.warn.append("MMC1 PRG mode other than 3 selected at " + ", ".join(f"${a:04X}" for a in sorted(P.m1mode))
-                      + "; only mode 3 (16K at $8000, last bank fixed) is supported")
+        if T.interp:
+            T.recovered.add("MMC1 PRG mode 0-2: mapper-aware runtime dispatch after control writes")
+        else:
+            T.warn.append("MMC1 PRG modes 0-2 require the runtime interpreter")
     # The learner compares this raw set across trial builds, so keep it whole.
     # Only I/O warnings stay visible: everything else is a known limitation,
     # kept in fallbacks.txt where the tracer or translator could not settle it.
@@ -19,7 +23,7 @@ def write_report(P, T, banks, blob_end, jit, multi, name, plan, profile, rom_pat
         if not (warning.startswith("access to") or "unmapped I/O" in warning):
             T.warn.remove(warning)
             T.recovered.add("limitation: " + warning)
-    title = {"uxrom": "UxROM", "axrom": "AxROM", "colordreams": "Color Dreams"}.get(c.kind, c.kind.upper())
+    title = {"uxrom": "UxROM", "axrom": "AxROM", "colordreams": "Color Dreams", "colordreams144": "Color Dreams (144)"}.get(c.kind, c.kind.upper())
     mirroring = "single-screen" if c.mapper == 7 else "vertical" if c.mirror_v else "horizontal"
     report = [f"input: {rom_path}", f"{title}, PRG {len(c.prg) // 1024}K, "
               f"{'CHR RAM' if c.chr_ram else f'CHR ROM {len(c.chr_rom) // 1024}K'}, mirroring {mirroring}"

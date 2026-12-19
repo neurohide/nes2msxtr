@@ -95,8 +95,11 @@ class Translator:
         # addresses with incoming control flow (flags are unknown there)
         self.entries = set(P.labels)
         # TSX reads the real stack: JSR/RTS then also keep 6502 return
-        # addresses in the page-1 stack, not just on the Z80 stack
-        self.faithful = force_faithful or bool(P.inline_fixed or P.inline_records) or any(d[1] == "TSX" for d in P.code.values())
+        # addresses in the page-1 stack, not just on the Z80 stack. So does
+        # a TXS inside a routine; the reset's LDX #$FF / TXS (depth 0) does
+        # not (Blue Shadow stayed black in faithful mode)
+        self.faithful = force_faithful or bool(P.inline_fixed or P.inline_records) or any(
+            d[1] == "TSX" or d[1] == "TXS" and P.depth.get(a, 0) != 0 for a, d in P.code.items())
         # Pulls from JSR frames require real bytes even without TSX.
         # Return through the emulated PC at ambiguous or unbalanced RTS
         # sites. rts_sw still consumes the native frame on a matching PC.
@@ -179,9 +182,10 @@ class Translator:
             if arg >= 0x8000: return [f"ld hl,{arg}"], "rom_hl", arg
             if arg >= 0x6000 and self.wram: return [f"ld hl,{arg}"], "wram_hl", arg
             if arg >= 0x4100:
-                # no mapper this tool supports has registers here: reads see
-                # open bus and writes are lost, as on the real board
-                self.recovered.add(f"access to ${arg:04X} (open bus: no device on this board)")
+                # NINA-03/06 has write-only bank registers at odd $41xx-$5Fxx
+                # pages. Other expansion-space accesses are open bus here.
+                if not self.nina_register(arg):
+                    self.recovered.add(f"access to ${arg:04X} (open bus: no device on this board)")
             else:
                 self.warn.append(f"access to ${arg:04X} (no device there)")
             return [f"ld hl,{arg}"], "gen_hl", arg
@@ -217,6 +221,9 @@ class Translator:
             return X + ptr + ["ld a,e", "add a,l", "ld l,a", "adc a,h", "sub l", "ld h,a"] + X, "gen_hl", None
         raise ValueError(mode)
 
+    def nina_register(self, arg):
+        return self.mem.kind == "nina" and 0x4000 <= arg < 0x6000 and arg & 0x0100
+
     def read(self, mode, arg):
         """-> (lines, src operand string usable as Z80 r/(hl)/n)."""
         lines, kind, v = self.addr(mode, arg)
@@ -238,6 +245,9 @@ class Translator:
                 return self.addr(mode, wb)[0] + [f"call rom_rd{half}"], "l"
             return lines + ["call rom_rd"], "l"
         if kind == "io": return [f"call {self.io_rd(v)}"], "l"
+        if self.nina_register(arg):
+            self.recovered.add(f"read from NINA mapper register ${arg:04X} (open bus)")
+            return lines + ["call mem_rd"], "l"
         if kind == "wram_hl": return lines + ["call wram_rd"], "l"
         return lines + ["call mem_rd"], "l"
 
@@ -254,7 +264,8 @@ class Translator:
         code, a = self.P.code, self.cur
         n, m, _, _ = code[a]
         b = a + n
-        if m == "LDA" and code.get(b, (0, None, None, None))[1:] == ("AND", "imm", 0x40):
+        # AND #$C0: the hit or vblank (Shadowgate)
+        if m == "LDA" and code.get(b, (0, None, None, None))[1:] in (("AND", "imm", 0x40), ("AND", "imm", 0xC0)):
             b += 2
             clr, hit = "BNE", "BEQ"
         elif m == "BIT":
@@ -306,8 +317,19 @@ class Translator:
         if v == self.cur and self.unwind: return ["jp spin_wait"]
         if t < 0x2000 and (t & 0x7FF) in self.P.ramcode: return [("JP", self.P.ramcode[t & 0x7FF])]
         if t < 0x2000: return [f"ld hl,{t & 0x7FF}", "jp ram_jump"]      # code built in RAM
+        if self.mapper_dynamic(t): return [f"ld hl,{t}", "jp dyn_jump"]
+        if t < 0x8000 and v not in self.P.code:
+            return [f"ld hl,{t}", "jp dyn_jump"]                          # RAM or I/O code
         if v is not None: return [("JP", v)]
         return [f"ld hl,{t}", "jp dyn_jump"]     # into the bank mapped now
+
+    def mapper_dynamic(self, t):
+        """Whether control passing from the current instruction to t must look up
+        the active PRG mode: t is in a window another mode remaps and the code is
+        outside it. Inside, a mode change re-enters after the mapper write
+        (P.mmctrl / P.m1ctrl); a lookup per instruction sent the whole window to
+        the interpreter (Jackie Chan, Mission Impossible)."""
+        return nestrace.mode_window(self.P, t) and not nestrace.mode_window(self.P, self.cur & 0xFFFF)
 
     # page-1 6502 stack, S in (s6_ptr). Pushes move S first so an NMI
     # arriving mid-sequence never lands on a live byte.
@@ -354,21 +376,26 @@ class Translator:
     # -- BIT: which of N / Z do later branches look at? ------------------------
     def bit_needs(self, a):
         need, zero = set(), set()
-        local = True
-        n = self.P.code[a][0]
-        a += n
-        for _ in range(16):
-            if a not in self.P.code: break
-            n, m, mode, arg = self.P.code[a]
-            # A and the saved BIT operand in D survive these stores.
-            if a in self.entries or (mode != "rel" and m not in ("STA", "STX", "STY")):
-                local = False
-            if m in ("BMI", "BPL"): need.add("N")
-            elif m in ("BEQ", "BNE"):
-                need.add("Z")
-                zero.add(a if local else None)
-            if m in NZ_OPS or m in ("JMP", "JSR", "RTS", "RTI"): break
-            a += n
+        # Walk both arms of each branch: a BPL at a BVC target still reads
+        # the BIT result (Shadow Warriors $82FD BIT / BVC / JMP, BPL at target).
+        work, seen = [(a + self.P.code[a][0], True, 0)], set()
+        while work:
+            a, local, k = work.pop()
+            while k < 16 and a in self.P.code and a not in seen:
+                seen.add(a)
+                n, m, mode, arg = self.P.code[a]
+                # A and the saved BIT operand in D survive these stores.
+                if a in self.entries or (mode != "rel" and m not in ("STA", "STX", "STY")):
+                    local = False
+                if m in ("BMI", "BPL"): need.add("N")
+                elif m in ("BEQ", "BNE"):
+                    need.add("Z")
+                    zero.add(a if local else None)
+                if m in NZ_OPS or m in ("JMP", "JSR", "RTS", "RTI"): break
+                if mode == "rel":
+                    # the taken arm may be reached from elsewhere: no Z rebuild there
+                    work.append((nestrace.branch_target(a, arg), False, k + 1))
+                a += n; k += 1
         # BIT takes N from the operand and Z from A & operand. In a
         # straight branch chain A is intact, so keep the operand in D
         # and reconstruct Z at each BEQ/BNE without disturbing carry.
@@ -389,6 +416,10 @@ class Translator:
             # TXS selected a different 6502 stack, so Z80 RET would return
             # through the caller's frame instead of this stack's return PC.
             return ["jp rts_sw"]
+        if m == "RTS" and d == 0 and self.P.depth.get(a) == 0 and self.repushes_own(a):
+            # PLA/PLA dropped the return, PHA/PHA pushed a new one (Aussie
+            # $C632 bytecode exit): jump there, as PHA/PHA/RTS
+            d = 2
         if m == "RTS" and d == 2:
             # PHA/PHA/RTS: jump to the pushed address + 1
             if a not in self.P.dispatch:
@@ -407,6 +438,11 @@ class Translator:
         if m == "RTS" and (d > 0 or d % 2):     # -2k: k return frames dropped
             self.warn.append(f"${a:04X}: RTS at stack depth {d} not supported")
         if m == "RTI": return ["jp rti_rt"]
+        if m == "RTS" and d < 0 and self.faithful and self.pulls_own(a):
+            # the routine pulled its own return (Rescue $F490 inline stream,
+            # Dirty Harry yield $FDF0): RET would resume in the caller.
+            # rs_resume drops the Z80 frames above the pulled address's one
+            return ["jp rs_resume"]
         if m == "RTS" and (a in self.P.neg_rts or d < 0 and d % 2 == 0) and self.multi and not self.faithful and self.eng_marked():
             # this RTS pops the pair a dispatcher's caller pushed (eng_mark):
             # the Z80 RET returns for it, rts_pop discards the bytes
@@ -414,6 +450,31 @@ class Translator:
         # NES2MSX_RTSTRACE=1: a debugger breakpoint on rts_trace sees every plain RTS
         return (["ld hl,s6_ptr", "inc (hl)", "inc (hl)"] if self.faithful else []) + \
             (["call rts_trace"] if os.environ.get("NES2MSX_RTSTRACE") else []) + ["ret"]
+
+    def pulls_own(self, a):
+        """True when straight-line code before the RTS at a went below
+        depth 0 with a PLA. False when the negative depth came in by a jump
+        (Alfred Chicken PLA/PLA/JMP $8006): plain RET works there."""
+        if not hasattr(self, "prev_insn"):
+            self.prev_insn = {k + c[0]: k for k, c in self.P.code.items()}
+        b = self.prev_insn.get(a)
+        while b is not None and self.P.code[b][1] not in nestrace.ENDS_FLOW:
+            if self.P.depth.get(b, 0) >= 0:
+                return self.P.code[b][1] == "PLA"
+            b = self.prev_insn.get(b)
+        return False
+
+    def repushes_own(self, a):
+        """True when straight-line code before the RTS at a went below depth
+        0 with a PLA, then pushed back up (PLA/PLA ... PHA/PHA/RTS). False for
+        a balanced PHA ... PLA (Blue Shadow $EA26)."""
+        self.pulls_own(a)                       # builds prev_insn
+        b = self.prev_insn.get(a)
+        while b is not None and self.P.code[b][1] not in nestrace.ENDS_FLOW:
+            if self.P.depth.get(b, 0) < 0:
+                return self.pulls_own(b)
+            b = self.prev_insn.get(b)
+        return False
 
     def rts_depth(self, a):
         """Stack depth the RTS at a is translated for: 2 when it dispatches
@@ -528,6 +589,11 @@ class Translator:
                 else:
                     L += (["ld (wr_val),a"] if reg == "a" else ["push af", f"ld a,{reg}", "ld (wr_val),a", "pop af"]) \
                          + lines + ["call mapper_wa"]
+            elif kind == "rom_hl" and self.mem.d0rom:     # mapper 144: (value | 1) & ROM byte
+                rb = self.mem.at(a, arg) if mode == "abs" else None
+                rb = self.mem.rd(rb) if rb is not None and self.mem.inrom(rb) else 0xFF
+                # shortcut: indexed stores use $FF as the ROM byte; Death Race only writes STA $8000
+                L += ["push af", f"ld a,{reg}", "or 1", f"and {rb}", "ld l,a", "pop af", "call mapper_w"]
             elif kind == "rom_hl" and self.mem.kind != "nrom": L += [f"ld l,{reg}", "call mapper_w"]
             elif kind == "rom_hl": L += [f"; write to ROM ${arg:04X} ignored"]
             elif reg == "a": L += lines + ["call mem_wr_a"]
@@ -557,13 +623,15 @@ class Translator:
         elif m == "TXS":
             L += ["ld hl,s6_ptr", "ld (hl),c"]
             if self.P.depth.get(a, 0) != 0 and a not in self.P.txs_restore:
-                if self.P.code.get(a - 2) == (2, "LDX", "imm", 0xFF):
+                # TSX / STX save / LDX #$FF / TXS (Tiger-Heli's NMI): the
+                # handler puts S back before its RTI, so its frames stay
+                saved = any(self.P.code.get(a - 2 - k, (0, ""))[1] == "STX" and
+                            self.P.code.get(a - 3 - k, (0, ""))[1] == "TSX" for k in (2, 3))
+                if self.P.code.get(a - 2) == (2, "LDX", "imm", 0xFF) and not saved:
                     # LDX #$FF / TXS reached from inside a routine (a task
                     # scheduler's loop): the 6502 stack is empty again, so drop
                     # the Z80 frames and the bank stack too
                     L += ["ld sp,STACK_TOP", "ld hl,BSTK_TOP", "ld (bstk),hl"]
-                else:
-                    self.warn.append(f"${a:04X}: TXS inside a routine; Z80 return frames are not moved")
         elif m == "CLC": L += ["scf", "ccf"]
         elif m == "SEC": L += ["scf"]
         elif m == "CLV": L += ["push af", "xor a", "ld (vflag),a", "pop af"]
@@ -651,6 +719,9 @@ class Translator:
             # fixed bank into the switchable half: whatever bank is mapped
             if arg < 0x2000 and (arg & 0x7FF) in self.P.ramcode: L += [("CALL", self.P.ramcode[arg & 0x7FF])]
             elif arg < 0x2000: L += [f"ld hl,{arg & 0x7FF}", "call ram_jump"]   # code built in RAM
+            elif self.mapper_dynamic(arg): L += [f"ld hl,{arg}", "call dyn_call"]
+            elif t is not None and t in self.P.code: L += [("CALL", t)]
+            elif arg < 0x8000: L += [f"ld hl,{arg}", "call dyn_call"]          # RAM or I/O code
             else: L += [("CALL", t)] if t is not None else [f"ld hl,{arg}", "call dyn_call"]
         elif m in ("RTS", "RTI"):
             L += self.ret_lines(a, m, self.rts_depth(a) if m == "RTS" else self.P.depth.get(a, 0))
@@ -688,6 +759,17 @@ class Translator:
             if a in self.polls: lines = ["call idle_poll"] + lines
             elif a in self.poll_exits: lines = ["call idle_end"] + lines
             n = self.P.code[a][0]
+            nd = n + 1 if self.skip_next else n     # fused PLA/PLA: on after the second PLA (T2 $CB65)
+            if a in self.P.mmctrl or a in self.P.m1ctrl:
+                # The mapper write can remap the instruction stream itself.
+                # Re-enter through the active-bank lookup at the next PC.
+                pc = nestrace.nxt(a, n)
+                lines += [f"ld hl,{pc & 0xFFFF}", "jp dyn_jump"]
+                ft = False
+            elif ft and self.mapper_dynamic(self.P.inline_cont.get(a, nestrace.nxt(a, nd)) & 0xFFFF):
+                pc = self.P.inline_cont.get(a, nestrace.nxt(a, nd))
+                lines += [f"ld hl,{pc & 0xFFFF}", "jp dyn_jump"]
+                ft = False
             if self.mem.full and ft and ("call mapper_w" in lines or "call mem_wr_v" in lines
                                          or "call mem_wr_a" in lines or self.P.code[a][1] == "JSR"):
                 # A callee can return in a different 32K window. Check the

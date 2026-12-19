@@ -44,7 +44,7 @@ def write_sites(out, labels):
         print(values["interp_indirect"], values["INTERP_BANK"], -1, file=f)
         for label, pc in values.items():
             if label.startswith("edge_"):
-                _, bank, site = label.split("_")
+                _, bank, site, *_ = label.split("_")
                 print(pc, int(bank), int(site, 16), file=f)
     return path.resolve()
 

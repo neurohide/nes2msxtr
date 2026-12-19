@@ -69,6 +69,9 @@ def interp_bank(T, jit=False):
     body = src.replace(";@TABLE@", "\n".join(t + stubs + words("eng_tab", eng) + words("site_tab", sites)))
     if jit:
         ops = "\n".join("        db %d,%d" % JIT_OPS.get(i, (0, 0)) for i in range(256))
+        cache = "\n".join(
+            "        db $C3\n        dw il\n        defs 4,0\n        db 0\n        defs 24,0"
+            for _ in range(128))
         with open(os.path.join(RUNTIME, "jit.asm")) as source:
-            body += "\n" + source.read().replace(";@JIT_OPS@", ops)
+            body += "\n" + source.read().replace(";@JIT_OPS@", ops).replace(";@JIT_CACHE@", cache)
     return "\n".join(pre) + "\n" + body + "\n        defs $8000 - $, $ff\n"

@@ -355,10 +355,11 @@ x_cld:  ld hl, p_id
 x_sed:  ld hl, p_id
         set 3, (hl)
         jp il
-x_pha:  ld hl, (s6_ptr)
-        ld (hl), a
-        dec l
+x_pha:  ld hl, (s6_ptr)         ; move S first: an NMI in between pushes
+        dec l                   ; below the byte, not over it
         ld (s6_ptr), hl
+        inc l
+        ld (hl), a
         jp il
 x_pla:  ld hl, (s6_ptr)
         inc l
@@ -438,12 +439,14 @@ if FAITHFUL
         push iy
         pop de
         dec de
-        ld hl, (s6_ptr)
-        ld (hl), d
-        dec l
-        ld (hl), e
+        ld hl, (s6_ptr)         ; S first, as x_pha (Rescue: an NMI here
+        dec l                   ; overwrote the return, RTS went to $0001)
         dec l
         ld (s6_ptr), hl
+        inc l
+        ld (hl), e
+        inc l
+        ld (hl), d
         exx
         pop af
 else
@@ -459,7 +462,7 @@ endif
         jr z, js_int
         push iy                 ; the translated callee may jump back into the
         call far_call           ; interpreter (interp_entry reloads IY), whose
-        pop iy                  ; RTS returns here (xret restores this bank)
+js_far: pop iy                  ; RTS returns here (xret restores this bank)
         jp il
 if FAITHFUL
 else
@@ -545,10 +548,34 @@ js_ret: pop iy
         jp il
 x_rts:
 if FAITHFUL
-        ld hl, s6_ptr
-        inc (hl)
-        inc (hl)
+        ex af, af'
+        pop hl                  ; distinguish an interpreted JSR from a jump
+        push hl
+        ld a, h
+        cp js_ret >> 8
+        jr nz, xr_faith_dyn
+        ld a, l
+        cp js_ret & $FF
+        jr nz, xr_faith_dyn
+        push de
+        ld hl, (s6_ptr)
+        inc l
+        ld e, (hl)
+        inc l
+        ld d, (hl)
+        ld (s6_ptr), hl
+        inc de                  ; the callee may have changed the NES return PC
+        ld hl, 4
+        add hl, sp
+        ld (hl), e              ; replace the IY restored by js_ret
+        inc hl
+        ld (hl), d
+        pop de
+        ex af, af'
         ret
+xr_faith_dyn:
+        ex af, af'
+        jp rts_sw                ; no js_ret frame: a translated JSR's Z80 frame, or the 6502 stack
 else
         pop hl                  ; the RTS of a nested interpreted JSR: back to js_ret
         push hl

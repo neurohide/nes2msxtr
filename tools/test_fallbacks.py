@@ -51,7 +51,38 @@ def verify(ram):
             raise AssertionError(f"Expected N and C set, Z clear, got {status:02X}")
 
 
+def inline_return_cartridge():
+    prg = bytearray(16384)
+
+    def put(pc, code):
+        data = bytes.fromhex(code)
+        prg[pc - 0xc000:pc - 0xc000 + len(data)] = data
+
+    # SP wraps during the nested calls. The interpreted callee advances
+    # its caller's return address over the inline JAM byte.
+    put(0xc000, "78 a2 00 9a a9 00 85 30 85 31 "
+                "20 00 c3 20 00 d0 e6 31 a5 31 c9 03 d0 f5 ba 86 33 "
+                "a9 80 8d 00 20 4c 20 c0")
+    put(0xc200, "20 00 d0 e6 34 40")
+    put(0xc300, "ba 86 35 a2 f0 9a a6 35 9a 60")
+    put(0xd000, "a7 10 20 00 c3 20 00 d1 02 e6 30 69 00 85 32 60")
+    put(0xd100, "68 18 69 01 48 a9 a5 38 60")
+    put(0xfffa, "00 c2 00 c0 20 c0")
+    return b"NES\x1a" + bytes([1, 0]) + bytes(10) + prg
+
+
+def verify_inline_return(ram):
+    if ram[0x31:0x34] != bytes.fromhex("03 a6 00") or ram[0x34] < 40:
+        raise AssertionError(f"Inline return/NMI RAM $30..$34: {ram[0x30:0x35].hex()}")
+
+
 class Fallbacks(unittest.TestCase):
+    def test_inline_return_fixture_reaches_translated_stack_switch(self):
+        p = nestrace.trace(inline_return_cartridge()[16:], "nrom")
+        instructions = {a: lines for a, lines, _ in Translator(p, False).translate()}
+        self.assertIn("jp rts_sw", instructions[0xc309])
+        self.assertNotIn(0xd000, instructions)
+
     def test_return_byte_and_interrupt(self):
         p = nestrace.trace(cartridge()[16:], "nrom")
         tr = Translator(p, False)
@@ -90,5 +121,9 @@ if __name__ == "__main__":
         Path(sys.argv[2]).write_bytes(cartridge())
     elif len(sys.argv) == 3 and sys.argv[1] == "verify":
         verify(Path(sys.argv[2]).read_bytes())
+    elif len(sys.argv) == 3 and sys.argv[1] == "write-inline":
+        Path(sys.argv[2]).write_bytes(inline_return_cartridge())
+    elif len(sys.argv) == 3 and sys.argv[1] == "verify-inline":
+        verify_inline_return(Path(sys.argv[2]).read_bytes())
     else:
         unittest.main()

@@ -77,13 +77,23 @@ test-jit:
 	tools/omsx/run.sh build/jit-test/jit-test.rom build/jit-test 10
 	python3 tools/test_jit.py verify build/jit-test
 
-.PHONY: test-fallbacks
-test-fallbacks:
+.PHONY: test-fallbacks test-inline-return
+test-fallbacks: test-inline-return
 	mkdir -p build/fallbacks
 	python3 tools/test_fallbacks.py write build/fallbacks.nes
 	python3 tools/nes2msxtr.py $(NOSPLASH) build/fallbacks.nes build/fallbacks
 	tools/omsx/run.sh build/fallbacks/fallbacks.rom build/fallbacks 12
 	python3 tools/test_fallbacks.py verify build/fallbacks/msx_ram.bin
+
+test-inline-return:
+	mkdir -p build/inline-return
+	python3 tools/test_fallbacks.py write-inline build/inline-return.nes
+	python3 tools/nes2msxtr.py $(NOSPLASH) --faithful build/inline-return.nes build/inline-return
+	tools/omsx/run.sh build/inline-return/inline-return.rom build/inline-return 8
+	python3 tools/test_fallbacks.py verify-inline build/inline-return/msx_ram.bin
+	python3 tools/nes2msxtr.py $(NOSPLASH) --faithful --no-jit --bank-kb 2 build/inline-return.nes build/inline-return-mb
+	tools/omsx/run.sh build/inline-return-mb/inline-return.rom build/inline-return-mb 8
+	python3 tools/test_fallbacks.py verify-inline build/inline-return-mb/msx_ram.bin
 
 test-testrom: testrom/testrom.nes
 	python3 tools/ref6502.py testrom/testrom.nes $(FRAMES) build/ref_ram.bin

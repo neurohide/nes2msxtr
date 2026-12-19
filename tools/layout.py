@@ -99,6 +99,7 @@ def emit_banks(banks, multi, cap=None, profile=None, indirect=(), probes=()):
         out = ["        org $0000", "        call crash", "        defs $0038 - $, 0",
                "        jp isr", "        defs $0100 - $, 0"]
         stubs = []
+        edge_counts = {}
         mine = clones.get(bi, set())
         def local(t):
             """label of t in this bank, or None if it lives in another bank"""
@@ -118,7 +119,10 @@ def emit_banks(banks, multi, cap=None, profile=None, indirect=(), probes=()):
             for x in lines:
                 if isinstance(x, str):
                     if site in indirect and x in ("jp dyn_jump", "call dyn_call"):
-                        out.append(f"edge_{bi}_{site:x}:")
+                        occurrence = edge_counts.get(site, 0)
+                        suffix = f"_{occurrence}" if occurrence else ""
+                        out.append(f"edge_{bi}_{site:x}{suffix}:")
+                        edge_counts[site] = occurrence + 1
                     out.append("        " + x)
                     continue
                 kind, *rest = x

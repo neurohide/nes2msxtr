@@ -1,6 +1,7 @@
 # nes2msxtr: technical notes
 
-Statically recompiles an NROM (mapper 0), MMC1 (mapper 1), UxROM (mapper 2) or MMC3 (mapper 4) NES game into an **MSX turboR cartridge**
+Statically recompiles supported NROM, MMC1, UxROM, MMC3, AxROM, Color Dreams,
+GxROM and NINA-03/06 games into an **MSX turboR cartridge**
 (ASCII16 megaROM) that draws on a **V9990 / GFX9000** and plays through the PSG.
 Use it only on games you have the rights to port.
 
@@ -59,6 +60,9 @@ the game ever branches on it. NES RAM sits at `$C000`. ROM data is read through 
 - Return addresses live on the Z80 stack. If the game uses `TSX`, `JSR` also
   writes the 6502 return address into page 1, so stack peeking sees what it
   would on a NES. The report says which mode was chosen.
+- `TXS` switches the emulated page-1 stack pointer. Builds with `TXS` keep
+  `JSR` return bytes there, so returns after a stack switch use the selected
+  6502 stack instead of the stale Z80 call frame.
 - The NMI pushes a 3-byte frame. Its PC bytes are zero, because the
   interrupted 6502 PC isn't known.
 
@@ -97,6 +101,11 @@ lands on a JAM or a transfer into PPU registers in the same mapping,
 the tracer rejects that speculative target. The remaining table entries
 keep their original addresses.
 
+MMC1 PRG modes 0–3 and MMC3 PRG modes 0–1 update the runtime PRG read windows.
+After a control write that changes the active mapping, execution resumes via
+the mapper-aware jump lookup. Untranslated code then runs in the interpreter,
+which reads from the active PRG banks. These modes need the interpreter enabled.
+
 The MMC3 tracer also recognizes a helper that saves the previous PRG pair,
 converts Y to an even bank number, and writes consecutive banks to R6
 and R7. It checks the selector writes, mode updates and bank identifier
@@ -126,8 +135,8 @@ addresses remain independently reachable.
 If both addresses came from tables, the outer instruction also needs a
 straight-line path from a separate instruction outside the guessed entries.
 The tracer accepts direct stores to mapped PRG RAM and supported MMC3
-registers when the next instruction stays mapped. Writes to MMC3 bank
-registers require fixed code with no detected PRG mode 1 selection.
+registers when the next instruction stays mapped. A PRG-mode control write
+resumes through the runtime lookup so the next instruction uses the new mapping.
 The shared continuation reads flags from whichever path ran. For example,
 `8D C9 FD` executes `STA $FDC9` from the first byte or `CMP #$FD` from
 the second. A following `BNE` uses the incoming zero flag after the store
@@ -145,7 +154,9 @@ XAA computes `(A | $EE) & X & immediate`. LXA loads both A and X with
 `(A | $EE) & immediate`. This model matches the
 [NES 6502 single-step tests](https://github.com/SingleStepTests/ProcessorTests/tree/main/nes6502).
 The result can vary on hardware. The runtime keeps JAM opcodes as stops.
-Builds with `--no-interp` keep the original diagnostics for missing targets.
+Builds with `--no-interp` keep the original diagnostics for missing targets,
+except when MMC1 PRG modes 0–2 or MMC3 PRG mode 1 are detected; those builds
+stop because mapper-aware execution requires the interpreter.
 
 **Computed jumps:**
 - The tracer finds jump-table dispatchers that pop their return address
@@ -196,8 +207,8 @@ Builds with `--no-interp` keep the original diagnostics for missing targets.
   reads as extra entry points.
 
 **MMC3:**
-- The switchable half is two 8K slots, `$8000` (R6) and `$A000` (R7); the
-  last 16K stays fixed (PRG mode 0; mode 1 is reported, not supported).
+- PRG mode 0 maps R6 at `$8000` and R7 at `$A000`; mode 1 maps R6
+  at `$C000`, R7 at `$A000`, and fixes the outer 8K banks.
   Banked code is traced per 8K bank, and the bank analysis keeps a tuple of
   the banks in both slots, so code at `$8000` calling into `$A000` (and
   fixed code calling either) gets the right bank. Where the other slot isn't
@@ -338,7 +349,17 @@ code bank and when forced into 2K banks (`--bank-kb 2`).
 
 These are reported in `report.txt` where detectable:
 
-- NROM, MMC1, UxROM and MMC3 only. No other mappers, no battery saves, no MMC3 PRG mode 1. MMC1: PRG mode 3 only (16K banks, last fixed, like UxROM), up to 256K PRG; CHR ROM supports 4K / 8K switching up to 128K. CHR RAM is one 8K bank. The 5-write serial port is followed by the tracer and emulated by the runtime.
+- NROM, MMC1, UxROM, MMC3, AxROM, Color Dreams, GxROM and NINA-03/06 only.
+  No other mappers, battery saves, or DMC.
+  GxROM maps 32 KiB PRG and 8 KiB CHR banks (PRG bits 4–5, CHR bits 0–1).
+  NINA-03/06 maps 32 KiB PRG and 8 KiB CHR banks; writes to odd pages from
+  `$41xx` through `$5Fxx` select PRG with bit 3 and CHR with bits 0–2.
+  Mapper 66 and 79 implementations have not yet been validated with ROM
+  gameplay. Bus conflicts are not emulated for GxROM.
+  MMC1 supports PRG modes 0–3 up to 256K; MMC3 supports PRG modes 0–1.
+  After a control write, code without a matching native entry needs the
+  interpreter. CHR ROM supports 4K / 8K switching up to 128K; CHR RAM is one
+  8K bank. The tracer follows the MMC1 five-write serial port.
 - MMC3: the IRQ handler runs right after the NMI rather than at its line,
   and a split shows from the next frame on. IRQs masked by I are dropped for
   that frame. CHR banks switched mid-frame are not shown per line.
@@ -357,8 +378,6 @@ These are reported in `report.txt` where detectable:
   says `RTS dispatch with unknown targets` for the `RTS` case.
 - Not supported:
   - Unrecognised routines that compute variable lengths for inline arguments.
-  - `TXS` to an unrelated value inside a routine. Z80 return frames don't move;
-    the report warns about it.
 - Multi-bank code: a call within a bank is a plain `CALL`/`RET`; a call into
   another bank keeps the caller's bank on a small bank stack. Each bank also
   gets copies of routines it calls in other banks, so those calls don't

@@ -21,7 +21,7 @@ class NES:
         start = 16 + (512 if rom[6] & 4 else 0)
         self.prg = rom[start:start + prg_banks * 0x4000]
         self.prg_mask = len(self.prg) - 1
-        self.mapper = mapper = mapper_id(rom)
+        self.mapper = mapper = mapper_id(rom) % 133   # 144 (Death Race): Color Dreams, D0 conflict not modelled
         self.chr8 = self.page = 0
         self.ux, self.mmc3 = mapper == 2, mapper == 4
         self.mmc1 = mapper == 1

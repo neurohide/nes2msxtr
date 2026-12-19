@@ -39,6 +39,14 @@ def plan_segments(c, P, bank_of, banks, interp, pad_kb):
     dyn.update(P.nmis)
     for targets in P.brk_services.values(): dyn.update(targets)
     dyn.add(P.vectors["IRQ"])
+    dyn |= {nestrace.nxt(a, P.code[a][0]) for a in P.mmctrl | P.m1ctrl}
+    # JMP / JSR / fall-through into a window another PRG mode remaps
+    # (Translator.mapper_dynamic): dyn_find picks the code for the active mode
+    win = lambda t: nestrace.mode_window(P, t & 0xFFFF)
+    for a, (n, m, mode, arg) in P.code.items():
+        if win(a): continue
+        if m in ("JMP", "JSR") and mode == "abs" and win(arg): dyn.add(P.mem.at(a, arg))
+        if win(nestrace.nxt(a, n)): dyn.add(P.inline_cont.get(a, nestrace.nxt(a, n)))
     for site, (_, op, _, _) in P.code.items():
         if op != "BRK": continue
         vector = P.mem.banked(0xFFFE, P.mem.bank(site)) if full else 0xFFFE
@@ -48,6 +56,10 @@ def plan_segments(c, P, bank_of, banks, interp, pad_kb):
         # interpreter can execute another BRK without a native entry.
         if not interp or P.code.get(continuation, (0, ""))[1] != "BRK":
             dyn.add(continuation)
+    # An interpreted JSR to a routine that pops its stacked return (inline
+    # data, dispatch tables) must interpret it too: a native call resumes
+    # right after the JSR, in the data
+    if interp: dyn -= P.inline | P.engines | set(P.inline_fixed) | set(P.inline_records)
     dyn = [t for t in dyn if t in bank_of]
     key = lambda a: (a & 0xFF, (a >> 8) & 0xFF, max(0, P.mem.bank(a)) if a & 0xFFFF >= 0x8000 else 0)
     dyn.sort(key=key)

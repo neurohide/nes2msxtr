@@ -1,7 +1,8 @@
-"""Recursive-descent 6502 tracer for NROM, UxROM, MMC1 and MMC3 images.
+"""Recursive-descent 6502 tracer for supported NES mapper images.
 
-Addresses: NROM code has plain 16-bit addresses. On UxROM, MMC1 (PRG mode
-3, banked like UxROM) and MMC3 the
+Addresses: NROM code has plain 16-bit addresses. The static bank model uses
+MMC1 PRG mode 3 and MMC3 PRG mode 0; runtime dispatch handles other modes.
+On UxROM, MMC1 (PRG mode 3, banked like UxROM) and MMC3 the
 fixed last 16K ($C000-$FFFF) keeps plain addresses too, and code in the
 switchable half is at the banked address (bank + 1) << 16 | addr (see
 Mem), so the same NES address traced in two banks is two different
@@ -21,7 +22,8 @@ targets of computed jumps that were only seen at run time):
             data that follows each JSR to them and JMP (ptr) past it
   inline_fixed  routine -> n: routines that advance the stacked return
             address past the n data bytes that follow each JSR to them
-  inline_records  routines returning past a sequence of PPU updates
+  inline_records  routine -> kind: routines returning past a sequence of PPU
+            updates ("records"), or past data ending at a byte >= $80 ("neg")
   inline_cont  JSR site -> where such a call continues (after the data)
   tables    JSR-site -> [case addresses]
   pushed    return addresses (+ 1) pushed by hand with LDA #imm / PHA
@@ -36,6 +38,8 @@ targets of computed jumps that were only seen at run time):
   blocked_entries  untraced extra entries blocked by an instruction in their operand
   warnings  list of strings
 """
+import zlib
+
 
 MODES = {"imp": 1, "acc": 1, "imm": 2, "zp": 2, "zpx": 2, "zpy": 2, "izx": 2, "izy": 2,
          "rel": 2, "abs": 3, "abx": 3, "aby": 3, "ind": 3}
@@ -113,10 +117,15 @@ _SLOT = 0x4000      # switchable slot size: 16K (UxROM) or 8K (MMC3); set by tra
 WTAG = 0x100        # bank tag of code in PRG RAM: WTAG << 16 | address
 
 
-MAPPERS = {0: "nrom", 1: "mmc1", 2: "uxrom", 3: "cnrom", 4: "mmc3", 7: "axrom", 11: "colordreams"}
+MAPPERS = {0: "nrom", 1: "mmc1", 2: "uxrom", 3: "cnrom", 4: "mmc3", 7: "axrom",
+           11: "colordreams", 66: "gxrom", 79: "nina", 144: "colordreams144"}
+# Dumps whose header names the wrong mapper (CRC32 of PRG + CHR).
+MAPPER_FIX = {0x5CAA3E61: 144}   # Death Race: Color Dreams, ROM D0 wins bus conflicts
 
 
 def mapper_id(rom):
+    fixed = MAPPER_FIX.get(zlib.crc32(rom[16 + (512 if rom[6] & 4 else 0):]))
+    if fixed is not None: return fixed
     # Old dump tools wrote their signature over the upper mapper bits.
     if rom[7:16] in (b"DiskDude!", b"DisNi0330"): return rom[6] >> 4
     extended = (rom[8] & 15) << 8 if rom[7] & 12 == 8 else 0
@@ -131,6 +140,15 @@ def jmp_high(ptr):
 def canon(a):
     """A banked address that ran past $BFFF is in the fixed bank."""
     return a & 0xFFFF if _SLOT != 0x8000 and (a & 0xFFFF) >= 0xC000 else a
+
+
+def mode_window(P, t):
+    """Whether another supported PRG mode can remap CPU address t."""
+    if P.mem.mmc1:
+        return bool(P.m1mode) and 0xC000 <= t <= 0xFFFF
+    if P.mem.mmc3:
+        return bool(P.mode1 or P.mode1_unknown) and 0xC000 <= t < 0xE000
+    return False
 
 
 def nxt(a, n):
@@ -153,11 +171,12 @@ def branch_target(a, arg):
 class Mem:
     """The PRG image as seen through NROM, UxROM (16K banks, the last one
     fixed at $C000; MMC1 too) or MMC3 (8K banks in two slots, the last 16K
-    fixed). kind: "nrom", "uxrom", "mmc1" or "mmc3"."""
+    fixed). kind: "nrom", "uxrom", "mmc1", "mmc3", or a 32K mapper."""
     def __init__(self, prg, kind):
         self.prg, self.kind = prg, kind
-        self.full = kind in ("axrom", "colordreams")
-        self.ux = kind in ("uxrom", "mmc1", "mmc3")  # has a fixed upper half
+        self.full = kind in ("axrom", "colordreams", "colordreams144", "gxrom", "nina")
+        self.d0rom = kind == "colordreams144"   # mapper 144: bit 0 written always comes from ROM
+        self.ux = kind in ("uxrom", "mmc1", "mmc3")  # switchable 16K/8K slot, fixed upper half
         self.mmc3 = kind == "mmc3"
         self.mmc1 = kind == "mmc1"
         self.unit = 0x8000 if self.full else 0x2000 if self.mmc3 else 0x4000
@@ -332,18 +351,31 @@ def _mmc3_inline_jump(code, mem, t):
 
 
 def _ppu_args(code, t):
-    """Recognise two PPU update readers. Return 2 for an inline pointer,
-    or 'records' for address/data records ending with $FE or $FF."""
+    """Recognise PPU update readers. Return 2 for an inline pointer,
+    'records' for address/data records ending with $FE or $FF, or 'neg'
+    for a parameter byte and data ending with a byte >= $80."""
     if t not in code: return None
 
     def reader(start):
         if code.get(start) != (1, "PLA", "imp", None): return None
         seq = _ops(code, start, 62)
-        if len(seq) < 33 or seq[1][:2] != ("STA", "zp"): return None
+        if len(seq) < 28 or seq[1][:2] != ("STA", "zp"): return None
         p = seq[1][2]
         if p == 255 or seq[2:5] != ["PLA", ("STA", "zp", p + 1), ("LDY", "imm", 1)]:
             return None
         load = ("LDA", "izy", p)
+        # Y=1 reads a parameter, then a loop hands each byte to a helper up
+        # to one with bit 7 set; the stacked PC moves past it (Dirty Harry
+        # $F8CC palette strings). Nothing before the loop may branch or
+        # touch the stack or the saved PC.
+        i = next((i for i in range(6, 16) if seq[i] == ("LDY", "imm", 2)), None)
+        escapes = lambda x: (x if isinstance(x, str) else x[0]) in ("PHA", "PLA", "PHP", "PLP", "RTS", "RTI", "TXS", "JMP") \
+            or isinstance(x, tuple) and (x[1] == "rel" or x[0] in ("STA", "STX", "STY") and x[2] in (p, p + 1))
+        if seq[5] == load and i and seq[i + 1:i + 3] == [load, ("BMI", "rel", 6)] \
+                and seq[i + 3][:2] == ("JSR", "abs") and not any(map(escapes, seq[6:i])) \
+                and seq[i + 4:i + 16] == ["INY", ("BNE", "rel", 0xF6), "TYA", "CLC", ("ADC", "zp", p), "TAY",
+                                          ("LDA", "zp", p + 1), ("ADC", "imm", 0), "PHA", "TYA", "PHA", "RTS"]:
+            return "neg"
         if seq[5] == load:
             # The data is elsewhere. Both bytes of the pointer are
             # read, and the stacked PC is advanced by exactly two.
@@ -412,7 +444,7 @@ def _ppu_args(code, t):
     return reader(t)
 
 
-def _ppu_end(mem, site):
+def _ppu_end(mem, site, kind="records"):
     # Y starts at 1 relative to the stacked PC (site+2). Do not
     # speculate across a switchable slot or an 8-bit index wrap.
     header = 2
@@ -420,7 +452,9 @@ def _ppu_end(mem, site):
         a = site + 2 + y
         if (site & 0xFFFF) + 3 + y > 0xFFFF or mem.slot(site & 0xFFFF) != mem.slot((a + 1) & 0xFFFF):
             return None
-        if header:
+        if kind == "neg":
+            if y >= 2 and mem.rd(a) & 0x80: return a + 1
+        elif header:
             header -= 1
         elif mem.rd(a) == 0xFE:
             header = 2
@@ -471,6 +505,7 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
     P = Program()
     P.mem = mem
     P.xbank, P.dbank = {}, {}
+    P.mmctrl, P.m1ctrl = set(), set()
     P.ramcode = {}      # NES RAM address -> the ROM code copied there
     pair_hints = {}
 
@@ -530,13 +565,18 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
         for a in range(0xC000 if uxrom else 0x8000, 0x10000):
             if rd(a) == 0x78 and rd((a + 1) & 0xFFFF) == 0xD8:  # SEI; CLD
                 P.vectors["RESET"] = a; break
+    P.nmi_ram = None
     if P.vectors["NMI"] == 0 or not inrom(P.vectors["NMI"]):
+        if 0 < P.vectors["NMI"] < 0x2000:
+            # a RAM trampoline (The Untouchables: JMP ($0082) at $0108): the
+            # NMI calls it through dyn_call, the interpreter runs it
+            P.nmi_ram = P.vectors["NMI"]
         # find RTI-terminated routines that look like an NMI handler
         P.vectors["NMI"] = P.vectors["RESET"]  # fallback: same as RESET
 
     P.engines, P.tables = set(), {}
     P.inline, P.inline_fixed, P.inline_cont = set(), {}, {}
-    P.inline_records = set()
+    P.inline_records = {}
     streams = {}
     word_readers = set()
     pair_readers = {}
@@ -546,7 +586,7 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
         target = mem.at(site, rw(site + 1))
         if target in word_readers: return canon(site + 5)
         if target in pair_readers: return canon(site + 6)
-        if target in P.inline_records: return _ppu_end(mem, site)
+        if target in P.inline_records: return _ppu_end(mem, site, P.inline_records[target])
         n = P.inline_fixed.get(target)
         if n is not None: return canon(site + 3 + n)
         end, operands = streams.get(target, (0, ()))
@@ -779,7 +819,8 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
                     load = code.get(a - 2)
                     selected = None
                     if load and m in ("STA", "STX", "STY") and load[1:3] == ("LD" + m[-1], "imm"):
-                        selected = load[3] & (mem.nbanks - 1)
+                        v = (load[3] | 1) & rd(mem.at(a, arg)) if mem.d0rom else load[3]
+                        selected = v & (mem.nbanks - 1)
                     P.resume[a] = []
                     for bank in range(mem.nbanks):
                         t = mem.banked((a + n) & 0xFFFF, bank)
@@ -1064,12 +1105,12 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
                 reader = _mmc3_pair_reader(code, t, helpers)
                 if reader: pair_readers[t] = reader
         inline_fixed = dict(P.inline_fixed)
-        records = set(P.inline_records)
+        records = dict(P.inline_records)
         for t in calls:
             if t not in engines and t not in inline and t not in inline_fixed:
                 n = _ppu_args(code, t)
-                if n == "records":
-                    records.add(t)
+                if n in ("records", "neg"):
+                    records[t] = n
                     continue
                 n = n or inline_skip(code, t)
                 if n: inline_fixed[t] = n
@@ -1932,8 +1973,11 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
     xbank, dbank, memo, active, ncontexts = {}, {}, {}, set(), {}
     nsl = mem.nslots
     P.mode1 = set()         # MMC3 $8000 writes selecting PRG mode 1
+    P.mode1_unknown = set() # MMC3 mode writes whose value is not statically known
+    P.mmctrl = set()        # MMC3 $8000 writes can change the PRG mapping
     P.izy_bank = {}
     P.m1mode = set()        # MMC1 control writes selecting a PRG mode other than 3
+    P.m1ctrl = set()        # completed MMC1 control-register writes
 
     def proj(bk, sl):
         """banks that may be in slot sl, or None"""
@@ -2104,7 +2148,9 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
                 if mem.mmc3:
                     reg = arg & 0xE001
                     if reg == 0x8000:
-                        if v is not None and v & 0x40: P.mode1.add(a)
+                        P.mmctrl.add(a)
+                        if v is None: P.mode1_unknown.add(a)
+                        elif v & 0x40: P.mode1.add(a)
                         s = setm(s, "sel", v)
                     elif reg == 0x8001:
                         sel = getm(s, "sel")
@@ -2126,14 +2172,16 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
                         reg = (arg >> 13) & 3
                         if reg == 3:
                             s = (A, X, Y, setb(None, 0, None if bits is None else bits & (nb - 1)), ms)
-                        elif reg == 0 and bits is not None and bits & 0x0C != 0x0C:
-                            P.m1mode.add(a)
+                        elif reg == 0:
+                            P.m1ctrl.add(a)
+                            if bits is None or bits & 0x0C != 0x0C:
+                                P.m1mode.add(a)
                         bits, cnt = 0, 0
                     s = setm(s, "sr", (bits, cnt))
                 else:
                     if v is not None:
                         ra = rom_addr(a, mode, arg, s)
-                        if ra is not None: v &= rd(ra)
+                        if ra is not None: v = (v | mem.d0rom) & rd(ra)
                     s = (A, X, Y, setb(None, 0, None if v is None else v & (nb - 1)), ms)
             else:
                 r = ram_addr(mode, arg, s)
@@ -2204,8 +2252,69 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
     sys.setrecursionlimit(max(sys.getrecursionlimit(), 20000))
     for v in P.roots:
         if v in code: routine(v, (None, None, None, None, frozenset()))
+    P.mode1_unknown = {a for a in P.mode1_unknown if not _countdown_store(code, a)}
     P.dbank_new = dbank
     return xbank
+
+
+_WRITES = {"X": {"LDX", "TAX", "TSX", "INX", "DEX"}, "Y": {"LDY", "TAY", "INY", "DEY"}}
+
+
+def _empties_stack(code, a):
+    """TXS at a with X = $FF from a straight run back to an LDX #imm: LDX #$FF /
+    TXS, or LDX #0 / STX $2000 / STX $2001 / DEX / TXS (Alfred Chicken $C5C7)."""
+    run, b = [], a
+    for _ in range(8):
+        pre = [p for p in code if p + code[p][0] == b]
+        if len(pre) != 1: return False
+        b = pre[0]; n, m, mode, arg = code[b]
+        if (m, mode) == ("LDX", "imm"):
+            x = arg
+            for m in reversed(run): x = (x + (m == "INX") - (m == "DEX")) & 0xFF
+            return x == 0xFF
+        if m in _WRITES["X"] - {"INX", "DEX"} or mode == "rel" or m in ("JSR", "JMP", "RTS", "RTI", "BRK"): return False
+        run.append(m)
+    return False
+
+
+def _countdown_store(code, a):
+    """STX/STY at a in LDr #k (k < $40) / [up to 3 others] / t: ... / DEr /
+    BPL t: the register only holds k..0, so the MMC3 PRG mode bit stays clear
+    (Dragon Spirit $CEB8: LDX #5 / STX $8000 / ... / DEX / BPL)."""
+    r = {"STX": "X", "STY": "Y"}.get(code[a][1])
+    if r is None: return False
+    b, k = a, 0
+    while k < 12 and b in code and code[b][1] != "BPL":
+        b += code[b][0]; k += 1
+    if b not in code or code[b][1] != "BPL": return False
+    t = branch_target(b, code[b][3])
+    if not t <= a: return False
+    ld = t
+    for _ in range(4):
+        pre = [p for p in code if p + code[p][0] == ld]
+        if len(pre) != 1: return False
+        ld = pre[0]
+        n, m, mode, arg = code[ld]
+        if (m, mode) == ("LD" + r, "imm"): break
+        if m in _WRITES[r] or mode == "rel" or m in ("JSR", "JMP", "RTS", "RTI", "BRK"): return False
+    else: return False
+    if code[ld][3] >= 0x40: return False
+    c, last = t, None
+    while c != b:
+        if c not in code: return False
+        m = code[c][1]
+        if m in ("JSR", "JMP", "RTS", "RTI", "BRK") or (m in _WRITES[r] and c + code[c][0] != b): return False
+        last, c = m, c + code[c][0]
+    if last != "DE" + r: return False
+
+    def into(p):
+        n, m, mode, arg = code[p]
+        if mode == "rel": v = branch_target(p, arg)
+        elif m in ("JMP", "JSR") and mode == "abs": v = arg
+        else: return False
+        return ld & 0xFFFF < v & 0xFFFF <= b & 0xFFFF
+    # only the LDr falls into the loop from outside it
+    return not any(not ld <= p <= b and into(p) for p in code)
 
 
 TBL_READS = {"LDA", "LDX", "LDY", "CMP", "CPX", "CPY", "ADC", "SBC", "AND", "ORA", "EOR", "BIT"}
@@ -2364,7 +2473,8 @@ def _stack_depth(P):
     marked = any(pushed_before(code, site) >= 2 for site in P.tables)
     P.stack_switch_code = set()
     yielders = getattr(P, "yielders", set())
-    tsx = any(c[1] == "TSX" for c in code.values())
+    # TXS that only empties the stack (LDX #$FF / TXS) switches to nothing
+    tsx = any(c[1] == "TSX" or c[1] == "TXS" and not _empties_stack(code, a) for a, c in code.items())
     sw_seen = set()
     # z = (Z flag, Z saved by the last PHP), each 1 / 0 / None (unknown):
     # LDA #0 / PHP / JSR / PLP / BNE takes the branch on one path into the
@@ -2431,7 +2541,7 @@ def _stack_depth(P):
             if m == "RTS" and d < 0 and d % 2 == 0: P.neg_rts.add(a)
             # where the depth changes the translation: returns, TXS, pulls of
             # the return address
-            if other and (m in ("RTS", "RTI", "TXS") or m in ("PLA", "PLP") and min(depth[a], d) <= 0):
+            if other and (m == "RTS" or m in ("PLA", "PLP") and min(depth[a], d) <= 0):
                 # The same pair can discard either a dispatcher mark or
                 # a normal JSR frame. drop_frame distinguishes them at run time.
                 if m == "RTS" and marked and {depth[a], d} == {0, 2} and not tsx and mem.ux:
@@ -2455,8 +2565,8 @@ def _stack_depth(P):
                     # LDX #$FF / TXS only empties the stack (the RESET
                     # prologue): the same stack, not a task switch, so the
                     # code after it keeps plain Z80 return frames
-                    if code.get(a - 2) != (2, "LDX", "imm", 0xFF):
-                        switched = tsx
+                    if not _empties_stack(code, a):
+                        switched = True
             elif m in ("TAX", "INX", "DEX", "LDX", "PLX"):
                 sx = None
             if m == "RTS" and switched:

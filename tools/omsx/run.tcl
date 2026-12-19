@@ -9,7 +9,22 @@
 #      e.g. lives or the level number, so scripted play gets further)
 set out $env(NES2MSX_OUT)
 set secs $env(NES2MSX_SECS)
+if {[info exists env(NES2MSX_PID_FILE)]} {
+    set f [open $env(NES2MSX_PID_FILE) w]
+    puts $f [pid]
+    close $f
+    exec renice -n 10 -p [pid]
+    after realtime 110 {exit}
+}
 set throttle off
+if {[info exists env(NES2MSX_SCREEN_TIMES)] && $env(NES2MSX_SCREEN_TIMES) ne ""} {
+    foreach t [split $env(NES2MSX_SCREEN_TIMES) ","] {
+        after time $t [list apply {{out t} {
+            set ::videosource GFX9000
+            after time 0.2 [list screenshot [file join $out "screen-${t}s.png"]]
+        }} $out $t]
+    }
+}
 if {[info exists env(NES2MSX_LEARN)]} {
     # Observe the lookup key before dj_miss restores the mapper. Leave
     # registers and PC untouched so the interpreter runs the real code.
@@ -95,7 +110,7 @@ if {[info exists env(NES2MSX_POKE)] && $env(NES2MSX_POKE) ne ""} {
     }
     after time 1 nes2msx_poke
 }
-if {[info exists env(NES2MSX_PLAY)] && $env(NES2MSX_PLAY) == 2} {
+if {[info exists env(NES2MSX_PLAY)] && $env(NES2MSX_PLAY) ne "" && $env(NES2MSX_PLAY) == 2} {
     for {set t 8.0} {$t <= 40} {set t [expr {$t + 4}]} {
         after time $t { keymatrixdown 7 0x80 }
         after time [expr {$t + 0.3}] { keymatrixup 7 0x80 }
@@ -131,7 +146,7 @@ if {[info exists env(NES2MSX_PLAY)] && $env(NES2MSX_PLAY) == 2} {
         after time 1 nes2msx_unpause
     }
     after time 46 nes2msx_unpause
-} elseif {[info exists env(NES2MSX_PLAY)] && $env(NES2MSX_PLAY)} {
+} elseif {[info exists env(NES2MSX_PLAY)] && $env(NES2MSX_PLAY) ne "" && $env(NES2MSX_PLAY)} {
     foreach t {8.0 9.5} {
         after time $t { keymatrixdown 7 0x80 }
         after time [expr {$t + 0.3}] { keymatrixup 7 0x80 }

@@ -5,14 +5,25 @@
 
 ; HL = NES address $8000-$FFFF -> L = byte. Preserves AF, BC, DE.
 if MMC3
-; MMC3: 8K banks R6 at $8000, R7 at $A000 (segment DSEG_PRG0 + bank / 2,
-; upper half of the window if the bank is odd), the last 16K fixed.
+; MMC3 mode 0 maps R6 at $8000 and R7 at $A000. Mode 1 maps R6 at
+; $C000, R7 at $A000, and fixes the outer 8K banks.
 rom_rd:
         ex af, af'
         bit 6, h
+        jr z, rr_low
+        bit 5, h
         jr nz, rr_fix
+        ld a, (mm_sel)
+        bit 6, a
+        jr nz, rr_r6          ; PRG mode 1 maps R6 at $C000
+        jr rr_fix
+rr_low:
         bit 5, h
         jr nz, rr_s1
+        ld a, (mm_sel)
+        bit 6, a
+        jr nz, rr_fixlo       ; PRG mode 1 fixes $8000 to bank N-2
+rr_r6:
         ld a, h
         and $1F
 rr_h0:  or $80                  ; operand: window half of R6's bank
@@ -24,6 +35,13 @@ rr_s1:  ld a, h
 rr_h1:  or $A0                  ; R7
         ld h, a
 rr_g1:  ld a, DSEG_PRG0
+        jr rr_cur
+rr_fixlo:
+        ld a, h
+        and $1F
+        or $80
+        ld h, a
+        ld a, DSEG_PRG1
         jr rr_cur
 rr_fix: ld a, h
         and $3F
@@ -138,8 +156,22 @@ ax_same: pop hl
 endif
 if UXROM + MMC1 + PRG32
         ld a, l
+if GXROM
+        rrca
+        rrca
+        rrca
+        rrca
+endif
+if NINA
+        rrca
+        rrca
+        rrca
+endif
         and PRG_MASK
         ld (nes_bank), a
+if MMC1
+        call m1_map
+else
 if PRG32
         add a, a
 endif
@@ -151,6 +183,7 @@ if PRG32
         ld (rr_hi + 1), a
         ld (rr1_cp + 1), a
         ld (rr1_ld + 1), a
+endif
 endif
 endif
         pop af
@@ -218,9 +251,9 @@ m1_wr:
         and 3
         jr z, m1_ctrl
         dec a
-        jr z, m1_chr0
+        jp z, m1_chr0
         dec a
-        jr z, m1_chr1
+        jp z, m1_chr1
         call mapper_w           ; $E000: PRG bank
 m1_rst: xor a
         ld (m1_cnt), a
@@ -242,9 +275,10 @@ if MMC1_CHR
         ld a, 1
         ld (chr_remap), a
 m1_ctrl_mode:
+endif
         ld a, l
         ld (m1_control), a
-endif
+        call m1_map
         ld a, l
         and 3
         cp 2
@@ -256,7 +290,45 @@ endif
         ld (hl), a
         ld a, 1
         ld (mir_dirty), a
-        jr m1_rst
+        jp m1_rst
+
+; Update the two 16K read windows for the MMC1 PRG mode and bank register.
+m1_map:
+        ld a, (m1_control)
+        and $0C
+        cp $08
+        jr z, m1_map_2
+        cp $0C
+        jr z, m1_map_3
+        ld a, (nes_bank)
+        and $FE
+        add a, DSEG_PRG0
+        ld (rr_lo + 1), a
+        ld (rr0_cp + 1), a
+        ld (prg_lo), a
+        inc a
+        jr m1_map_hi
+m1_map_2:
+        ld a, DSEG_PRG0
+        ld (rr_lo + 1), a
+        ld (rr0_cp + 1), a
+        ld (prg_lo), a
+        ld a, (nes_bank)
+        add a, DSEG_PRG0
+        jr m1_map_hi
+m1_map_3:
+        ld a, (nes_bank)
+        add a, DSEG_PRG0
+        ld (rr_lo + 1), a
+        ld (rr0_cp + 1), a
+        ld (prg_lo), a
+        ld a, DSEG_PRG1
+m1_map_hi:
+        ld (rr_hi + 1), a
+        ld (rr1_cp + 1), a
+        ld (rr1_ld + 1), a
+        ret
+
 ; CHR bank 0: on SOROM / SXROM also the PRG RAM bank
 m1_chr0:
 if MMC1_CHR
@@ -275,7 +347,7 @@ endif
         and WRAM_MASK
         call wram_bank
 endif
-        jr m1_rst
+        jp m1_rst
 
 m1_chr1:
 if MMC1_CHR
@@ -284,7 +356,7 @@ if MMC1_CHR
         ld a, 1
         ld (chr_remap), a
 endif
-        jr m1_rst
+        jp m1_rst
 
 m1_control: db $0C              ; MMC1 power-on default: mode 3, 8K CHR
 m1_chr_r0:  db 0

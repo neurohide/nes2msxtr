@@ -88,6 +88,8 @@ boot_copy:
         out (MAP_P2), a
 
         ld sp, STACK_TOP
+        ld hl, rts_empty        ; what a RET on the empty stack pops
+        ld (STACK_TOP), hl
         im 1
         ld bc, 0                ; X = 0, B = 0 invariant
         ld de, 0
@@ -792,6 +794,14 @@ df_z80: pop hl                  ; our own return address
         cp xret & $FF
         jr nz, df_done
         pop hl                  ; cross-bank frame: drop its return address
+        ld a, l
+        cp js_far & $FF
+        jr nz, df_below
+        ld a, h
+        cp js_far >> 8
+        jr nz, df_below
+        pop hl                  ; an interpreted JSR's (T2 $CB0B): its saved IY too
+df_below:
         pop hl                  ; look at the frame below
         push hl
         ld a, h
@@ -869,6 +879,11 @@ nmi_late:
         ld a, 1
         ld (poll_seen), a
         pop af
+        exx                     ; the shadow set, as in isr
+        push bc
+        push de
+        push hl
+        exx
         push hl                 ; bad_addr, as in isr
         ld hl, (bad_addr)
         ex (sp), hl
@@ -962,14 +977,61 @@ dyn_call:
 ; HL = NES address -> A = code bank, HL = Z80 address. The lookup table
 ; (dyn.asm, in segment DSEG_DYN) groups entries by the low byte of the NES
 ; address and dyn_bkt holds where each group starts. An entry is the high
-; byte, the switchable bank it was traced in (0 outside $8000-$BFFF; MMC3:
-; the 8K bank of the slot the address is in), the
+; byte, the switchable bank it was traced in (0 outside the mapped PRG slot;
+; MMC3: the 8K bank of the active slot), the
 ; Z80 address and the code bank. Preserves BC, DE. Interrupts off.
 dyn_find:
         push bc
         push de
         ld (dj_key), hl
         ld e, 0                 ; E = bank key
+if MMC1
+        ld a, h
+        cp $80
+        jr c, df_m1_nonprg
+        ld a, (m1_control)
+        and $0C
+        cp $0C
+        jr z, df_m1_mode3
+        cp $08
+        jr z, df_m1_mode2
+        ld a, (nes_bank)        ; modes 0/1 map an even 32K pair
+        and $FE
+        bit 6, h
+        jr z, df_m1_pair
+        inc a
+df_m1_pair:
+        ld e, a
+        jr df_fixed
+df_m1_mode2:
+        bit 6, h
+        jr z, df_m1_fixedlo
+        ld a, (nes_bank)
+        inc a                   ; keep bank 0 distinct from fixed code
+        ld e, a
+        jr df_fixed
+df_m1_fixedlo:
+        ld e, $FF               ; $8000-$BFFF is fixed to bank 0
+        jr df_fixed
+df_m1_mode3:
+        jr df_m1_nonprg
+df_m1_nonprg:
+endif
+if MMC3
+        ld a, h
+        cp $80
+        jr c, df_m3_mode0
+        ld a, (mm_sel)
+        bit 6, a
+        jr z, df_m3_mode0
+        ld a, h
+        and $E0
+        cp $80
+        jr z, df_m3_fixedlo
+        cp $C0
+        jr z, df_m3_r6
+df_m3_mode0:
+endif
         ld a, h
 if PRG32
         and $80
@@ -986,6 +1048,16 @@ if MMC3
 df_s0:
 endif
         ld e, a
+if MMC3
+        jr df_fixed
+df_m3_fixedlo:
+        ld e, $FF               ; avoid matching code traced in bank 0
+        jr df_fixed
+df_m3_r6:
+        ld a, (nes_bank)
+        inc a                   ; avoid matching fixed code at $C000
+        ld e, a
+endif
 df_fixed:
         ld d, h                 ; D = high byte
         ld a, (win_seg)
@@ -1092,7 +1164,7 @@ rts_jump:
 rts_eng:
         ex af, af'
         call eng_find           ; Z: HL = the mark (cleared)
-        jr nz, re_plain
+        jp nz, re_plain
         push de
         ex de, hl
         ld hl, 2
@@ -1100,7 +1172,104 @@ rts_eng:
         ex de, hl               ; DE = Z80 SP at this RTS
         call eng_chk
         pop de
-        jr nz, re_plain
+        jp nz, re_plain
+        ex af, af'
+        jp rts_sw
+
+; rts_sw inside an interrupt handler. An RTS that reads above the handler's
+; interrupt frame returns from the routine the interrupt stopped: the handler
+; dropped its frame (TSX / ADC #k / TXS, Dragon Spirit $CE80) to leave a
+; wait-for-NMI loop. End the interrupt as RTI would, with the handler's A, X,
+; Y and flags put in the isr frame, and run the RTS there.
+rs_inint:
+        ld a, (s6_ptr)
+        sub 2                   ; the RTS reads s6+1 and s6+2
+        ld hl, ir_s6
+        cp (hl)
+        jp c, rs_main           ; within the handler's own stack
+        ex af, af'
+        push af
+        push bc
+        push de
+        ld hl, (isr_sp)         ; isr frame: +10 DE, +12 BC, +14 AF, +24 PC
+        ld bc, 10
+        add hl, bc
+        pop bc
+        ld (hl), c
+        inc hl
+        ld (hl), b
+        inc hl
+        pop bc
+        ld (hl), c
+        inc hl
+        ld (hl), b
+        inc hl
+        pop bc
+        ld (hl), c
+        inc hl
+        ld (hl), b
+        ld bc, 9                ; over bad_addr and the shadow set
+        add hl, bc
+        ld bc, rs_resume
+        ld (hl), c
+        inc hl
+        ld (hl), b
+        ld sp, (ir_sp)
+        jp ir_ret
+; In_nmi is clear now: the normal return. The interrupt may have hit the
+; interpreter or the runtime with words of their own above the JSR frame:
+; drop up to 3 of them when the frame under them is the one this RTS uses.
+rs_resume:
+        ex af, af'
+        di
+        push de
+        ld hl, (s6_ptr)
+        inc l
+        ld e, (hl)
+        inc l
+        ld d, (hl)
+        ld (fc_tgt), de         ; peek: rts_sw pulls it
+        ld hl, (bstk)
+        ld (rr_bs), hl
+        ld a, (cur_bank)
+        ld (rr_cb), a
+        ld a, 4
+        ld (rr_n), a
+        ld hl, 2
+        add hl, sp
+rr_loop:
+        push hl
+        call rs_test
+        pop hl
+        jr z, rr_hit
+        ld a, (hl)
+        inc hl
+        cp xret & $FF
+        jr nz, rr_next
+        ld a, (hl)
+        cp xret >> 8
+        jr nz, rr_next
+        push hl                 ; a dropped [xret] takes its bank entry along
+        ld hl, (bstk)           ; (Dirty Harry yield: task frames above the
+        ld a, (hl)              ; scheduler's far call) and the frames under
+        inc hl                  ; it run in that bank
+        ld (bstk), hl
+        call set_bank
+        pop hl
+rr_next:
+        inc hl
+        ld a, (rr_n)
+        dec a
+        ld (rr_n), a
+        jr nz, rr_loop
+        ld hl, (rr_bs)          ; no such frame: rts_sw jumps instead
+        ld (bstk), hl
+        ld a, (rr_cb)
+        call set_bank
+        ld hl, 2
+        add hl, sp
+rr_hit: pop de
+        ld sp, hl
         ex af, af'
         jp rts_sw
 
@@ -1159,6 +1328,10 @@ re_plain:
 rts_sw:
         ex af, af'
         di
+        ld a, (in_nmi)
+        or a
+        jp nz, rs_inint
+rs_main:
         push de
         ld hl, (s6_ptr)
         inc l
@@ -1169,9 +1342,41 @@ rts_sw:
         ld (fc_tgt), de         ; 6502 return address - 1
         ld hl, 2
         add hl, sp
+        call rs_test
+rs_go:  pop de
+        jr nz, rs_far
+        ex af, af'
+        ei
+        ret
+rs_far: ld hl, (fc_tgt)
+        inc hl
+        ex af, af'
+        jp dyn_jump
+
+; A translated RTS ran with no Z80 frame left (its routine was entered by a
+; jump: a bank-switch continuation, dyn_jump): return like the 6502, to the
+; address that RTS just pulled from page 1. Its RET popped this address from
+; STACK_TOP; put it back. 6502 A/F are live.
+rts_empty:
+        dec sp
+        dec sp
+        di
+        push de
+        ld hl, (s6_ptr)
+        ld d, (hl)
+        dec l
+        ld e, (hl)
+        ex de, hl
+        inc hl
+        pop de
+        jp dyn_jump
+
+; HL -> a Z80 frame. Z when it is the one a translated JSR (or js_ret) pushed
+; with return address (fc_tgt). AF, DE, HL clobbered.
+rs_test:
         ld e, (hl)
         inc hl
-        ld d, (hl)              ; DE = top Z80 frame
+        ld d, (hl)              ; DE = the Z80 frame
         ld a, e
         cp xret & $FF
         jr nz, rs_near
@@ -1182,6 +1387,8 @@ rts_sw:
         ld e, (hl)              ; the caller's bank, on the bank stack
         inc hl
         ld d, (hl)
+        call rs_interp
+        ret z
         ld a, (cur_bank)
         push af
         ld hl, (bstk)
@@ -1193,18 +1400,58 @@ rts_sw:
         ld a, h
         call set_bank
         pop af
-        jr rs_go
-rs_near:
-        call rs_match
-rs_go:  pop de
-        jr nz, rs_far
-        ex af, af'
-        ei
         ret
-rs_far: ld hl, (fc_tgt)
+rs_near:
+        call rs_interp
+        ret z
+        jp rs_match
+
+; DE = top Z80 return address, HL points after it. Z when js_far's (under
+; xret) saved IY matches the NES return address, so the native interpreter
+; frames can run. A callee that skipped inline bytes after its JSR
+; (Terminator 2 JSR $D3C0) returns up to 3 bytes later: the frame's IY is
+; moved there, as x_rts does for js_ret. js_ret frames are not matched: going
+; back into the interpreter there left Cowboy Kid, Galaga, Star Wars and
+; others black; rts_sw jumps to the translated code instead.
+rs_interp:
+        push de
+        push hl
+        ld a, e
+        cp js_far & $FF
+        jr nz, ri_no
+        ld a, d
+        cp js_far >> 8
+        jr nz, ri_no
+ri_iy:  inc hl
+        ld e, (hl)
         inc hl
-        ex af, af'
-        jp dyn_jump
+        ld d, (hl)
+        push hl
+        ld hl, (fc_tgt)
+        inc hl
+        or a
+        sbc hl, de              ; NES return - IY: 0..3
+        ld a, h
+        or a
+        jr nz, ri_x
+        ld a, l
+        cp 4
+        jr nc, ri_x
+        add a, e
+        ld e, a
+        ld a, d
+        adc a, 0
+        pop hl
+        ld (hl), a
+        dec hl
+        ld (hl), e
+        xor a
+        jr ri_out
+ri_x:   pop hl
+ri_no:  or 1
+ri_out: pop hl
+        pop de
+        ret
 
 ; DE = Z80 return address in the mapped code bank -> Z when it follows a
 ; translated JSR that pushed (fc_tgt): ld (hl),lo / inc l / ld (hl),hi /
@@ -1320,6 +1567,10 @@ brk_mark:
 ; RTI (the NMI's) returns through the Z80 stack.
 rti_rt:
         push af
+        ld hl, (ir_sp)          ; 0: no handler running, RTI used as a jump
+        ld a, h
+        or l
+        jr z, rti_jmp
         ld a, (brk_n)
         or a
         jr z, rti_ret
@@ -1329,6 +1580,7 @@ rti_rt:
         jr nz, rti_ret
         ld hl, brk_n
         dec (hl)
+rti_jmp:
         pop af
         call plp_rt             ; P (flags, A kept)
         push af
@@ -1460,6 +1712,21 @@ if WRAM
         cp $60
         jr nc, mw_wram
 endif
+if NINA
+        ld a, h
+        cp $41
+        jr c, mw_io_standard
+        cp $60
+        jr nc, mw_io_standard
+        bit 0, a
+        jr z, mw_io_standard
+        ld a, (wr_val)
+        ld l, a
+        call mapper_w
+        pop af
+        ret
+mw_io_standard:
+endif
         call io_wr_handler
         pop af
         push hl
@@ -1542,6 +1809,11 @@ io_r_open:
 ; ---------------------------------------------------------------------------
 ; Interrupt handler (IM 1, via $0038 in every code bank).
 isr:
+        exx                     ; the shadow set: the interrupted code may be
+        push bc                 ; between EXX pairs (x_jsr keeps the JSR target
+        push de                 ; in HL', Terminator 2 $ECAB), and the NMI's
+        push hl                 ; interpreter uses it
+        exx
         push hl                 ; bad_addr under the frame: an NMI that misses in
         ld hl, (bad_addr)       ; dyn_find overwrites it, and the interrupted code
         ex (sp), hl             ; may be between its own miss and interp_entry /
@@ -1673,6 +1945,11 @@ isr_same:
         ex (sp), hl             ; restore bad_addr (see isr)
         ld (bad_addr), hl
         pop hl
+        exx
+        pop hl
+        pop de
+        pop bc
+        exx
         ei
         ret
 
@@ -1723,6 +2000,10 @@ int_run:
         ld (p_id), a
         ld hl, (ir_sp)          ; rti_go restores these (see there)
         push hl
+        ld a, (ir_s6)
+        push af
+        ld a, (s6_ptr)          ; the interrupt frame is just above this
+        ld (ir_s6), a
         ld hl, (bstk)
         push hl
         ld a, (cur_bank)
@@ -1775,6 +2056,8 @@ endif
         call set_bank
         pop hl
         ld (bstk), hl
+        pop af
+        ld (ir_s6), a
         pop hl
         ld (ir_sp), hl
         pop af
@@ -1782,6 +2065,10 @@ endif
         ret
 isr_sp: dw 0                    ; SP in the vblank isr after its pushes
 ir_sp:  dw 0                    ; SP at ir_call (rti_go returns through it)
+ir_s6:  db 0                    ; s6_ptr below the running handler's interrupt frame
+rr_n:   db 0                    ; rs_resume: Z80 frames left to test
+rr_cb:  db 0                    ; rs_resume: bank and bank stack to restore
+rr_bs:  dw 0                    ; when no frame matches
 
 
 ; Split-screen line interrupt: switch to the below-split scroll.
