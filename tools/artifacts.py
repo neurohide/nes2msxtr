@@ -91,12 +91,14 @@ def write_tables(P, T, bank_of, interp, jit, multi, plan, w, c):
     irq = P.vectors["IRQ"] if c.mmc3 and P.vectors["IRQ"] in bank_of else None
     for name, v in (("call_nmi", plan.nmi), ("call_irq", irq)):
         if v is None: t += [f"{name}:", "        ret"]
-        elif name == "call_nmi" and P.nmi_ram is not None and interp:
-            t += [f"{name}:", f"        ld hl,${P.nmi_ram:04X}", "        jp dyn_call"]
         elif c.full:
+            # 32K PRG switching: the vector of the bank mapped now (a RAM one too:
+            # Trolls on Treasure Island crashed calling $07FD directly)
             t += [f"{name}:", "        ld hl,$FFFB", "        call rom_rd", "        ld b,l",
                   "        ld hl,$FFFA", "        call rom_rd", "        ld h,b", "        ld b,0",
                   "        jp dyn_call"]
+        elif name == "call_nmi" and P.nmi_ram is not None and interp:
+            t += [f"{name}:", f"        ld hl,${P.nmi_ram:04X}", "        jp dyn_call"]
         elif multi:
             # a cross-bank call; keeps the interrupted A/F/DE for the handler
             t += [f"{name}:", "        ex af,af'", f"        ld a,{bank_of[v]}", f"        ld hl,{lbl(v)}",

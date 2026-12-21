@@ -10,7 +10,7 @@ def zsize(ins):
     ops = ops.replace(" ", "")
     if m in ("call", "jp"): return 1 if ops == "(hl)" else 3
     if m in ("ret", "ccf", "scf", "ex", "push", "pop", "inc", "dec", "di", "ei", "halt", "nop"): return 1
-    if m in ("sla", "srl", "rl", "rr", "bit", "set", "res"): return 2
+    if m in ("sla", "srl", "rl", "rr", "bit", "set", "res", "jr"): return 2
     if m in ("add", "adc", "sub", "sbc", "and", "or", "xor", "cp"):
         if ops in ("hl,bc", "hl,de", "hl,hl"): return 1
         last = ops.split(",")[-1]

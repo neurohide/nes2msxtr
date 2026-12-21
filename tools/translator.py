@@ -72,6 +72,11 @@ def flag_liveness(P):
     return nz_dead, c_dead, nz_live, succ
 
 
+def inline_skip(P, a):
+    """Inline bytes the routine called at JSR site a skips (0: none)."""
+    return P.inline_cont[a] - nestrace.nxt(a, 3) if a in P.inline_cont else 0
+
+
 class Translator:
     def __init__(self, P, multibank, wram=False, interp=True, force_faithful=False):
         self.interp = interp
@@ -98,7 +103,10 @@ class Translator:
         # addresses in the page-1 stack, not just on the Z80 stack. So does
         # a TXS inside a routine; the reset's LDX #$FF / TXS (depth 0) does
         # not (Blue Shadow stayed black in faithful mode)
-        self.faithful = force_faithful or bool(P.inline_fixed or P.inline_records) or any(
+        # MMC1 PRG modes 0-2: the remapped code is untraced and interpreted,
+        # its dispatchers read JSR frames (Goal!: JSR $88A1 in bank 0).
+        # Not for MMC3 PRG mode 1: tried, Hammerin' Harry and Wurm crashed
+        self.faithful = force_faithful or bool(P.inline_fixed or P.inline_records or getattr(P, "m1mode", None)) or any(
             d[1] == "TSX" or d[1] == "TXS" and P.depth.get(a, 0) != 0 for a, d in P.code.items())
         # Pulls from JSR frames require real bytes even without TSX.
         # Return through the emulated PC at ambiguous or unbalanced RTS
@@ -703,10 +711,23 @@ class Translator:
                     self.warn.append(f"${a:04X}: JMP (${arg:04X}) through unmapped I/O")
             if a in self.P.ind_call:    # PHA/PHA/JMP (ptr): a call, its RTS pops the pushed bytes
                 return L + ["call dyn_call"] + ([] if self.faithful else ["ld hl,s6_ptr", "inc (hl)", "inc (hl)"]), True
+            if self.faithful and self.P.depth.get(a, 0) < 0 and self.P.depth.get(a, 0) % 2 == 0:
+                # the routine pulled its own return and leaves by JMP (ptr): the
+                # idiom "PLA PLA, skip inline bytes, JMP (ptr)" (T2 $CA46, Flying
+                # Warriors $F180). Same as RTS to that address: rts_sw finds the
+                # caller's frame and drops the ones above it.
+                return L + ["jp jmp_ret"], False
             return L + ["jp dyn_jump"], False
         elif m == "JSR":
             ret = (a + 2) & 0xFFFF
             t = self.mem.at(a, arg)
+            u = t
+            for _ in range(4):      # JSR to a JMP stub of a dispatcher (Flying Warriors $F00E -> $F118)
+                if u is None or u in self.P.engines or u in self.P.inline: break
+                c = self.P.code.get(u)
+                if c is None or c[1] != "JMP" or c[2] != "abs": break
+                u = self.mem.at(u, c[3])
+            if u is not None and (u in self.P.engines or u in self.P.inline): t = u
             if t is not None and (t in self.P.engines or t in self.P.inline):
                 if self.multi and not self.faithful and self.pushed_before(a) >= 2:
                     # the caller pushed the case's return address (PHA/PHA, then
@@ -723,6 +744,8 @@ class Translator:
             elif t is not None and t in self.P.code: L += [("CALL", t)]
             elif arg < 0x8000: L += [f"ld hl,{arg}", "call dyn_call"]          # RAM or I/O code
             else: L += [("CALL", t)] if t is not None else [f"ld hl,{arg}", "call dyn_call"]
+            if self.faithful and 1 <= inline_skip(self.P, a) <= 3:
+                L += ["jr $+2"]         # marks the return: the callee skips inline bytes (rs_match)
         elif m in ("RTS", "RTI"):
             L += self.ret_lines(a, m, self.rts_depth(a) if m == "RTS" else self.P.depth.get(a, 0))
             return L, False

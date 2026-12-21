@@ -33,6 +33,7 @@ def read_cartridge(rom):
     kind = nestrace.MAPPERS.get(mapper)
     if kind is None: sys.exit(f"mapper {mapper} not supported")
     if mapper == 144: mapper = 11     # Color Dreams; kind keeps the bus-conflict variant
+    if mapper == 71: mapper = 2       # Camerica: UNROM; shortcut: $8000-$BFFF writes still switch, model if a game breaks
     full = mapper in (7, 11, 66, 79)
     ux, mmc3 = mapper in (1, 2, 4, 7, 11, 66, 79), mapper == 4
     prg_n, chr_n = rom[4], rom[5]

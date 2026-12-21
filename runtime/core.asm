@@ -900,6 +900,9 @@ nmi_late:
         push af
         di
         ld (isr_sp), sp
+        ld a, (nmi_pend)        ; a vblank before the di may have run them:
+        or a                    ; dec from 0 would run 255 NMIs
+        jp z, isr_exit
 nl_l:   call isr_nmi
         ld hl, nmi_pend
         dec (hl)
@@ -1183,10 +1186,19 @@ rts_eng:
 ; Y and flags put in the isr frame, and run the RTS there.
 rs_inint:
         ld a, (s6_ptr)
+if FAITHFUL
+        ld hl, ir_s6
+        sub (hl)                ; S - ir_s6 mod 256: JSR frames can wrap S (Star Trek: ir_s6 $00)
+        cp 2                    ; the RTS reads s6+1 and s6+2
+        jp c, rs_main           ; within the handler's own stack
+        cp $E0
+        jp nc, rs_main          ; just below ir_s6 (S wrapped): the handler's own pushes
+else
         sub 2                   ; the RTS reads s6+1 and s6+2
         ld hl, ir_s6
         cp (hl)
         jp c, rs_main           ; within the handler's own stack
+endif
         ex af, af'
         push af
         push bc
@@ -1325,6 +1337,27 @@ re_plain:
 ; the address on that stack. When the top Z80 frame is the one a translated
 ; JSR pushed with that same return address (the routine was called after
 ; all), return through it, so it doesn't stay behind for a later RET.
+; JMP (ptr) of a routine that pulled its own return: HL = target. Push it as
+; the return address (S first, as x_jsr) and RTS to it. Keeps AF, DE.
+if FAITHFUL
+jmp_ret:
+        push af
+        push de
+        dec hl
+        ex de, hl
+        ld hl, (s6_ptr)
+        dec l
+        dec l
+        ld (s6_ptr), hl
+        inc l
+        ld (hl), e
+        inc l
+        ld (hl), d
+        pop de
+        pop af
+        jp rts_sw
+endif
+
 rts_sw:
         ex af, af'
         di
@@ -1343,6 +1376,82 @@ rs_main:
         ld hl, 2
         add hl, sp
         call rs_test
+        jr z, rs_go
+        ld hl, 2                ; no match. A cross-bank frame whose callee dropped
+        add hl, sp              ; its own return (PLA/PLA, Flying Warriors $B2D7)
+        ld e, (hl)              ; stays behind: when the frame below it matches,
+        inc hl                  ; unwind the stale one and return through that
+        ld d, (hl)
+        ld a, e
+        cp xret & $FF
+        jr nz, rs_go
+        ld a, d
+        cp xret >> 8
+        jr nz, rs_go
+        ld a, (cur_bank)
+        push af
+        ld hl, (bstk)
+        ld a, (hl)
+        call set_bank           ; the stale frame's caller bank
+        ld hl, 6                ; a js_far frame is [xret][js_far][IY]: 6 bytes
+        add hl, sp
+        ld a, (hl)
+        cp js_far & $FF
+        jr nz, rs_f4
+        inc hl
+        ld a, (hl)
+        cp js_far >> 8
+        jr nz, rs_f4
+        ld hl, 10               ; saved bank, DE, the 3 words: next frame
+        add hl, sp
+        ld a, (hl)              ; (a js_far frame below: rs_test would rewrite its IY)
+        cp js_far & $FF
+        jr nz, rs_try6
+        inc hl
+        ld a, (hl)
+        dec hl
+        cp js_far >> 8
+        jr z, rs_undo
+rs_try6:
+        call rs_test
+        jr nz, rs_undo
+        pop af
+        ld hl, (bstk)
+        inc hl
+        ld (bstk), hl
+        pop de
+        pop hl
+        pop hl
+        pop hl
+        ex af, af'
+        ei
+        ret
+rs_f4:  ld hl, 8                ; DE, saved bank, xret, return: next frame
+        add hl, sp
+        ld a, (hl)              ; a js_far frame: rs_test would rewrite its IY
+        cp js_far & $FF
+        jr nz, rs_try
+        inc hl
+        ld a, (hl)
+        dec hl
+        cp js_far >> 8
+        jr z, rs_undo
+rs_try: call rs_test
+        jr nz, rs_undo
+rs_drop: pop af
+        ld hl, (bstk)
+        inc hl
+        ld (bstk), hl
+        pop de
+        pop hl
+        pop hl
+        ex af, af'
+        ei
+        ret
+rs_undo:
+        pop af
+        call set_bank
+        or 1                    ; NZ: the original, no-match path
 rs_go:  pop de
         jr nz, rs_far
         ex af, af'
@@ -1455,15 +1564,28 @@ ri_out: pop hl
 
 ; DE = Z80 return address in the mapped code bank -> Z when it follows a
 ; translated JSR that pushed (fc_tgt): ld (hl),lo / inc l / ld (hl),hi /
-; [ld hl,nn] / call nn.
+; [ld hl,nn] / call nn. A JR $+2 at the return address marks a call to a
+; routine that skips inline bytes: it pulls up to 3 more (Adventures of Lolo:
+; JSR $D8DE from $807A returns to $807F). Clobbers DE, HL.
 rs_match:
         ex de, hl
+        ld a, (hl)
+        cp $18                  ; jr $+2
+        jr nz, rm_one
+        inc hl
+        ld a, (hl)
+        dec hl
+        or a
+        ld a, 4
+        jr z, rm_tol
+rm_one: ld a, 1
+rm_tol: push af                 ; A = 1 + the bytes it may skip
         dec hl
         dec hl
         dec hl
         ld a, (hl)
         cp $CD                  ; call nn
-        ret nz
+        jr nz, rm_no
         dec hl
         dec hl
         dec hl
@@ -1475,24 +1597,36 @@ rs_match:
         jr rm_hi
 rm_ldhl:
         dec hl
-rm_hi:  ld a, (fc_tgt + 1)
-        cp (hl)
-        ret nz
+rm_hi:  ld d, (hl)
         dec hl
         ld a, (hl)
         cp $36                  ; ld (hl),n
-        ret nz
+        jr nz, rm_no
         dec hl
         ld a, (hl)
         cp $2C                  ; inc l
-        ret nz
+        jr nz, rm_no
         dec hl
-        ld a, (fc_tgt)
-        cp (hl)
-        ret nz
+        ld e, (hl)              ; DE = the address the JSR pushed
         dec hl
         ld a, (hl)
         cp $36
+        jr nz, rm_no
+        ld hl, (fc_tgt)
+        or a
+        sbc hl, de              ; pulled - pushed
+        ld a, h
+        or a
+        jr nz, rm_no
+        pop af
+        ld h, a
+        ld a, l
+        cp h
+        sbc a, a                ; $FF when below the limit
+        inc a                   ; Z then
+        ret
+rm_no:  pop af
+        or 1                    ; NZ
         ret
 
 ; PHP: push N (D bit 7), V, B, I/D, Z (D = 0) and C as a 6502 status byte.
@@ -1849,6 +1983,13 @@ isr:
 if MMC3
         call irq_start          ; this frame's IRQ splits
 endif
+if CHR_ROM_SWITCHED
+        ld a, (chr_remap)       ; CHR banks switched since the last frame, also
+                                ; under an NMI that never returns (Trolls on
+                                ; Treasure Island: the font bank)
+        or a
+        call nz, chr_remap_do
+endif
         ld a, (in_nmi)
         or a
 if DEFER_DMA
@@ -1867,11 +2008,6 @@ if MMC3 + MMC1 + AXROM
         ld (mir_dirty), a
         call nt_refresh_all
 isr_mir:
-endif
-if CHR_ROM_SWITCHED
-        ld a, (chr_remap)       ; CHR banks switched since the last frame
-        or a
-        call nz, chr_remap_do
 endif
 if CHR_SHADOW
         ld a, (chr_any)         ; tiles written since the last frame
@@ -1917,6 +2053,12 @@ endif
         jr isr_apu
 if DEFER_DMA
 isr_busy:
+if FAITHFUL                     ; (FAITHFUL games, Airwolf (E), want it queued)
+else
+        ld a, (poll_seen)       ; the main loop waits at an idle point: drop
+        or a                    ; it, a lag frame. Queued, an NMI longer than
+        jr nz, isr_apu          ; a frame ran back to back and starved the
+endif                           ; main loop (Wolverine)
         ld hl, nmi_pend         ; this vblank's NMI runs after it (up to 2)
         ld a, (hl)
         cp 2
@@ -1960,8 +2102,40 @@ isr_nmi:
         jr z, isr_nonmi
         ld a, 1
         ld (in_nmi), a
+if MMC1
+        ld hl, (m1_sr)          ; the NMI lands anywhere, not only where the
+        push hl                 ; game waits for vblank: a serial MMC1 write it
+        ld hl, 0                ; interrupts (Treasure Master $FFD1) resumes
+        ld (m1_sr), hl          ; after it, the NMI's own writes start clean
+endif
+        ld a, (s6_ptr)
+        push af
         ld hl, call_nmi
         call int_run
+        pop af
+        sub 2
+        ld hl, s6_ptr
+        cp (hl)
+        jr nz, nmi_nodfr
+; The handler left a return address under its RTI frame: it defers its body to
+; the interrupted routine's RTS (Flying Warriors $F4F4, NMI during the $FC97
+; bank switch). A translated RTS can't take it: run the body now, int_run's
+; frame standing in for the return address it pulls.
+        ld hl, (s6_ptr)
+        inc l
+        ld e, (hl)
+        inc l
+        ld d, (hl)
+        ld (s6_ptr), hl
+        inc de
+        ld (nmi_dfr + 1), de
+        ld hl, nmi_dfr
+        call int_run
+nmi_nodfr:
+if MMC1
+        pop hl
+        ld (m1_sr), hl          ; with m1_cnt
+endif
 nmi_done:
         xor a
         ld (in_nmi), a
@@ -1983,6 +2157,13 @@ endif
 ; interrupts enabled.
 int_run:
         ld (ir_call + 1), hl
+if FAITHFUL
+        ld hl, (s6_ptr)         ; the 2 bytes an RTS just freed: the interrupt
+        ld e, (hl)              ; can land between a translated RTS and js_far,
+        dec l                   ; which rereads them, and the frame below
+        ld d, (hl)              ; overwrites them (Pictionary: IY $0001)
+        push de
+endif
         ld hl, (s6_ptr)
         ld (hl), 0
         dec l
@@ -2034,11 +2215,21 @@ if MMC3
         ld hl, (mm_sel)
         push hl
 endif
+if MMC1
+        ld hl, (m1_sr)          ; the interrupted code may be mid-way through a
+        push hl                 ; 5-write MMC1 register load; the handler starts
+        ld hl, 0                ; clean (a vblank NMI lands elsewhere on the
+        ld (m1_sr), hl          ; NES; Flying Warriors $FC5x) and the load goes on
+endif
         ld (ir_sp), sp
         ei
 ir_call:
         call 0
 ir_ret: di
+if MMC1
+        pop hl
+        ld (m1_sr), hl
+endif
 if MMC3
         pop hl
         ld a, (mm_sel)
@@ -2062,7 +2253,17 @@ endif
         ld (ir_sp), hl
         pop af
         ld (p_id), a
+if FAITHFUL
+        pop de
+        ld hl, (s6_ptr)
+        ld (hl), e
+        dec l
+        ld (hl), d
+endif
         ret
+nmi_dfr:
+        ld hl, 0                ; the deferred NMI body (isr_nmi)
+        jp dyn_call
 isr_sp: dw 0                    ; SP in the vblank isr after its pushes
 ir_sp:  dw 0                    ; SP at ir_call (rti_go returns through it)
 ir_s6:  db 0                    ; s6_ptr below the running handler's interrupt frame

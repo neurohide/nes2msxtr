@@ -85,6 +85,11 @@ class Mappers(unittest.TestCase):
         self.assertTrue(nestrace._empties_stack({0xC000: (2, "LDX", "imm", 0xFF), 0xC002: (1, "TXS", "imp", None)}, 0xC002))
         self.assertFalse(nestrace._empties_stack({**code, 0xC5CF: (1, "INX", "imp", None)}, 0xC5D0))
         self.assertFalse(nestrace._empties_stack({0xC000: (2, "LDX", "zp", 0x10), 0xC002: (1, "TXS", "imp", None)}, 0xC002))
+        # Wolverine $FF5A: LDX #3 / loop: BIT $2002 / BPL loop / DEX / BPL loop / TXS
+        wait = {0xFF5A: (2, "LDX", "imm", 3), 0xFF5C: (3, "BIT", "abs", 0x2002), 0xFF5F: (2, "BPL", "rel", 0xFB),
+                0xFF61: (1, "DEX", "imp", None), 0xFF62: (2, "BPL", "rel", 0xF8), 0xFF64: (1, "TXS", "imp", None)}
+        self.assertTrue(nestrace._empties_stack(wait, 0xFF64))
+        self.assertFalse(nestrace._empties_stack({**wait, 0xFF5F: (2, "INX", "imp", None)}, 0xFF64))
 
     def test_mode_window_only_from_outside(self):
         from types import SimpleNamespace

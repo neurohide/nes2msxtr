@@ -219,7 +219,16 @@ cmp_e:  ccf
         ld d, l
         jp il
 ; Z from A & operand, V and N from the operand (N is lost if the AND is 0)
+; D holds N and Z together: A & M = 0 with M bit 7 set cannot be both. As
+; the translator (bit_needs), a BPL / BMI next reads N, from the operand
+; (Wolverine NMI $F9BD BIT $0484 / BMI with A = $07 skipped the palette).
+; shortcut: only the next opcode is looked at; a BEQ before the BMI still gets Z.
 x_bit:  call mem_rd
+        push af
+        ld a, l
+        and $40
+        ld (vflag), a
+        pop af
         push af
         and l
         ld d, a
@@ -228,9 +237,20 @@ x_bit:  call mem_rd
         and $80
         or d
         ld d, a
-bit_z:  ld a, l
-        and $40
-        ld (vflag), a
+bit_x:  pop af
+        jp il
+bit_z:  bit 7, l                ; Z and N both set: keep the one the next op reads
+        jr z, bit_x
+        push hl
+        push iy
+        pop hl
+        call mem_rd             ; L = the next opcode
+        ld a, l
+        pop hl
+        and $DF
+        cp $10                  ; BPL / BMI
+        jr nz, bit_x
+        ld d, $80
         pop af
         jp il
 
@@ -360,6 +380,10 @@ x_pha:  ld hl, (s6_ptr)         ; move S first: an NMI in between pushes
         ld (s6_ptr), hl
         inc l
         ld (hl), a
+if FAITHFUL
+else
+        ld (pha_pc), iy         ; x_rts: an RTS right after it is a dispatch
+endif
         jp il
 x_pla:  ld hl, (s6_ptr)
         inc l
@@ -428,6 +452,37 @@ x_jmp:  call am_abs
         jp ij
 x_jmpi: call am_abs              ; HL = the pointer; the 6502 wraps its low byte
         call rdwz
+if FAITHFUL
+; PLA / PLA ... JMP (p) to the return address + 1 is the routine's RTS (Trolls
+; $EBBF, a data stack on the 6502 one): drop the js_int frame, else it leaks.
+        ex af, af'
+        push de
+        ex de, hl               ; DE = target
+        ld hl, 2
+        add hl, sp              ; the frame above the saved DE
+        ld a, (hl)
+        cp js_ret & $FF
+        jr nz, xj_no
+        inc hl
+        ld a, (hl)
+        cp js_ret >> 8
+        jr nz, xj_no
+        inc hl
+        ld a, (hl)              ; the IY js_int saved: the return address + 1
+        cp e
+        jr nz, xj_no
+        inc hl
+        ld a, (hl)
+        cp d
+        jr nz, xj_no
+        pop hl
+        pop af                  ; js_ret
+        pop af                  ; IY
+        push hl
+xj_no:  ex de, hl
+        pop de
+        ex af, af'
+endif
 interp_indirect:
         push hl
         pop iy
@@ -453,16 +508,31 @@ else
         push af
         call eng_is             ; Z: a dispatcher, which reads its return address
         jr z, js_eng
+        call inl_is             ; Z: an untraced routine that pulls it
+        jr z, js_inl
         pop af
 endif
         di
         ex af, af'
         call dyn_find
         cp INTERP_BANK
-        jr z, js_int
+        jp z, js_int
         push iy                 ; the translated callee may jump back into the
         call far_call           ; interpreter (interp_entry reloads IY), whose
 js_far: pop iy                  ; RTS returns here (xret restores this bank)
+if FAITHFUL
+js_pc:  push hl                 ; the PC that RTS pulled + 1: the callee may have
+        push de                 ; changed it (World Games: JSR $FF31 skips 3
+        ld hl, (s6_ptr)         ; inline argument bytes). Flags kept.
+        ld d, (hl)
+        dec l
+        ld e, (hl)
+        inc de
+        push de
+        pop iy
+        pop de
+        pop hl
+endif
         jp il
 if FAITHFUL
 else
@@ -470,6 +540,16 @@ else
 ; eng_mark when the caller pushed the case's return address (PHA/PHA), the
 ; 6502 return address pushed for the dispatcher to read, and a jump: the
 ; case's RTS returns through the pushed bytes. HL = target, AF on the stack.
+; js_inl: an inline-argument routine found by inl_is. C: it pushes the
+; adjusted return back and leaves by RTS (Wolverine $F63E); a js_nes frame
+; under it sends that RTS (a plain RET: no js_ret on top) to the NES stack.
+; NC: it leaves by JMP (p) ($F5E8), no Z80 frame, as js_eng.
+js_inl: jr nc, js_eng
+        pop af
+        push hl
+        ld hl, js_nes
+        ex (sp), hl
+        push af
 js_eng: push hl
         exx
         pop bc                  ; BC' = target
@@ -501,6 +581,114 @@ js_e1:  exx
         pop hl                  ; target
         pop af
         jp dyn_jump
+
+; HL = JSR target: Z when it is ROM code that starts like an inline-argument
+; routine the tracer never saw (MMC3 PRG mode 1 code is untraced): up to 4
+; short register / zero-page ops, then PLA / STA p / PLA / STA p+-1
+; (Wolverine $F5E8: LDA #0 / STA $08 / PLA / STA $0A / PLA / STA $0B, then
+; JMP ($000A)). It consumes its return address: JSR it as js_eng does.
+; Keeps BC, DE, HL; A is lost.
+inl_is: push bc
+        push de
+        push hl
+        ld a, h
+        cp $80
+        jp c, ii_no             ; RAM code can change
+        call ii_rd
+        cp $4C                  ; JMP abs: a jump table entry (Wolverine $A045)
+        jr nz, ii_nj
+        call ii_rd
+        ld c, a
+        call ii_rd
+        ld h, a
+        ld l, c
+        cp $80
+        jr c, ii_no
+        jr ii_go
+ii_nj:  dec hl
+ii_go:  ld b, 5
+ii_op:  call ii_rd
+        cp $68                  ; PLA
+        jr z, ii_pla
+        ld de, ii_one
+        call ii_in
+        jr z, ii_nx
+        ld a, c                 ; ii_in lost it
+        ld de, ii_two
+        call ii_in
+        jr nz, ii_no
+        inc hl                  ; the operand
+ii_nx:  djnz ii_op
+        jr ii_no
+ii_pla: call ii_rd
+        cp $85                  ; STA zp
+        jr nz, ii_no
+        call ii_rd
+        ld c, a
+        ld b, 4                 ; Wolverine $F63E: PLA / STA $0A / CLC / ADC #4 / TAY / PLA
+ii_mid: call ii_rd
+        cp $68
+        jr z, ii_p2
+        cp $18                  ; CLC
+        jr z, ii_m1
+        cp $A8                  ; TAY
+        jr z, ii_m1
+        cp $AA                  ; TAX
+        jr z, ii_m1
+        cp $69                  ; ADC #
+        jr nz, ii_no
+        inc hl
+ii_m1:  djnz ii_mid
+        jr ii_no
+ii_p2:  call ii_rd
+        cp $85
+        jr nz, ii_no
+        call ii_rd
+        sub c
+        inc a
+        and $FD                 ; the two zero-page bytes are adjacent
+        jr nz, ii_no
+        ld b, 3                 ; a PHA next (after ADC #): C, it pushes the return back
+ii_ph:  call ii_rd
+        cp $48
+        jr z, ii_rp
+        cp $69
+        jr nz, ii_jp
+        inc hl
+        djnz ii_ph
+ii_jp:  xor a                   ; Z, NC
+        jr ii_out
+ii_rp:  xor a
+        scf                     ; Z, C
+        jr ii_out
+ii_no:  ld a, 1
+        or a
+ii_out: pop hl
+        pop de
+        pop bc
+        ret
+js_nes: jp rts_jump              ; RTS of a js_inl routine, 6502 AF live
+
+; HL = NES ROM address -> A = byte, HL + 1
+ii_rd:  push hl
+        call rom_rd
+        ld a, l
+        pop hl
+        inc hl
+        ret
+; A = opcode in the zero-terminated list at DE: Z. C = the opcode.
+ii_in:  ld c, a
+ii_l:   ld a, (de)
+        inc de
+        or a
+        jr z, ii_nf
+        cp c
+        ret z
+        jr ii_l
+ii_nf:  inc a                   ; NZ
+        ret
+ii_one: db $AA, $A8, $8A, $98, $18, $38, $EA, 0     ; TAX TAY TXA TYA CLC SEC NOP
+ii_two: db $A9, $A2, $A0, $A5, $85, $86, $84, 0     ; LDA/LDX/LDY #, LDA zp, STA/STX/STY zp
 
 ; HL = NES address: Z when it is in eng_tab / site_tab (count, then words).
 ; Keeps BC, DE, HL; A is lost.
@@ -544,8 +732,15 @@ if JIT
 else
         call il
 endif
-js_ret: pop iy
+js_ret:
+if FAITHFUL
+        inc sp                  ; a translated RET can land on a frame whose JSR
+        inc sp                  ; callee pulled its return (JSR $CA46): resume at
+        jp js_pc                ; the word the 6502 stack holds, not the saved IY
+else
+        pop iy
         jp il
+endif
 x_rts:
 if FAITHFUL
         ex af, af'
@@ -577,6 +772,45 @@ xr_faith_dyn:
         ex af, af'
         jp rts_sw                ; no js_ret frame: a translated JSR's Z80 frame, or the 6502 stack
 else
+; PHA / RTS: the routine pushed its own target (Wolverine $814F, sound driver
+; PHA/PHA/RTS jump table); the Z80 frame stays for the case's own RTS.
+; shortcut: an NMI between the PHA and the RTS that runs an interpreted PHA hides it; track the last op if that shows up.
+        push af
+        push iy
+        pop hl
+        dec hl                  ; this RTS
+        ld a, (pha_pc)
+        cp l
+        jr nz, xr_win
+        ld a, (pha_pc + 1)
+        cp h
+        jr z, xr_hit
+xr_win: ld a, h                 ; RAM code (Barbie $0252) pushes its target, runs
+        cp 8                    ; a few instructions, then RTS: a PHA less than
+        jr nc, xr_jsr           ; $40 bytes back counts too
+        push de                 ; DE is live
+        ld de, (pha_pc)
+        ld a, d
+        or e
+        jr z, xr_no
+        or a
+        sbc hl, de
+        jr c, xr_no
+        ld a, h
+        or a
+        jr nz, xr_no
+        ld a, l
+        cp $40
+        jr nc, xr_no
+        pop de
+        jr xr_hit
+xr_no:  pop de
+        jr xr_jsr
+xr_hit: ld hl, 0
+        ld (pha_pc), hl
+        pop af
+        jp rts_jump
+xr_jsr: pop af
         pop hl                  ; the RTS of a nested interpreted JSR: back to js_ret
         push hl
         push af
@@ -593,6 +827,7 @@ else
 ; translated code: rts_eng pops the pair a dispatcher call pushed, if any.
 xr_eng: pop af
         jp rts_eng
+pha_pc: dw 0                    ; NES PC after the last interpreted PHA (bank is RAM)
 endif
 
 x_brk:  push iy

@@ -118,7 +118,8 @@ WTAG = 0x100        # bank tag of code in PRG RAM: WTAG << 16 | address
 
 
 MAPPERS = {0: "nrom", 1: "mmc1", 2: "uxrom", 3: "cnrom", 4: "mmc3", 7: "axrom",
-           11: "colordreams", 66: "gxrom", 79: "nina", 144: "colordreams144"}
+           11: "colordreams", 66: "gxrom", 71: "uxrom", 79: "nina", 144: "colordreams144"}
+# 71 (Camerica): a UNROM clone; only Fire Hawk's one-screen mirroring at $9000 differs.
 # Dumps whose header names the wrong mapper (CRC32 of PRG + CHR).
 MAPPER_FIX = {0x5CAA3E61: 144}   # Death Race: Color Dreams, ROM D0 wins bus conflicts
 
@@ -252,13 +253,22 @@ def _straight(mem, a, insn):
 
 
 def _return_body(code, mem, t):
-    """Look through one direct JMP and up to four register saves."""
+    """Look through one direct JMP, up to four register saves and one
+    LDA #n (then BNE if n != 0) into a shared body (Adventures of Lolo: $DA54)."""
     if t in code and code[t][1:3] == ("JMP", "abs"):
         t = mem.at(t, code[t][3])
-    for _ in range(4):
-        if t not in code or code[t][1] not in ("STA", "STX", "STY") or code[t][2] != "zp":
+    saves, joined = 0, False
+    while t in code:
+        _, m, mode, arg = code[t]
+        b = nxt(t, 2)
+        if not joined and (m, mode) == ("LDA", "imm"):
+            # $DA60 falls into the body, $DA54 branches to it
+            t, joined = (branch_target(b, code[b][3]) if arg and code.get(b, (0, ""))[1:3] == ("BNE", "rel")
+                         else b), True
+        elif saves < 4 and m in ("STA", "STX", "STY") and mode == "zp":
+            t, saves = b, saves + 1
+        else:
             break
-        t = nxt(t, 2)
     return t
 
 
@@ -299,6 +309,19 @@ def _adjusted_return(code, start, mem):
             if _ops(code, t, 2) == [("LDY", "imm", size), ("LDA", "izy", lo)]:
                 return size
     if seq[2:4] != ["PLA", high]: return None
+    # Read the inline bytes through the pulled PC first, then add to it in
+    # place (Adventures of Lolo: JSR $DA54 / .dw data).
+    def reads(x):
+        return x == "INY" or x[:2] == ("LDY", "imm") or x == ("LDA", "izy", lo) \
+            or x[:2] == ("STA", "zp") and x[2] not in (lo, lo + 1)
+    tail, i = _ops(code, start, 24), 4
+    while i < len(tail) and reads(tail[i]):
+        i += 1
+    size = tail[i + 2][2] if i > 4 and len(tail) >= i + 10 and tail[i + 2][:2] == ("ADC", "imm") else None
+    if size and tail[i:i + 10] == [("LDA", "zp", lo), "CLC", ("ADC", "imm", size), ("STA", "zp", lo),
+                                   ("BCC", "rel", 2), ("INC", "zp", lo + 1), ("LDA", "zp", lo + 1),
+                                   "PHA", ("LDA", "zp", lo), "PHA"]:
+        return size
     size = operand(7, "ADC", "imm")
     if not size or seq[5:7] != [("LDA", "zp", lo), "CLC"]: return None
     # Save H in Y or zero page and increment it only on carry.
@@ -567,10 +590,10 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
                 P.vectors["RESET"] = a; break
     P.nmi_ram = None
     if P.vectors["NMI"] == 0 or not inrom(P.vectors["NMI"]):
-        if 0 < P.vectors["NMI"] < 0x2000:
+        if 0 < P.vectors["NMI"] & 0xFFFF < 0x2000:
             # a RAM trampoline (The Untouchables: JMP ($0082) at $0108): the
             # NMI calls it through dyn_call, the interpreter runs it
-            P.nmi_ram = P.vectors["NMI"]
+            P.nmi_ram = P.vectors["NMI"] & 0xFFFF
         # find RTI-terminated routines that look like an NMI handler
         P.vectors["NMI"] = P.vectors["RESET"]  # fallback: same as RESET
 
@@ -2262,7 +2285,19 @@ _WRITES = {"X": {"LDX", "TAX", "TSX", "INX", "DEX"}, "Y": {"LDY", "TAY", "INY", 
 
 def _empties_stack(code, a):
     """TXS at a with X = $FF from a straight run back to an LDX #imm: LDX #$FF /
-    TXS, or LDX #0 / STX $2000 / STX $2001 / DEX / TXS (Alfred Chicken $C5C7)."""
+    TXS, or LDX #0 / STX $2000 / STX $2001 / DEX / TXS (Alfred Chicken $C5C7),
+    or a vblank countdown LDX #n / loop: ... DEX / BPL loop / TXS that exits at
+    X = $FF (Wolverine $FF5A)."""
+    pre = [p for p in code if p + code[p][0] == a]
+    if len(pre) == 1 and code[pre[0]][1] == "BPL":
+        loop = branch_target(pre[0], code[pre[0]][3])
+        dex = [p for p in code if p + code[p][0] == pre[0]]
+        ldx = [p for p in code if p + code[p][0] == loop]
+        if len(dex) == 1 and code[dex[0]][1] == "DEX" and len(ldx) == 1 \
+                and code[ldx[0]][1:3] == ("LDX", "imm") and code[ldx[0]][3] < 0x80 \
+                and loop <= dex[0] and not any(loop <= p < dex[0] and code[p][1] in _WRITES["X"]
+                                               for p in code):
+            return True
     run, b = [], a
     for _ in range(8):
         pre = [p for p in code if p + code[p][0] == b]

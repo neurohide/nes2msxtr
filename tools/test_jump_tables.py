@@ -373,6 +373,17 @@ class JumpTables(unittest.TestCase):
                 self.assertIn(0xc005, p.code)
                 self.assertFalse(p.warnings)
 
+    def test_shared_body_reads_then_adjusts_return(self):
+        # Adventures of Lolo $DA54: entry stub joins the body, which reads
+        # the inline word through the pulled PC before adding 2 to it.
+        helper = ("85 1d a9 01 d0 00 85 18 86 1e 84 1f 68 85 0f 68 85 10 a0 01 b1 0f 85 13 "
+                  "c8 b1 0f 85 14 a5 0f 18 69 02 85 0f 90 02 e6 10 a5 10 48 a5 0f 48 60")
+        p = self.trace("20 00 c2 02 12 60", {0xc200: helper})
+        self.assertEqual(p.inline_cont, {0xc000: 0xc005})
+        self.assertNotIn(0xc003, p.code)
+        p = self.trace("20 00 c2 02 12 60", {0xc200: helper.replace("69 02 85 0f", "69 02 85 11")})
+        self.assertFalse(p.inline_cont)
+
     def test_mmc3_pair_selector_and_word_call(self):
         write = "8c 00 04 8c 00 80 8e 01 80 8d 00 04 "
         selector = ("8a 48 a2 10 8e 00 04 e6 20 a6 21 e6 21 ad 00 80 9d 00 01 "
