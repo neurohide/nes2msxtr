@@ -5,12 +5,13 @@
 # writes dist/nes2msxtr-<version>-<rid>.dmg
 set -e
 cd "$(dirname "$0")/.."
-VERSION=${1:-1.7}
+VERSION=${1:-1.8}
 RID=${2:-osx-arm64}
-STAGE=dist/mac-$RID
+# not in the project: an editor open on it restores any new csproj it finds, and
+# files that turn up after the signing make the signature invalid
+STAGE=$(mktemp -d)
 APP=$STAGE/nes2msxtr.app
-rm -rf "$STAGE"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+mkdir -p dist "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 dotnet publish app/Nes2MsxTr.App -c Release -r "$RID" -p:Version="$VERSION" -o "$APP/Contents/MacOS"
 python3 tools/package_tool.py --dir "$APP/Contents/Resources/project"
@@ -48,4 +49,5 @@ rm -f "$DMG" "$LOCAL_DMG"
 hdiutil create -volname "nes2msxtr $VERSION" -srcfolder "$STAGE" -format UDZO -ov "$LOCAL_DMG"
 cp "$LOCAL_DMG" "$DMG"
 rm -f "$LOCAL_DMG"
+rm -rf "$STAGE"
 echo "wrote $DMG"

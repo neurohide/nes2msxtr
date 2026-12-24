@@ -93,6 +93,7 @@ USA/T&C Surf Design (U).nes,3,Unmapped I/O,access to $4080 (no device there)
 USA/T&C Surf Design (U).nes,3,Unmapped I/O,access to $408A (no device there)
 USA/Thunder & Lightning (U).nes,66,Unmapped I/O,access to $4025 (no device there)
 USA/Thunder & Lightning (U).nes,66,Unmapped I/O,access to $40FF (no device there)
+USA/Tom & Jerry (and Tuffy) (U).nes,4,Unmapped I/O,access to $40AD (no device there)
 USA/Touch Down Fever (U).nes,1,Unmapped I/O,access to $4053 (no device there)
 USA/Track & Field 2 (U).nes,1,Unmapped I/O,access to $4025 (no device there)
 USA/Twin Eagle (U).nes,2,Unmapped I/O,access to $4022 (no device there)
@@ -146,6 +147,7 @@ USA/Joshua (U) (Ver 5.0 CHR 6.0).nes,11,Indirect jump through I/O,$38129: JMP ($
 "USA/Lone Ranger, The (U).nes",4,Indirect jump through I/O,$1898E8: JMP ($406D) through unmapped I/O
 "USA/Magic of Scheherazade, The (U).nes",1,Indirect jump through I/O,$1BD19: JMP ($44BD) through unmapped I/O
 USA/Ninja Crusaders (U).nes,4,Indirect jump through I/O,$CA197: JMP ($4949) through unmapped I/O
+USA/Racket Attack (U).nes,1,Indirect jump through I/O,$1A745: JMP ($5106) through unmapped I/O
 USA/RBI Baseball 3 (U).nes,4,Indirect jump through I/O,$59CC1: JMP ($51F1) through unmapped I/O
 USA/RBI Baseball 3 (U).nes,4,Indirect jump through I/O,$59CDD: JMP ($53F1) through unmapped I/O
 USA/RBI Baseball 3 (U).nes,4,Indirect jump through I/O,$59CF6: JMP ($55F1) through unmapped I/O
@@ -162,5 +164,8 @@ USA/Star Soldier (U).nes,3,Indirect jump through I/O,$ADAF: JMP ($533C) through 
 USA/Star Soldier (U).nes,3,Indirect jump through I/O,$ADC2: JMP ($5064) through unmapped I/O
 USA/Star Trek - 25th Anniversary (U).nes,4,Indirect jump through I/O,$FAF6E: JMP ($52EA) through unmapped I/O
 USA/Super Cars (U).nes,2,Indirect jump through I/O,$6AD01: JMP ($6360) through unmapped I/O
+USA/WCW World Championship Wrestling (U).nes,4,Indirect jump through I/O,$1B5CE: JMP ($4240) through unmapped I/O
+USA/WCW World Championship Wrestling (U).nes,4,Indirect jump through I/O,$1B664: JMP ($5F6E) through unmapped I/O
+USA/WCW World Championship Wrestling (U).nes,4,Indirect jump through I/O,$1B682: JMP ($556E) through unmapped I/O
 USA/WWF Steel Cage Challenge (U).nes,4,Indirect jump through I/O,$3A26A: JMP ($585E) through unmapped I/O
 World/Donkey Kong Jr. (JU).nes,0,Indirect jump through I/O,$C4FC: JMP ($6C18) through unmapped I/O

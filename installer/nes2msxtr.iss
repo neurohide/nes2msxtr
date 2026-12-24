@@ -4,7 +4,7 @@
 ; (build\, published\, sourcerom\ are created there).
 
 #ifndef Version
-  #define Version "1.7"
+  #define Version "1.8"
 #endif
 
 [Setup]

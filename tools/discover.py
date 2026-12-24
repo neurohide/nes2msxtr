@@ -92,7 +92,6 @@ def unknown_target(d, lbl, play, poke):
 
 for r in range(rounds):
     build = [sys.executable, os.path.join(here, "nes2msxtr.py"), rom, out, "--no-interp"]
-    if os.environ.get("DISCOVER_FAITHFUL"): build.append("--faithful")
     if "DISCOVER_SPLASH" in os.environ:
         build += ["--splash", os.environ["DISCOVER_SPLASH"]]
     b = subprocess.run(build, capture_output=True, text=True)

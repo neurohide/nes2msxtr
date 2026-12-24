@@ -88,8 +88,11 @@ boot_copy:
         out (MAP_P2), a
 
         ld sp, STACK_TOP
+if FAITHFUL
+else
         ld hl, rts_empty        ; what a RET on the empty stack pops
         ld (STACK_TOP), hl
+endif
         im 1
         ld bc, 0                ; X = 0, B = 0 invariant
         ld de, 0
@@ -541,6 +544,18 @@ set_bank:
 far_jump:
         di                      ; fc_tgt / fj_bank must survive the NMI
         ld (fc_tgt), hl
+if FAITHFUL
+        call set_bank
+        ld hl, (fc_tgt)
+        ex af, af'
+        ei
+        jp (hl)
+far_call: equ far_jump          ; interrupt handlers only: they end by RTI
+; A JMP or a branch to itself: the wait for the NMI.
+spin_wait:
+        call idle_poll
+        jr spin_wait
+else
         ld (fj_bank), a
         ld hl, 0
         add hl, sp
@@ -801,6 +816,7 @@ df_z80: pop hl                  ; our own return address
         cp js_far >> 8
         jr nz, df_below
         pop hl                  ; an interpreted JSR's (T2 $CB0B): its saved IY too
+        pop hl                  ; and S
 df_below:
         pop hl                  ; look at the frame below
         push hl
@@ -849,35 +865,96 @@ spin_wait:
         ld a, (unw_a)
         ld d, a
         jp rts_eng              ; the RTS of the routine, or of a dispatcher case
+endif
 
 ; Idle points of the main loop: small loops that wait for the NMI (polling
 ; a RAM byte), as the translator marks them; idle_end is where they exit.
 ; A vblank while the main loop is busy (slower than the NES's) would run
 ; the NMI on a half-built frame: sprite buffer, CHR bank shadows, scroll.
 ; The isr holds it back instead (up to 8 frames), and it runs here, when
-; the main loop waits, like a NES lag frame. Preserve all registers.
+; the main loop waits, like a NES lag frame. Preserve all registers, and no
+; interrupt inside: its handler sees A.
 idle_poll:
+        di
         push af
+ip_in:
+if FAITHFUL
+        ld (idle_pc), hl
+endif
         xor a
         ld (idle_age), a
-        ld a, (nmi_pend)
+if FAITHFUL
+        dec a
+        ld (hold_n), a
+        inc a
+endif
+        ld (dma_skips), a       ; in a row: this ends it (Platoon: every 9th
+        ld a, (nmi_pend)        ; NMI came in the middle of the frame's work)
         or a
         jr nz, nmi_late
+ip_set:
+if FAITHFUL
+        ld a, (s6_ptr)
+        ld (idle_s), a
+endif
         ld a, 1
         jr ie_st
 idle_end:
+        di
         push af
         xor a
 ie_st:  ld (poll_seen), a
         pop af
+        ei
         ret
+if FAITHFUL
+; The same in an NMI handler: it waits for a nested NMI (nmi_late), or for what
+; a scanline IRQ sets (Bucky O'Hare $FBD9), and those run only after it. Then it
+; is the main program from here on; its RTI brings back the code it interrupted.
+idle_hnd:
+        di
+        push af
+        ld a, (in_nmi)
+        or a
+        jr z, ip_in
+if MMC3
+        ld a, (irq_en)
+        or a
+        jr z, ih_nmi
+        ld a, (p_id)
+        and 4
+        jr nz, ih_nmi
+        pop af
+        jp go_main
+ih_nmi:
+endif
+        ld a, (nmi_pend)
+        or a
+        jr nz, nmi_late
+        inc a
+        jr ie_st
+endif
 
 ; The held-back NMIs, one per vblank missed, from the main loop (AF
-; pushed): an isr frame like the vblank one, so int_run finds the
+; pushed, interrupts off): an isr frame like the vblank one, so int_run finds the
 ; interrupted registers.
 nmi_late:
+if FAITHFUL
+        ld a, (in_nmi)          ; in a handler the vblank may only have come while
+        or a                    ; it worked: the NMI comes once it waits here a
+        jr z, nl_go             ; second time
+        ld a, (poll_seen)
+        or a
+        jr z, ip_set
+        pop af
+        jp go_main
+nl_go:
+endif
         ld a, 1
         ld (poll_seen), a
+if FAITHFUL
+        ld (idle_fr), a
+endif
         pop af
         exx                     ; the shadow set, as in isr
         push bc
@@ -898,17 +975,35 @@ nmi_late:
         push iy
         ld a, (win_seg)
         push af
-        di
         ld (isr_sp), sp
-        ld a, (nmi_pend)        ; a vblank before the di may have run them:
-        or a                    ; dec from 0 would run 255 NMIs
+        ld hl, nmi_pend         ; a vblank before the di may have run them:
+        ld a, (hl)              ; dec from 0 would run 255 NMIs
+        or a
         jp z, isr_exit
-nl_l:   call isr_nmi
-        ld hl, nmi_pend
-        dec (hl)
+        ld (hl), 0              ; only these: one queued while they run waits,
+if FAITHFUL                     ; the main loop runs first (Barbie $CF9B)
+        ld b, a
+        ld a, (s6_ptr)          ; not where the last idle point was, by S: a
+        ld hl, idle_s           ; load, not the main loop. It waits for one NMI
+        cp (hl)                 ; and tells the next ones what to do (Simpsons
+        ld (hl), a              ; World: code in the sprite page)
+        ld a, b
+        jr z, nl_l
+        ld a, 1
+endif
+nl_l:   push af
+        call isr_nmi
+        pop af
+        dec a
         jr nz, nl_l
         jp isr_exit
 
+if FAITHFUL
+else
+if INTERP
+else
+js_far: equ 0                   ; no frames of interpreted JSRs to look for
+endif
 ; JMP / JSR into NES RAM, HL = address: code the game built there, like a
 ; sound driver's STA $40xx / RTS. Only STA / STX / STY abs and RTS are
 ; run; anything else stops (bad_addr = where).
@@ -961,6 +1056,7 @@ else
         ld (bad_addr), hl
         jp crash
 endif
+endif
 
 ; JMP (ind) with a runtime target: HL = NES address.
 dyn_jump:
@@ -971,11 +1067,15 @@ dyn_jump:
 
 ; JSR from the fixed bank into $8000-$BFFF: the routine of the bank mapped
 ; there now. HL = NES address; 6502 A/F are live.
+if FAITHFUL
+dyn_call: equ dyn_jump          ; interrupt handlers only
+else
 dyn_call:
         di
         ex af, af'
         call dyn_find
         jp far_call
+endif
 
 ; HL = NES address -> A = code bank, HL = Z80 address. The lookup table
 ; (dyn.asm, in segment DSEG_DYN) groups entries by the low byte of the NES
@@ -1141,6 +1241,8 @@ else
         jp crash
 endif
 
+if FAITHFUL
+else
 ; RTS with two bytes pushed by the routine itself (PHA/PHA/RTS dispatch):
 ; pull the address and jump to it + 1.
 rts_jump:
@@ -1178,6 +1280,7 @@ rts_eng:
         jp nz, re_plain
         ex af, af'
         jp rts_sw
+endif
 
 ; rts_sw inside an interrupt handler. An RTS that reads above the handler's
 ; interrupt frame returns from the routine the interrupt stopped: the handler
@@ -1185,24 +1288,59 @@ rts_eng:
 ; wait-for-NMI loop. End the interrupt as RTI would, with the handler's A, X,
 ; Y and flags put in the isr frame, and run the RTS there.
 rs_inint:
-        ld a, (s6_ptr)
 if FAITHFUL
-        ld hl, ir_s6
-        sub (hl)                ; S - ir_s6 mod 256: JSR frames can wrap S (Star Trek: ir_s6 $00)
-        cp 2                    ; the RTS reads s6+1 and s6+2
-        jp c, rs_main           ; within the handler's own stack
-        cp $E0
-        jp nc, rs_main          ; just below ir_s6 (S wrapped): the handler's own pushes
+        exx
+        di
 else
+        ld a, (s6_ptr)
         sub 2                   ; the RTS reads s6+1 and s6+2
         ld hl, ir_s6
         cp (hl)
         jp c, rs_main           ; within the handler's own stack
 endif
         ex af, af'
+if FAITHFUL
+        ld hl, rs_resume
+; The handler does not return to the code it interrupted: end the interrupt
+; and go on at HL with the handler's registers. An RTI may come back to that
+; code (ctx_save).
+int_leave:
+        ld (il_pc + 1), hl
+endif
         push af
         push bc
         push de
+if FAITHFUL
+        xor a
+        ld (idle_fr), a         ; another program is interrupted from here on
+        ld (poll_seen), a       ; and it does not wait yet (Mega Man 3: the sound
+                                ; driver its RTI runs is no place for the next NMI)
+if INTERP
+        ld a, INTERP_BANK
+        call set_bank
+        call ctx_save
+endif                           ; (--no-interp: that code is lost)
+        ld hl, (isr_sp)
+        dec hl
+        ld (hl), 1              ; B or A in the isr's loop: NMIs still held would
+        inc hl                  ; hit the new main program before it ran at all
+        ld bc, 16               ; (Skate or Die 2)
+        add hl, bc
+        pop de
+        pop bc
+        pop af
+        ld sp, hl               ; as isr pushed them (IY: the interpreter's PC)
+        push af
+        push bc
+        push de
+        push hl
+        ex af, af'
+        push af
+        push ix
+        push iy
+        ld bc, 8                ; over bad_addr and the shadow set
+        add hl, bc
+else
         ld hl, (isr_sp)         ; isr frame: +10 DE, +12 BC, +14 AF, +24 PC
         ld bc, 10
         add hl, bc
@@ -1222,7 +1360,8 @@ endif
         ld (hl), b
         ld bc, 9                ; over bad_addr and the shadow set
         add hl, bc
-        ld bc, rs_resume
+endif
+il_pc:  ld bc, rs_resume
         ld (hl), c
         inc hl
         ld (hl), b
@@ -1231,7 +1370,60 @@ endif
 ; In_nmi is clear now: the normal return. The interrupt may have hit the
 ; interpreter or the runtime with words of their own above the JSR frame:
 ; drop up to 3 of them when the frame under them is the one this RTS uses.
+; A stack-switch RTS with a runtime target searches the same way.
+if FAITHFUL
+rti_res:
+        call rs_base
+        jp rti_rt
+rti_new:
+        di
+        call rs_base
+        ei
+        push ix
+        pop hl
+        jp dyn_jump
+endif
 rs_resume:
+if FAITHFUL
+        call rs_base
+        jp rts_sw
+; A handler that never returns (it dropped its frame, or waits for the next NMI,
+; which would nest) is the main program from here on: end the interrupt and go
+; on at the return address. 6502 registers live.
+go_main:
+        di
+        pop ix
+        ex af, af'
+        ld a, (cur_bank)
+        ex af, af'
+        ld hl, gm_res
+        jr int_leave
+gm_res: di
+        ex af, af'
+        call set_bank
+        ex af, af'
+        call rs_base
+        ei
+        jp (ix)
+rs_base:                        ; drop the Z80 frames of the interrupted code
+        pop hl
+        ld (rb_go + 1), hl
+if MMC1
+        ld hl, 0                ; and its unfinished serial write: Xexyz's NMI
+        ld (m1_sr), hl          ; restarts the bank switch it hits ($F856)
+endif
+        ex af, af'
+        ld hl, (ir_sp)          ; the bottom of the context this resumes in
+        ld a, h
+        or l
+        jr nz, rsr_in
+        ld hl, STACK_TOP + 2
+rsr_in: dec hl
+        dec hl
+        ld sp, hl
+        ex af, af'
+rb_go:  jp 0
+else
         ex af, af'
         di
         push de
@@ -1285,6 +1477,9 @@ rr_hit: pop de
         ex af, af'
         jp rts_sw
 
+endif
+if FAITHFUL
+else
 ; HL = the mark eng_find hit (and cleared), DE = the Z80 SP of the 6502 code.
 ; Z when that code runs at the case's own level: no Z80 frame since the
 ; dispatch, or only the xret far_jump pushed. Else NZ and the mark is put
@@ -1332,32 +1527,145 @@ ec_out: pop hl
 re_plain:
         ex af, af'
         ret
-
-; RTS on a 6502 stack that TXS switched (P.stack_switch_rts): it returns to
-; the address on that stack. When the top Z80 frame is the one a translated
-; JSR pushed with that same return address (the routine was called after
-; all), return through it, so it doesn't stay behind for a later RET.
-; JMP (ptr) of a routine that pulled its own return: HL = target. Push it as
-; the return address (S first, as x_jsr) and RTS to it. Keeps AF, DE.
-if FAITHFUL
-jmp_ret:
-        push af
-        push de
-        dec hl
-        ex de, hl
-        ld hl, (s6_ptr)
-        dec l
-        dec l
-        ld (s6_ptr), hl
-        inc l
-        ld (hl), e
-        inc l
-        ld (hl), d
-        pop de
-        pop af
-        jp rts_sw
 endif
 
+if FAITHFUL
+; TXS. A handler can switch to another stack: a table it pulls bytes from, or
+; another task (Tecmo Super Bowl $CB9C). An RTS above where that stack stood
+; leaves the interrupt (rs_inint). From ir_lo, where the handler's own stack
+; stood, up to a bit above the interrupt frame it is on its own stack again,
+; or drops that frame (Golf $DAE4, Marble Madness: LDX #$FF / TXS / JMP).
+; AF, DE, BC kept.
+txs_rt:
+        push af
+        ld a, (rs_cp + 1)
+        or a
+        jr z, tx_set            ; no handler running
+        ld hl, ir_s6
+        ld a, (rs_sub + 1)
+        cp (hl)
+        jr nz, tx_far
+        ld a, (s6_ptr)
+        ld (ir_lo), a
+tx_far: ld a, (ir_lo)
+        ld l, a
+        ld a, c
+        sub l
+        ld b, a                 ; new S - lowest S
+        ld a, (ir_s6)
+        ld h, a
+        sub l
+        add a, $40
+        cp b
+        ld a, h
+        jr nc, tx_own
+        ld a, c
+tx_own: ld (rs_sub + 1), a
+        ld b, a
+        ld a, c
+        ld (s6_ptr), a
+        sub b
+        ld b, 0
+        jr c, tx_ret            ; below the base
+        sub 3
+        jr c, tx_ret
+        ld a, (tx_sv + 1)       ; after a TSX the handler only borrows S, to read
+        or a                    ; bytes with PLA (Tiny Toon 2 $CCDB, Zen), or
+        jr nz, tx_bor           ; changes task: its RTI or RTS tells
+        pop af
+        jp go_main              ; the frame is gone
+tx_bor: ld a, c                 ; not its own stack: ir_lo stays for the way back
+        ld (rs_sub + 1), a      ; (Bases Loaded 4 $C4CF)
+tx_set: ld a, c
+        ld (s6_ptr), a
+tx_ret: pop af
+        ret
+ir_lo:  db 0
+tx_sv:  dw 0                    ; s6_ptr at the last TSX; high byte 0: none in this handler
+
+; Every 6502 RTS: the 6502 stack decides. The JSR that pushed this slot noted
+; the Z80 address behind it in RC; it holds when the three bytes before that
+; address (return address, bank key: translator rc_key) agree. Else look the
+; address up, as the 6502 would: tricks with S or the pushed bytes just work.
+rts_sw:
+        ex af, af'
+        exx
+        ld hl, (s6_ptr)
+        ld a, l                 ; in an interrupt handler (int_run sets both
+rs_sub: sub 0                   ; operands, txs_rt the first): the RTS reads
+rs_cp:  cp 0                    ; bytes the handler did not push
+        jp c, rs_inint
+rs_main:
+        inc l
+        ld c, (hl)              ; BC' = the return address - 1
+        inc l
+        ld b, (hl)
+        ld (s6_ptr), hl
+        ld h, RC >> 8
+        ld d, (hl)
+        dec l
+        ld e, (hl)
+        ex de, hl
+        dec hl
+        ld d, (hl)              ; D' = the bank key
+        dec hl
+        ld a, (hl)
+        cp b
+        jr nz, rs_look
+        dec hl
+        ld a, (hl)
+        cp c
+        jr nz, rs_look
+        ld a, d
+        or a
+        jr nz, rs_key
+rs_hit: inc hl
+        inc hl
+        inc hl
+        push hl
+        exx
+        ex af, af'
+        ret
+rs_key:
+if MMC3
+        ld a, (mm_sel)
+        bit 6, a
+        jr nz, rs_look          ; PRG mode 1
+        ld a, d
+        cp $FE
+        jr z, rs_hit
+endif
+        ld a, (nes_bank)
+if MMC3
+        bit 5, b
+        jr z, rs_k8
+        ld a, (nes_bank1)
+rs_k8:
+endif
+        inc a
+        cp d
+        jr z, rs_hit
+        push hl                 ; another bank is in, with no JSR at that place:
+        ld h, b                 ; the caller runs from a copy in RAM (Wizardry
+        ld l, c                 ; $876B), or the game leaves a wrong bank when it
+        dec hl                  ; is slower than on a NES (Bigfoot $84E6)
+        dec hl
+        ex af, af'
+        call rom_rd
+        ex af, af'
+        ld a, l
+        pop hl
+        cp $20
+        jr nz, rs_hit
+rs_look:
+        inc bc
+        push bc
+        exx
+        pop hl
+        di
+        call dyn_find
+        jp far_jump
+else
 rts_sw:
         ex af, af'
         di
@@ -1390,10 +1698,12 @@ rs_main:
         jr nz, rs_go
         ld a, (cur_bank)
         push af
-        ld hl, (bstk)
-        ld a, (hl)
+        ld hl, (bstk)           ; past the stale frame's entry: the frame below
+        ld a, (hl)              ; may be a cross-bank one too (Baseball
+        inc hl                  ; Simulator $EF51: JSR $E7E0 pulls its return)
+        ld (bstk), hl
         call set_bank           ; the stale frame's caller bank
-        ld hl, 6                ; a js_far frame is [xret][js_far][IY]: 6 bytes
+        ld hl, 6                ; a js_far frame is [xret][js_far][IY][S]: 8 bytes
         add hl, sp
         ld a, (hl)
         cp js_far & $FF
@@ -1402,7 +1712,14 @@ rs_main:
         ld a, (hl)
         cp js_far >> 8
         jr nz, rs_f4
-        ld hl, 10               ; saved bank, DE, the 3 words: next frame
+        inc hl                  ; its S: this RTS pulls the slot its JSR pushed
+        inc hl
+        inc hl
+        ld a, (s6_ptr)
+        sub 2
+        cp (hl)
+        jr z, rs_dead
+        ld hl, 12               ; saved bank, DE, the 4 words: next frame
         add hl, sp
         ld a, (hl)              ; (a js_far frame below: rs_test would rewrite its IY)
         cp js_far & $FF
@@ -1415,17 +1732,13 @@ rs_main:
 rs_try6:
         call rs_test
         jr nz, rs_undo
-        pop af
-        ld hl, (bstk)
-        inc hl
-        ld (bstk), hl
+        pop af                  ; drop its 2 extra words, then as a 4-byte frame
         pop de
         pop hl
         pop hl
-        pop hl
-        ex af, af'
-        ei
-        ret
+        push de
+        push af
+        jr rs_drop
 rs_f4:  ld hl, 8                ; DE, saved bank, xret, return: next frame
         add hl, sp
         ld a, (hl)              ; a js_far frame: rs_test would rewrite its IY
@@ -1437,18 +1750,11 @@ rs_f4:  ld hl, 8                ; DE, saved bank, xret, return: next frame
         cp js_far >> 8
         jr z, rs_undo
 rs_try: call rs_test
-        jr nz, rs_undo
-rs_drop: pop af
-        ld hl, (bstk)
-        inc hl
-        ld (bstk), hl
-        pop de
-        pop hl
-        pop hl
-        ex af, af'
-        ei
-        ret
+        jr z, rs_drop
 rs_undo:
+        ld hl, (bstk)
+        dec hl
+        ld (bstk), hl
         pop af
         call set_bank
         or 1                    ; NZ: the original, no-match path
@@ -1457,6 +1763,25 @@ rs_go:  pop de
         ex af, af'
         ei
         ret
+rs_drop: pop af
+        pop de
+        pop hl
+        pop hl
+        ex af, af'
+        ei
+        ret
+; The js_far frame's callee replaced its own return and RTSed to another
+; address at the S its JSR left (Little Ninja Brothers $E2D3: an inline jump
+; table, PLA/PLA then push the entry and RTS). That frame can't return any
+; more: drop it with its bank stack entry, or each pass leaks 8 bytes.
+rs_dead:
+        pop af
+        call set_bank
+        pop de
+        pop hl
+        pop hl
+        pop hl
+        pop hl
 rs_far: ld hl, (fc_tgt)
         inc hl
         ex af, af'
@@ -1628,6 +1953,7 @@ rm_hi:  ld d, (hl)
 rm_no:  pop af
         or 1                    ; NZ
         ret
+endif
 
 ; PHP: push N (D bit 7), V, B, I/D, Z (D = 0) and C as a 6502 status byte.
 php_rt:
@@ -1716,7 +2042,10 @@ rti_rt:
         dec (hl)
 rti_jmp:
         pop af
-        call plp_rt             ; P (flags, A kept)
+        call rti_pull
+        jp dyn_jump
+rti_pull:                       ; P (flags, A kept) and PC -> HL
+        call plp_rt
         push af
         push de
         ld hl, (s6_ptr)
@@ -1728,8 +2057,71 @@ rti_jmp:
         ex de, hl
         pop de
         pop af
-        jp dyn_jump
+        ret
 rti_ret:
+if FAITHFUL
+        push de
+        ld hl, (s6_ptr)         ; not the frame int_run pushed: the handler goes on
+        inc l                   ; with another task (Ikari Warriors 2, Thundercade)
+        inc l
+        ld e, (hl)
+        inc l
+        ld d, (hl)
+        ld hl, (ctx_n)
+        or a
+        sbc hl, de
+        jr z, rti_out
+        ld a, (s6_ptr)          ; int_run's frame with another PC in it?
+        ld hl, ir_s6
+        cp (hl)
+        jr nz, rti_out
+        ld a, (idle_fr)
+        dec a
+        jr nz, rti_out          ; (carry clear)
+        ld hl, (idle_pc)
+        sbc hl, de
+rti_out:
+        pop de
+        jr z, rti_own
+; The handler sends the program elsewhere. The code it interrupted waits in a
+; slot (ctx_save) for a jump to its handle, or is lost (Mad Max: back to the
+; main loop $F2D4).
+rti_lv: ld hl, (s6_ptr)
+        inc l
+        inc l
+        inc l
+        ld a, (hl)
+        cp INT_PC
+        jr nz, rti_pc
+        dec l
+        ld a, (hl)
+        and $F8
+        cp INT_PCL
+        jr z, rti_hdl           ; to another stopped task
+rti_pc: ld a, (s6_ptr)
+        ld hl, ir_s6
+        cp (hl)
+        jr nz, rti_far
+        ld a, (tail_ok)         ; that code came back once (ctx_go): it is still
+        or a                    ; part of the interrupt, and the next NMI waits
+        jp nz, rti_jmp          ; for it (the sound driver of Mega Man 3-5)
+        ld a, (ctx_n)
+        ld (tail_h), a
+rti_far:
+        pop af
+        call rti_pull           ; now: an IRQ the isr still runs must find S as
+        push hl                 ; the RTI leaves it (Bases Loaded 4: both
+        pop ix                  ; handlers send the program back to $C871)
+        ld hl, rti_new
+        di
+        jp int_leave
+rti_hdl:
+        pop af
+        di
+        ld hl, rti_res
+        jp int_leave
+rti_own:
+endif
         pop af
 ; RTI that ends an interrupt handler: back to int_run. The Z80 stack, the
 ; code bank and the bank stack are restored to what they were at ir_call: a
@@ -1975,25 +2367,35 @@ isr:
 
         ld hl, frame_cnt
         inc (hl)
-        ld a, (ppu_status)
-        or $80
-        ld (ppu_status), a
+        ld l, ppu_status & $FF  ; same page as frame_cnt
+        set 7, (hl)
         call mask_apply         ; display enable and top-of-frame scroll from
         call write_scroll       ; the last ppu_apply, even if the NMI is skipped
 if MMC3
         call irq_start          ; this frame's IRQ splits
 endif
 if CHR_ROM_SWITCHED
-        ld a, (chr_remap)       ; CHR banks switched since the last frame, also
-                                ; under an NMI that never returns (Trolls on
-                                ; Treasure Island: the font bank)
-        or a
+if MMC3_CHR
+else
+        ld a, (in_nmi)          ; CHR banks switched since the last frame. Not
+        ld (chr_late), a        ; those of a handler still running: it may put
+        or a                    ; them back (Mickey Mousecapade's status bar:
+        jr nz, isr_chr          ; a reload longer than a frame, for ever). They
+endif                           ; load when it ends (isr_nmi). MMC3: any time,
+        ld a, (chr_remap)       ; one set has to do for all the screen's bands
+        or a                    ; and the last one can be blank (Ren & Stimpy)
         call nz, chr_remap_do
+isr_chr:
+endif
+if CHR_SHADOW
+        ld a, (chr_any)         ; tiles written since the last frame, also under
+        or a                    ; NMIs longer than one, back to back (Ultimate
+        call nz, chr_flush      ; Air Combat: no picture)
 endif
         ld a, (in_nmi)
         or a
 if DEFER_DMA
-        jr nz, isr_busy         ; the NMI still running keeps its split state
+        jp nz, isr_busy         ; the NMI still running keeps its split state
 else
         jr nz, isr_apu          ; the NMI still running keeps its split state
 endif
@@ -2009,23 +2411,42 @@ if MMC3 + MMC1 + AXROM
         call nt_refresh_all
 isr_mir:
 endif
-if CHR_SHADOW
-        ld a, (chr_any)         ; tiles written since the last frame
-        or a
-        call nz, chr_flush
-endif
         ld a, (spr_dirty)
         or a
         call nz, spr_update
 if DEFER_DMA
+        ld a, (ppu_ctrl)        ; first: a load with the NMI off is no sign of a
+        bit 7, a                ; game that doesn't wait (Ninja Gaiden: 8 frames,
+if HAS_POLLS                    ; then an NMI amid an unnoted bank switch)
+        jr z, isr_off
+else
+        jr z, isr_now
+endif
+if FAITHFUL
+        ld a, (cur_bank)        ; interpreted main program: the NMI waits for an
+        cp INTERP_BANK          ; idle point or a NES frame of work (ij)
+        jr nz, isr_age
+        ld hl, hold_n           ; (not after 255 vblanks without one: a game that
+        ld a, (hl)              ; waits some other way, Castle of Dragon $C0C2)
+        or a
+        jr z, isr_age
+        ld a, (poll_seen)
+        or a
+        jr nz, isr_now
+        ld a, (ij_n + 1)
+        or a
+        jr z, isr_now
+        dec (hl)
+        ld a, 1
+        ld (nmi_pend), a
+        jp isr_apu
+isr_age:
+endif
         ld hl, idle_age         ; only while the game waits at idle points
         ld a, (hl)              ; (not on screens that wait some other way)
         cp 8
-        jr nc, isr_now
+        jr nc, isr_old
         inc (hl)
-        ld a, (ppu_ctrl)
-        bit 7, a
-        jr z, isr_now
         ld a, (poll_seen)       ; main loop busy: the NMI waits for its idle
         or a                    ; point (idle_poll), up to 8 frames in a row
         jr nz, isr_now
@@ -2037,33 +2458,59 @@ if DEFER_DMA
         ld hl, nmi_pend
         inc (hl)
         jr isr_apu
+isr_old:                        ; NMIs amid the program's work. After a handler
+        ld a, (dma_skips)       ; longer than a frame (a vblank came in it) the
+        or a                    ; program gets this frame: Devil World had 1 ms
+        jr nz, isr_now          ; of every 65
+        ld hl, nmi_pend
+        or (hl)
+        ld (hl), 0
+        jr z, isr_now
+        jr isr_apu
+if HAS_POLLS
+isr_off:                        ; the program gets 3 frames to reach its first
+        ld hl, idle_age         ; wait after it turns the NMI on: its setup can
+        ld a, 5                 ; take longer than the one frame it has on a NES
+        cp (hl)                 ; (Spider-Man - Sinister Six $C128: a handler
+        jr nc, isr_now          ; through a RAM pointer that is not there yet)
+        ld (hl), a
+endif
 isr_now:
         xor a
         ld (dma_skips), a
-        ld a, (nmi_pend)        ; held ones the idle point didn't run
-        inc a
-        ld (nmi_pend), a
-isr_nl: call isr_nmi
-        ld hl, nmi_pend
-        dec (hl)
-        jr nz, isr_nl
+        ld (nmi_pend), a        ; the held ones are lost if the program did not wait:
+if FAITHFUL                     ; all at once amid its work, they emptied a queue
+        call at_wait            ; it was still filling (Ms. Pac-Man $9B24)
+        ld (idle_fr), a
+endif
+        push bc                 ; a word, as in nl_l: int_leave writes to it
+        call isr_nmi
+        pop bc
         jr isr_apu
 endif
         call isr_nmi
         jr isr_apu
 if DEFER_DMA
 isr_busy:
+if HAS_POLLS                    ; no known idle points: only while the handler
+else                            ; waits at one the interpreter found
+if FAITHFUL
+        ld a, (poll_seen)
+        or a
+        jr z, isr_apu
+endif
+endif
 if FAITHFUL                     ; (FAITHFUL games, Airwolf (E), want it queued)
 else
         ld a, (poll_seen)       ; the main loop waits at an idle point: drop
         or a                    ; it, a lag frame. Queued, an NMI longer than
         jr nz, isr_apu          ; a frame ran back to back and starved the
 endif                           ; main loop (Wolverine)
-        ld hl, nmi_pend         ; this vblank's NMI runs after it (up to 2)
-        ld a, (hl)
-        cp 2
-        jr nc, isr_apu
-        inc (hl)
+        ld hl, nmi_pend         ; this vblank's NMI runs after it. Only one: a
+        ld a, (hl)              ; program that waits for each step of a frame
+        or a                    ; counter must see them all. With two per wait
+        jr nz, isr_apu          ; Bartman Meets Radioactive Man ($F0E0) saw odd
+        inc (hl)                ; values only, and waited for an even one
 endif
 isr_apu:
         call apu_frame          ; after the NMI, so it gets the most frame time
@@ -2095,13 +2542,63 @@ isr_same:
         ei
         ret
 
+if FAITHFUL
+; A = 1 if the interrupted program is in the wait loop at idle_pc. BC kept.
+at_wait:
+        ld a, (poll_seen)
+        or a
+        ret z
+        ld a, (s6_ptr)          ; and not in an RTS that has pulled its address
+        ld hl, idle_s           ; already (Legends of the Diamond $80C8)
+        cp (hl)
+        ld a, 0
+        ret nz
+        ld a, (poll_seen)
+if INTERP
+        ld l, a
+        ld a, (cur_bank)
+        cp INTERP_BANK
+        ld a, l
+        jr z, aw_int
+        and 1                   ; 2: an interpreted wait it has left since
+        ret                     ; (King of Kings)
+aw_int: ld hl, (isr_sp)         ; IY, the interpreter's PC
+        inc hl
+        inc hl
+        ld a, (hl)
+        inc hl
+        ld h, (hl)
+        ld l, a
+        ld de, (idle_pc)
+        or a
+        sbc hl, de
+        ld a, h
+        or a
+        ld a, 0
+        ret nz
+        ld a, l
+        cp 16
+        ld a, 0
+        rla
+endif
+        ret
+endif
+
 ; The NMI (if enabled), then the next frame's scroll and scanline IRQs.
 isr_nmi:
+if FAITHFUL
+        ld hl, 4 * 256          ; a new share, also while the NMI is off: the game
+        ld (ij_n), hl           ; may turn it on well ahead of its wait (Days of
+endif                           ; Thunder, Skate or Die 2)
         ld a, (ppu_ctrl)
         bit 7, a
         jr z, isr_nonmi
         ld a, 1
         ld (in_nmi), a
+if FAITHFUL
+        dec a
+        ld (poll_seen), a       ; of the handler now (nmi_late)
+endif
 if MMC1
         ld hl, (m1_sr)          ; the NMI lands anywhere, not only where the
         push hl                 ; game waits for vblank: a serial MMC1 write it
@@ -2113,6 +2610,8 @@ endif
         ld hl, call_nmi
         call int_run
         pop af
+if FAITHFUL
+else
         sub 2
         ld hl, s6_ptr
         cp (hl)
@@ -2120,35 +2619,61 @@ endif
 ; The handler left a return address under its RTI frame: it defers its body to
 ; the interrupted routine's RTS (Flying Warriors $F4F4, NMI during the $FC97
 ; bank switch). A translated RTS can't take it: run the body now, int_run's
-; frame standing in for the return address it pulls.
+; frame standing in for the return address it pulls. S ends where the RTS finds
+; it: Baseball Simulator's body $F0DB pulls 2 of the frame's 3 bytes.
         ld hl, (s6_ptr)
         inc l
         ld e, (hl)
         inc l
         ld d, (hl)
+        ; shortcut: ROM returns only (Dance Aerobics pulled $0000 and ran
+        ; zero page), widen if a handler defers into WRAM code
+        bit 7, d
+        jr z, nmi_nodfr
         ld (s6_ptr), hl
+        push hl
         inc de
         ld (nmi_dfr + 1), de
         ld hl, nmi_dfr
         call int_run
+        pop hl
+        ld (s6_ptr), hl
 nmi_nodfr:
+endif
 if MMC1
         pop hl
         ld (m1_sr), hl          ; with m1_cnt
 endif
 nmi_done:
-        xor a
-        ld (in_nmi), a
+        ld hl, ppu_status       ; vblank still set after the NMI, as when the
+        set 7, (hl)             ; main loop's $2002 read wins the NES race
+        xor a                   ; (All-Pro Basketball $C515: LDA $2002 / BPL,
+        ld (in_nmi), a          ; NMI on, its handler reading $2002 too)
 isr_nonmi:
         call ppu_apply
 if MMC3
         ld a, 1                 ; the scanline IRQs of the coming frame
         ld (in_nmi), a
         call irq_frame
+        ld hl, ppu_status       ; the main program sees the flag before those IRQs,
+        set 7, (hl)             ; which may read $2002 (Low G Man $D56F)
         xor a
         ld (in_nmi), a
 endif
+if CHR_ROM_SWITCHED - MMC3_CHR
+        ld hl, chr_late         ; a vblank came while the handler ran: load the
+        ld a, (hl)              ; CHR banks it left (see isr)
+        ld (hl), 0
+        or a
+        ret z
+        ld a, (chr_remap)
+        or a
+        call nz, chr_remap_do
+endif
         ret
+if CHR_ROM_SWITCHED - MMC3_CHR
+chr_late: db 0
+endif
 
 ; Run a 6502 interrupt handler as an interrupt of the code the vblank isr
 ; interrupted: HL = its call stub (call_nmi / call_irq). Its frame (PC
@@ -2165,9 +2690,20 @@ if FAITHFUL
         push de
 endif
         ld hl, (s6_ptr)
+if FAITHFUL
+        ld de, (ctx_n)          ; the interrupted PC: a handle (ctx_save), or the
+        ld a, (idle_fr)         ; real one if the program waits for this NMI:
+        or a                    ; some handlers look for the wait loop there
+        jr z, ir_pc             ; (Dragon Warrior $FE6D)
+        ld de, (idle_pc)
+ir_pc:  ld (hl), d
+        dec l
+        ld (hl), e
+else
         ld (hl), 0
         dec l
         ld (hl), 0
+endif
         dec l
         ld a, (p_id)
         push af
@@ -2185,6 +2721,14 @@ endif
         push af
         ld a, (s6_ptr)          ; the interrupt frame is just above this
         ld (ir_s6), a
+if FAITHFUL
+        ld (rs_sub + 1), a
+        ld a, $40
+        ld (rs_cp + 1), a
+        xor a
+        ld (tx_sv + 1), a
+        ld (tail_h), a
+endif
         ld hl, (bstk)
         push hl
         ld a, (cur_bank)
@@ -2214,6 +2758,13 @@ if MMC3
         ; they run, which a slower main loop isn't
         ld hl, (mm_sel)
         push hl
+if INTERP
+if FAITHFUL
+else
+        ld hl, (mm_regs + 6)    ; R6 and R7, for ir_back
+        push hl
+endif
+endif
 endif
 if MMC1
         ld hl, (m1_sr)          ; the interrupted code may be mid-way through a
@@ -2231,6 +2782,12 @@ if MMC1
         ld (m1_sr), hl
 endif
 if MMC3
+if INTERP
+if FAITHFUL
+else
+        pop bc
+endif
+endif
         pop hl
         ld a, (mm_sel)
         xor l
@@ -2245,12 +2802,29 @@ endif
         ld (wr_val), hl
         pop af
         call set_bank
+if MMC3
+if INTERP
+if FAITHFUL
+else
+        ld a, (cur_bank)        ; its bank is mapped: see ir_back in interp.asm
+        cp INTERP_BANK
+        call z, ir_back
+endif
+endif
+endif
         pop hl
         ld (bstk), hl
         pop af
         ld (ir_s6), a
         pop hl
         ld (ir_sp), hl
+if FAITHFUL
+        ld (rs_sub + 1), a
+        ld a, h
+        or l
+        jr nz, $+5              ; an outer handler goes on
+        ld (rs_cp + 1), a
+endif
         pop af
         ld (p_id), a
 if FAITHFUL
@@ -2261,9 +2835,28 @@ if FAITHFUL
         ld (hl), d
 endif
         ret
+if FAITHFUL
+ctx_exit:                       ; int_run returns here in a context ctx_pc brought back
+if MMC1
+        pop hl                  ; isr_nmi's saved S
+        pop hl
+        ld (m1_sr), hl          ; its unfinished serial write
+endif
+        ld sp, (isr_sp)
+        jp isr_exit
+ctx_n:  db INT_PCL, INT_PC      ; handle of the next context to save
+tail_h: db 0                    ; handle (low byte) of the code the last handler left (rti_pc)
+tail_ok: db 0                   ; not 0: a jump to it has come before any other interrupt
+                                ; shortcut: for good; per target PC if a game also sends
+                                ; its program elsewhere for good and never polls there
+hold_n: db 255                  ; vblanks an interpreted main program can still hold (isr)
+endif
+if FAITHFUL
+else
 nmi_dfr:
         ld hl, 0                ; the deferred NMI body (isr_nmi)
         jp dyn_call
+endif
 isr_sp: dw 0                    ; SP in the vblank isr after its pushes
 ir_sp:  dw 0                    ; SP at ir_call (rti_go returns through it)
 ir_s6:  db 0                    ; s6_ptr below the running handler's interrupt frame

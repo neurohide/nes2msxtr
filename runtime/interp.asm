@@ -11,6 +11,33 @@
 
 ; Entered through far_jump / far_call; bad_addr = the address that missed.
 interp_entry:
+; $0000 is the PC int_run fakes in the RTI frame: a handler that jumps to the
+; interrupted PC (Ghoul School $C2C3: TSX / LDA $0105,X ... JMP ($0023), NMI
+; during the $C14E MMC1 write) returns at once; the interrupted code resumes
+; after RTI. Carry is kept, Z is not 6502 state.
+if FAITHFUL
+        ex af, af'
+        ld hl, (bad_addr)
+        ld a, h
+        cp INT_PC
+        jr nz, ie_pc
+        ld a, l
+        and $F8
+        cp INT_PCL
+        jp z, ctx_pc
+ie_pc:
+        ex af, af'
+else
+        ld hl, (bad_addr)
+        inc h
+        dec h
+        jr nz, ie_pc
+        inc l
+        dec l
+        jp z, rts_sw
+ie_pc:
+endif
+ie_go:
         ld iy, (bad_addr)
 if JIT
         jp jit_enter
@@ -34,10 +61,100 @@ il:     push iy
         jp (hl)
 
 ; PC (IY) changed by a jump or a taken branch: translated code starts there?
-ij:     push iy
+; In the main program an interpreted loop that comes back to the same place with
+; the same A, X, Y waits for the NMI: an idle point, like those the translator
+; marks. And interpreted work is slower than the NES's: an NMI held back
+; meanwhile (isr) runs after 1024 jumps, about a NES frame of work.
+ij:
+if FAITHFUL
+        push af
+        ld a, (in_nmi)
+        or a
+        jr nz, ij_go            ; a handler runs to its end
+        push iy
+        pop hl
+        ld a, (ij_a)            ; the jump noted last
+        cp l
+        jr nz, ij_new
+        ld a, (ij_a + 1)
+        cp h
+        jr nz, ij_new
+        ld a, (ij_a + 2)
+        cp c
+        jr nz, ij_new
+        ld a, (ij_a + 3)
+        cp e
+        jr nz, ij_new
+        pop af
+        push af
+        ld hl, ij_a + 4
+        cp (hl)
+        jr nz, ij_new
+        inc hl
+        inc (hl)                ; third time in a row: not two calls of a routine
+        ld a, (hl)              ; with the same registers (a multiply, Castle of
+        cp 3                    ; Dragon $F5C7)
+        jr c, ij_go
+        pop af
+        push iy
+        pop hl
+        call idle_poll
+        push af
+        ld a, (poll_seen)       ; still waiting: 2, see at_wait. Not if the held
+        add a, a                ; NMI ran just now (Xexyz, Days of Thunder)
+        ld (poll_seen), a
+        pop af
+        jr ij_run
+ij_new: ld hl, ij_n
+        dec (hl)
+        jr z, ij_256
+        ld a, (hl)
+        and 15
+        jr nz, ij_go
+        ld (poll_seen), a       ; note this one: loops of up to 5 jumps
+        ld (ij_a + 5), a
+        ld (ij_a), iy
+        ld a, c
+        ld (ij_a + 2), a
+        ld a, e
+        ld (ij_a + 3), a
+        pop af
+        push af
+        ld (ij_a + 4), a
+        jr ij_go
+ij_256: inc hl
+        ld a, (hl)
+        or a
+        jr z, ij_go
+        dec (hl)
+        jr nz, ij_go
+        ld a, (nmi_pend)
+        or a
+        jr z, ij_go
+        pop af
+        call ij_nmi
+        jr ij_run
+ij_nmi: di
+        push af
+        ld (idle_pc), iy        ; between two instructions: a real PC too
+        jp nmi_late
+ij_go:  pop af
+ij_run:
+endif
+        push iy
         pop hl
         di
         ex af, af'
+if FAITHFUL
+        ld a, h
+        cp INT_PC
+        jr nz, ij_pc
+        ld a, l
+        and $F8
+        cp INT_PCL
+        jp z, ctx_pc
+ij_pc:
+endif
         call dyn_find           ; A = bank, HL = Z80 address
         cp INTERP_BANK
         jr z, ij_stay
@@ -296,11 +413,19 @@ x_dec:  push hl
         call mem_rd
         dec l
 rmw_w:  ld d, l
-        push af
-        ld a, l
-        ld (wr_val), a
-        pop af
+        ld (wr_val), hl
         pop hl
+if MMC1
+        push af                 ; MMC1 takes the first of the two writes, the old
+        bit 7, h                ; value (INC $FFFF clears its shift register)
+        jr z, rmw_ram
+        push hl
+        call rom_rd
+        ld (wr_val), hl
+        pop hl
+rmw_ram:
+        pop af
+endif
         call mem_wr_v
         jp il
 
@@ -349,11 +474,19 @@ x_tya:  ld a, e
         ld d, a
         jp il
 x_tsx:  ld hl, (s6_ptr)
+if FAITHFUL
+        ld (tx_sv), hl          ; see txs_rt
+endif
         ld c, l
         ld d, c
         jp il
-x_txs:  ld hl, s6_ptr
+x_txs:
+if FAITHFUL
+        call txs_rt
+else
+        ld hl, s6_ptr
         ld (hl), c
+endif
         jp il
 x_clc:  scf
         ccf
@@ -399,8 +532,30 @@ x_plp:  call plp_rt
 ; Branches: the offset follows
 x_bne:  inc d
         dec d
-        jr nz, br_do
-        jr br_no
+        jr z, br_no
+        call fetch              ; L = offset; -3 to DEX or DEY: a delay loop, not
+        push af                 ; worth 256 rounds here (Bionic Commando $C7BA:
+        ld a, l                 ; 15 frames of them), it ends with X or Y = 0
+        cp $FD
+        jr nz, br_off
+        push iy
+        pop hl
+        dec hl
+        dec hl
+        dec hl
+        call mem_rd
+        ld a, l
+        cp $CA
+        jr z, bn_x
+        cp $88
+        ld a, $FD
+        jr nz, br_off
+        ld e, b
+        jr bn_end
+bn_x:   ld c, b
+bn_end: ld d, b
+        pop af
+        jp il
 x_beq:  inc d
         dec d
         jr z, br_do
@@ -429,7 +584,7 @@ br_no:  inc iy
 br_do:  call fetch              ; L = offset
         push af
         ld a, l
-        exx
+br_off: exx
         ld e, a
         ld d, 0
         bit 7, e
@@ -447,40 +602,65 @@ br_pos: push iy
 ; ---------------------------------------------------------------------------
 ; Jumps
 x_jmp:  call am_abs
+if FAITHFUL
+        push af
+        push de
+        push iy
+        pop de                  ; past the operand
         push hl
         pop iy
+        ex de, hl
+        or a
+        sbc hl, de
+        ld a, l
+        sub 3
+        or h
+        pop de
+        jr z, xj_self
+        pop af
+        jp ij
+xj_self:
+        pop af
+        push iy
+        pop hl
+        call idle_poll          ; JMP to itself: waits for the NMI
+else
+        push hl
+        pop iy
+endif
         jp ij
 x_jmpi: call am_abs              ; HL = the pointer; the 6502 wraps its low byte
         call rdwz
 if FAITHFUL
-; PLA / PLA ... JMP (p) to the return address + 1 is the routine's RTS (Trolls
-; $EBBF, a data stack on the 6502 one): drop the js_int frame, else it leaks.
+else
+; PHA / PHA / JMP (p) with the address after the JMP - 1 pushed: a call, as
+; translated code takes it (Mario is Missing $F006, $C0F9). The callee's RTS
+; returns through jp_ret, which pulls the pair; a js_ret below stays put. A
+; table can sit between the two (Simpsons Space Mutants $D737 returns to
+; $D73E): up to 31 bytes on is a call too.
         ex af, af'
-        push de
-        ex de, hl               ; DE = target
-        ld hl, 2
-        add hl, sp              ; the frame above the saved DE
-        ld a, (hl)
-        cp js_ret & $FF
-        jr nz, xj_no
-        inc hl
-        ld a, (hl)
-        cp js_ret >> 8
-        jr nz, xj_no
-        inc hl
-        ld a, (hl)              ; the IY js_int saved: the return address + 1
-        cp e
-        jr nz, xj_no
-        inc hl
-        ld a, (hl)
-        cp d
-        jr nz, xj_no
+        exx
+        ld hl, (s6_ptr)
+        inc l
+        ld e, (hl)
+        inc l
+        ld d, (hl)
+        inc de
+        push iy
         pop hl
-        pop af                  ; js_ret
-        pop af                  ; IY
+        or a
+        sbc hl, de              ; PC after the JMP - the pushed address
+        jr z, xj_c
+        ld a, h
+        inc a
+        jr nz, xj_x
+        ld a, l
+        cp $E1
+        jr c, xj_x
+xj_c:   push de
+        ld hl, jp_ret
         push hl
-xj_no:  ex de, hl
-        pop de
+xj_x:   exx
         ex af, af'
 endif
 interp_indirect:
@@ -504,6 +684,8 @@ if FAITHFUL
         ld (hl), d
         exx
         pop af
+        jr interp_indirect
+x_rts:  jp rts_sw
 else
         push af
         call eng_is             ; Z: a dispatcher, which reads its return address
@@ -511,31 +693,76 @@ else
         call inl_is             ; Z: an untraced routine that pulls it
         jr z, js_inl
         pop af
-endif
         di
         ex af, af'
         call dyn_find
         cp INTERP_BANK
         jp z, js_int
+; The frame is [xret][js_far][IY][S]: S = the 6502 stack pointer at the JSR.
+; A js_far frame on top from this same JSR, at the current S or below it, is
+; dead: its callee left by a jump and the 6502 code came round again (Panic
+; Restaurant $FA01: $F859 dispatches to $F410, which JMPs to $ACA5). Drop it,
+; or each pass leaks. Only the same site: a callee can move its return higher
+; on the 6502 stack and still RTS to it (Adventures of Lolo 3 JSR $CE2C).
+js_fd:  push af
+        push hl
+        ld hl, 4
+        add hl, sp
+        ld a, (hl)
+        cp xret & $FF
+        jr nz, js_fk
+        inc hl
+        ld a, (hl)
+        cp xret >> 8
+        jr nz, js_fk
+        inc hl
+        ld a, (hl)
+        cp js_far & $FF
+        jr nz, js_fk
+        inc hl
+        ld a, (hl)
+        cp js_far >> 8
+        jr nz, js_fk
+        inc hl
+        inc hl
+        inc hl                  ; its S
+        ld a, (s6_ptr)
+        cp (hl)
+        jr c, js_fk             ; S now < its S: still live
+        push de
+        push iy
+        pop de
+        dec hl
+        ld a, (hl)
+        cp d
+        jr nz, js_fi
+        dec hl
+        ld a, (hl)
+        cp e
+js_fi:  pop de
+        jr nz, js_fk
+        pop hl
+        pop af
+        ld (fc_tgt), hl
+        ld hl, 8
+        add hl, sp
+        ld sp, hl
+        ld hl, (bstk)           ; and its bank stack entry
+        inc hl
+        ld (bstk), hl
+        ld hl, (fc_tgt)
+        jr js_fd
+js_fk:  pop hl
+        pop af
+        push hl
+        ld hl, (s6_ptr)
+        ex (sp), hl
         push iy                 ; the translated callee may jump back into the
         call far_call           ; interpreter (interp_entry reloads IY), whose
 js_far: pop iy                  ; RTS returns here (xret restores this bank)
-if FAITHFUL
-js_pc:  push hl                 ; the PC that RTS pulled + 1: the callee may have
-        push de                 ; changed it (World Games: JSR $FF31 skips 3
-        ld hl, (s6_ptr)         ; inline argument bytes). Flags kept.
-        ld d, (hl)
-        dec l
-        ld e, (hl)
-        inc de
-        push de
-        pop iy
-        pop de
-        pop hl
-endif
+        inc sp                  ; the S
+        inc sp
         jp il
-if FAITHFUL
-else
 ; JSR to a dispatcher (or an inline-table routine), as translated code does it:
 ; eng_mark when the caller pushed the case's return address (PHA/PHA), the
 ; 6502 return address pushed for the dispatcher to read, and a jump: the
@@ -603,23 +830,33 @@ inl_is: push bc
         ld h, a
         ld l, c
         cp $80
-        jr c, ii_no
+        jp c, ii_no
         jr ii_go
 ii_nj:  dec hl
-ii_go:  ld b, 5
+ii_go:  ld b, 6                 ; Gumshoe $A89D: STX / STY / ASL / TAY / INY / PLA
 ii_op:  call ii_rd
         cp $68                  ; PLA
         jr z, ii_pla
-        ld de, ii_one
+        cp $08                  ; PHP / PLA saves P (AD&D Pool of Radiance $EA11)
+        jr nz, ii_o1
+        call ii_rd
+        cp $68
+        jr z, ii_nx
+        jp ii_no
+ii_o1:  ld de, ii_one
         call ii_in
         jr z, ii_nx
         ld a, c                 ; ii_in lost it
+        cp $20                  ; Swamp Thing $DD43: JSR / BCS / BCC / JSR / BCS / PLA
+        jr z, ii_o2
         ld de, ii_two
         call ii_in
-        jr nz, ii_no
-        inc hl                  ; the operand
+        jp nz, ii_no
+        dec hl
+ii_o2:  inc hl                  ; the operand
+        inc hl
 ii_nx:  djnz ii_op
-        jr ii_no
+        jp ii_no
 ii_pla: call ii_rd
         cp $85                  ; STA zp
         jr nz, ii_no
@@ -687,8 +924,8 @@ ii_l:   ld a, (de)
         jr ii_l
 ii_nf:  inc a                   ; NZ
         ret
-ii_one: db $AA, $A8, $8A, $98, $18, $38, $EA, 0     ; TAX TAY TXA TYA CLC SEC NOP
-ii_two: db $A9, $A2, $A0, $A5, $85, $86, $84, 0     ; LDA/LDX/LDY #, LDA zp, STA/STX/STY zp
+ii_one: db $AA, $A8, $8A, $98, $18, $38, $EA, $0A, $C8, $E8, 0 ; TAX TAY TXA TYA CLC SEC NOP ASL INY INX
+ii_two: db $A9, $A2, $A0, $A5, $85, $86, $84, $90, $B0, 0 ; LDA/LDX/LDY #, LDA zp, STA/STX/STY zp, BCC, BCS
 
 ; HL = NES address: Z when it is in eng_tab / site_tab (count, then words).
 ; Keeps BC, DE, HL; A is lost.
@@ -722,7 +959,6 @@ ih_no:  inc a                   ; A = 1: NZ
 ih_out: pop bc
         pop de
         ret
-endif
 js_int: ex af, af'
         ei
         push iy                 ; interpreted routine: nested, its RTS returns
@@ -733,45 +969,38 @@ else
         call il
 endif
 js_ret:
-if FAITHFUL
-        inc sp                  ; a translated RET can land on a frame whose JSR
-        inc sp                  ; callee pulled its return (JSR $CA46): resume at
-        jp js_pc                ; the word the 6502 stack holds, not the saved IY
-else
         pop iy
         jp il
+jp_ret: pop iy                  ; x_jmpi's call: the RTS pulls the pushed pair
+        push af
+        ld hl, s6_ptr
+        inc (hl)
+        inc (hl)
+        pop af
+        jp il
+if MMC3
+; ir_ret, the interpreter was interrupted: map the PRG banks it had again
+; (C = R6, B = R7). Mario is Missing $CCF1 maps bank 6 behind $042F, its NMI
+; restores from $042F: a window the NES main loop closes long before vblank,
+; interpreted code doesn't. Translated code keeps the handler's banks (Kabuki
+; Quantum Fighter switches them for its waiting main loop).
+; Not in FAITHFUL builds: there the NMI waits until the program does.
+ir_back:
+        ld a, (mm_sel)
+        push af
+        ld a, 6
+        ld (mm_sel), a
+        ld l, c
+        call mm_8001
+        ld a, 7
+        ld (mm_sel), a
+        ld l, b
+        call mm_8001
+        pop af
+        ld (mm_sel), a
+        ret
 endif
 x_rts:
-if FAITHFUL
-        ex af, af'
-        pop hl                  ; distinguish an interpreted JSR from a jump
-        push hl
-        ld a, h
-        cp js_ret >> 8
-        jr nz, xr_faith_dyn
-        ld a, l
-        cp js_ret & $FF
-        jr nz, xr_faith_dyn
-        push de
-        ld hl, (s6_ptr)
-        inc l
-        ld e, (hl)
-        inc l
-        ld d, (hl)
-        ld (s6_ptr), hl
-        inc de                  ; the callee may have changed the NES return PC
-        ld hl, 4
-        add hl, sp
-        ld (hl), e              ; replace the IY restored by js_ret
-        inc hl
-        ld (hl), d
-        pop de
-        ex af, af'
-        ret
-xr_faith_dyn:
-        ex af, af'
-        jp rts_sw                ; no js_ret frame: a translated JSR's Z80 frame, or the 6502 stack
-else
 ; PHA / RTS: the routine pushed its own target (Wolverine $814F, sound driver
 ; PHA/PHA/RTS jump table); the Z80 frame stays for the case's own RTS.
 ; shortcut: an NMI between the PHA and the RTS that runs an interpreted PHA hides it; track the last op if that shows up.
@@ -816,12 +1045,26 @@ xr_jsr: pop af
         push af
         ld a, h
         cp js_ret >> 8
-        jr nz, xr_eng
+        jr nz, xr_emp
         ld a, l
         cp js_ret & $FF
-        jr nz, xr_eng
+        jr nz, xr_emp
         pop af
         ret
+xr_emp: ld a, h
+        cp jp_ret >> 8
+        jr nz, xr_em2
+        ld a, l
+        cp jp_ret & $FF
+        jr nz, xr_em2
+        pop af
+        ret
+xr_em2: ld a, h                 ; the empty Z80 stack: rts_empty expects S already
+        cp rts_empty >> 8       ; moved by a translated RTS, this one hasn't; pull the
+        jr nz, xr_eng           ; return from page 1 (Mario is Missing $C183: JMP ($4C)
+        ld a, l                 ; after PHA/PHA, the routine's own PHA/PLA in between)
+        cp rts_empty & $FF
+        jr z, xr_hit
 ; Otherwise the code was reached by a jump (e.g. a dispatcher case that jumps
 ; into untranslated code: Castlevania $F546 JMP $80E3) or called from
 ; translated code: rts_eng pops the pair a dispatcher call pushed, if any.
@@ -1019,3 +1262,90 @@ x_bad:  push iy
         dec hl
         ld (bad_addr), hl
         jp crash
+
+if FAITHFUL
+; The PC an interrupt pushes is a handle, not the real one: the Z80 code it
+; stopped can be in the middle of a 6502 instruction. When the handler leaves
+; for another task, ctx_save keeps the Z80 stack of the stopped code (its
+; registers, bank and pending writes are on it, see int_run) in that slot. A
+; jump to INT_PC:(INT_PCL + slot), whoever makes it, brings it back.
+ctx_save:
+        ld a, (ctx_n)
+        call ctx_at
+        ex de, hl
+        inc a
+        and 7                   ; shortcut: 8 stopped tasks, the oldest is lost
+        or INT_PCL
+        ld (ctx_n), a
+        ld hl, (ir_sp)
+        ld a, STACK_TOP & $FF
+        sub l
+        ld c, a
+        cp 127                  ; too long for a slot: not saved, a jump to it stops
+        ld a, 0
+        jr nc, cs_len
+        ld a, l
+cs_len: ld (de), a
+        ret nc
+        inc de
+        ld a, (isr_sp)
+        ld (de), a
+        inc de
+        ld b, 0
+        ldir
+        ret
+
+; A = slot: HL = its 128 bytes. DE clobbered.
+ctx_at:
+        and 7
+        ld h, a
+        ld l, b                 ; (B = 0)
+        srl h
+        rr l
+        ld de, ctx_buf
+        add hl, de
+        ret
+
+; Jump to HL = a handle, 6502 A/F in AF'.
+ctx_pc:
+        di
+        ld a, (ir_sp + 1)
+        or a
+        jr z, ctx_go
+        ex af, af'              ; a handler jumps to the PC it interrupted
+        ei                      ; (Ghoul School $C2C3: TSX / LDA $0105,X ...
+        jp rts_sw               ; JMP ($0023), NMI during the $C14E MMC1 write):
+ctx_go:                         ; return at once, its RTI runs that code
+        ld a, (tail_h)
+        cp l
+        jr nz, cg_ctx
+        ld (tail_ok), a
+cg_ctx: ld a, l
+        ld b, 0
+        call ctx_at
+        ld d, STACK_TOP >> 8
+        ld e, (hl)
+        ld a, e
+        or a
+        jp z, crash             ; never saved
+        inc hl
+        ld a, (hl)
+        inc hl
+        ld (isr_sp), a
+        ld a, d
+        ld (isr_sp + 1), a
+        ld (ir_sp), de
+        ld a, STACK_TOP & $FF
+        sub e
+        ld c, a
+        ldir
+        ld hl, (ir_sp)
+        ld sp, hl
+        ld c, 14 + 2 * (MMC1 + MMC3)    ; past int_run's pushes: its return
+        add hl, bc
+        ld (hl), ctx_exit & $FF
+        inc hl
+        ld (hl), ctx_exit >> 8
+        jp ir_ret
+ctx_buf: defs 8 * 128, 0
+endif

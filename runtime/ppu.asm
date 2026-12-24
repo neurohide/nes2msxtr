@@ -107,6 +107,14 @@ io_r_2002:
         pop af
         ret
 r2002_set:
+        ld a, (in_nmi)          ; a handler can wait for the end of vblank by this
+        or a                    ; flag (Zelda 2 $A737, Lifeforce $F9B3), and no isr
+        jr z, r2002_s1          ; clears it meanwhile: clear on every 32nd read
+        ld a, (s0_state)
+        inc a
+        and 31
+        ld (s0_state), a
+r2002_s1:
         set 6, l
         pop af
         ret
@@ -1334,6 +1342,10 @@ su_kb:  ld a, c
         ld (su_iff), a
         ld hl, su_stamp
         inc (hl)
+        jr nz, su_st
+        inc (hl)                ; not 0, the stamp of a slot no sprite has used: all
+su_st:                          ; 256 looked taken by this pass, and su_find went
+                                ; round for ever (AD&D Dragon Strike)
         ld c, 1                 ; attribute table at $3FE00, written entry by
                                 ; entry; C != 0: VRAM address must be set
         ld hl, OAM

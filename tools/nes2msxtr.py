@@ -26,7 +26,7 @@ from translator import Translator
 
 
 def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True, *,
-          candidates=(), unresolved=None, jit=False, force_faithful=False):
+          candidates=(), unresolved=None, jit=False):
     """Translate one ROM into out_dir and write its cartridge and report.
     Returns the memory map, the computed-jump targets and the warnings."""
     if jit and not interp: sys.exit("--jit requires the interpreter")
@@ -40,8 +40,9 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True, 
     P = nestrace.trace_with_pointers(c.prg, c.kind, extra, has_wram=c.wram_banks > 0)
     if not interp:
         required = []
-        if P.m1mode: required.append("MMC1 PRG modes 0-2")
-        if P.mode1 or P.mode1_unknown: required.append("MMC3 PRG mode 1")
+        # (boards without bank switching have no such sets)
+        if getattr(P, "m1mode", None): required.append("MMC1 PRG modes 0-2")
+        if getattr(P, "mode1", None) or getattr(P, "mode1_unknown", None): required.append("MMC3 PRG mode 1")
         if required:
             sys.exit("--no-interp cannot be used with " + " or ".join(required))
     if unresolved is not None:
@@ -50,7 +51,11 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True, 
     # 2. translate to Z80 and pack into code banks (one bank if it fits)
     cap = bank_kb * 1024 - 0x100
     for multi in ((True,) if bank_kb < 32 or c.ux else (False, True)):
-        T = Translator(P, multi, c.wram_banks > 0, interp, force_faithful)
+        # Every return follows the 6502 stack: guessing which games never touch
+        # it cost crashes. shortcut: the translator and the runtime still hold the
+        # old mode (returns on the Z80 stack alone), for the unit tests only; take
+        # it out when no game needs a comparison with it any more
+        T = Translator(P, multi, c.wram_banks > 0, interp, True)
         if rom[7:16] in (b"DiskDude!", b"DisNi0330"):
             T.recovered.add(f"legacy header signature, assuming mapper {c.mapper} from byte 6 (bytes 7-15 ignored)")
         # multi-bank: leave room in each bank for copies of hot routines
@@ -88,8 +93,6 @@ if __name__ == "__main__":
                     help="no 6502 interpreter bank: a jump to an untraced address stops (discover.py uses this)")
     ap.add_argument("--jit", action="store_true", help="(default) cache short Z80 blocks in the interpreter bank")
     ap.add_argument("--no-jit", action="store_true", help="leave the interpreter without the block cache")
-    ap.add_argument("--faithful", action="store_true",
-                    help="keep JSR return addresses on the 6502 stack too (slower, exact; TSX games get it anyway)")
     a = ap.parse_args()
     build(a.rom, a.out, a.crop, a.bank_kb, a.pad_kb, a.splash, not a.no_interp,
-          jit=not (a.no_jit or a.no_interp), force_faithful=a.faithful)
+          jit=not (a.no_jit or a.no_interp))

@@ -31,11 +31,23 @@ class LearnJumps(unittest.TestCase):
             with patch.dict(learn.os.environ, LEARN_UNRESOLVED="0"), \
                     patch.object(learn, "entry_path", return_value=entries), \
                     patch.object(learn, "measure", side_effect=measure), \
-                    patch.object(learn, "save_edges", return_value={(0, 0x8100)}), \
+                    patch.object(learn, "save_edges", return_value={(0, 0x8100), (1, 0x8100)}), \
                     patch.object(learn.nes2msxtr, "build", side_effect=build):
                 learn.main(rom, out)
-            self.assertEqual(attempts, [[0x18100, 0x28100], [0x28100], [0x18100]])
+            self.assertEqual(attempts, [[0x28100, 0x18100], [0x28100], [0x18100]])
             self.assertEqual(entries.read_text(), "1 8100\n")
+
+    def test_routine_maps_a_miss_to_its_called_entry(self):
+        rom = bytearray([0xea]) * 0x8000
+        rom[0x0010:0x0013] = bytes([0x20, 0x00, 0xc1])   # JSR $C100
+        rom[0x4105] = 0x60                                  # RTS at $C105
+        mem = Mem(bytes(rom), "nrom")
+        jsrs = {0xc100}
+        self.assertEqual(learn.routine(mem, jsrs, 0xc103), 0xc100)
+        self.assertEqual(learn.routine(mem, jsrs, 0xc100), 0xc100)
+        self.assertIsNone(learn.routine(mem, jsrs, 0xc107))   # past the RTS
+        rom[0x4102] = 0x4c                                  # JMP $EAEA: $C103 is mid-operand
+        self.assertIsNone(learn.routine(Mem(bytes(rom), "nrom"), jsrs, 0xc103))
 
     def test_trial_requires_execution_in_the_observed_bank(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -130,7 +142,7 @@ class LearnJumps(unittest.TestCase):
                           (mem, {0xc000, 0xd000}, {"new warning"})]:
                 with patch.object(learn, "entry_path", return_value=entries), \
                         patch.object(learn, "measure", return_value=[Counter({(0, 0xd000): 5})]), \
-                        patch.object(learn, "save_edges", return_value=set()), \
+                        patch.object(learn, "save_edges", return_value={(0, 0xd000)}), \
                         patch.object(learn.nes2msxtr, "build", side_effect=[before, trial]), \
                         self.assertRaisesRegex(SystemExit, "Entries unchanged"):
                     learn.main(rom, out)

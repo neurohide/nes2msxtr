@@ -12,7 +12,7 @@ import tempfile
 
 from entry_store import entry_path
 import nes2msxtr
-from nestrace import OPS
+from nestrace import MODES, OPS
 
 
 def target(mem, bank, pc):
@@ -26,6 +26,23 @@ def target(mem, bank, pc):
     if mem.rd(address) not in OPS or mem.rd(address) == 0:
         return None
     return address
+
+
+def routine(mem, jsrs, address):
+    """Entry of the JSR-called routine whose straight-line code reaches address
+    (no RTS/RTI before it), or None. jsrs: 16-bit operands of every JSR in PRG."""
+    for start in range(address, max(address - 0x100, address & ~0xffff | 0x8000 - 1), -1):
+        if start & 0xffff not in jsrs:
+            continue
+        a = start
+        while a < address:
+            op = mem.rd(a)
+            if op not in OPS or op in (0x00, 0x40, 0x60):
+                break
+            a += MODES[OPS[op][1]]
+        if a == address:
+            return start
+    return None
 
 
 def entry(address):
@@ -135,7 +152,7 @@ def main(rom, out, seconds="90"):
     name = rom.stem + ".rom"
     splash = os.getenv("DISCOVER_SPLASH", "")
     unresolved = set() if os.getenv("LEARN_UNRESOLVED") == "1" else None
-    options = dict(splash=splash, jit=os.getenv("JIT") != "0", force_faithful=bool(os.getenv("DISCOVER_FAITHFUL")))
+    options = dict(splash=splash, jit=os.getenv("JIT") != "0")
     mem, native, warnings = nes2msxtr.build(rom, out, 16, 32, unresolved=unresolved, **options)
     if unresolved is not None and not unresolved:
         print("No unresolved banked calls. Entries unchanged.")
@@ -148,11 +165,19 @@ def main(rom, out, seconds="90"):
     hits = sum(before, Counter())
     print(f"{sum(hits.values())} misses across {len(hits)} bank/address pairs")
     candidates, frequency = [], Counter()
+    prg = mem.prg
+    jsrs = {prg[i + 1] | prg[i + 2] << 8 for i in range(len(prg) - 2) if prg[i] == 0x20}
     # Prefer actual dispatch destinations to internal interpreter loops.
     for bank, pc in sorted(hits, key=lambda k: (k not in observed, -hits[k])):
         if unresolved is not None and pc not in unresolved:
             continue
         address = target(mem, bank, pc)
+        if address is not None and unresolved is None:
+            # Whole routines: a miss inside a called routine promotes its entry
+            # (Barbie $DD18 -> $DCD8). Mid-routine entries ($9E34) gave red
+            # screens; other destinations only when seen as a jump target.
+            address = routine(mem, jsrs, address) or (
+                address if (bank, pc) in observed else None)
         if address is not None and address not in native and address not in existing:
             frequency[address] += hits[bank, pc]
             if address not in candidates and len(candidates) < 32:
@@ -210,7 +235,19 @@ def main(rom, out, seconds="90"):
             f.write((entry(address) + "\n").encode())
     print(f"Added {len(candidates)} native targets to {path}")
     nes2msxtr.build(rom, out, 16, 32, **options)
+    return True
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), Path(sys.argv[2]), *sys.argv[3:])
+    # usage: learn_jumps.py game.nes out_dir [seconds] [rounds]
+    # Later rounds start from the entries the previous one saved; stop at the
+    # first round that adds nothing.
+    seconds = sys.argv[3] if len(sys.argv) > 3 else "90"
+    rounds = int(sys.argv[4]) if len(sys.argv) > 4 else 1
+    for n in range(rounds):
+        try:
+            if not main(Path(sys.argv[1]), Path(sys.argv[2]), seconds): break
+        except SystemExit as stop:
+            if n == 0: raise
+            print(f"Round {n + 1}: {stop}")
+            break

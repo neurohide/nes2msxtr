@@ -36,6 +36,7 @@ def plan_segments(c, P, bank_of, banks, interp, pad_kb):
     for site, bk in P.xbank.items():
         dyn |= {P.mem.banked(P.code[site][3], b) for b in bk or ()}
     for targets in P.resume.values(): dyn.update(targets)
+    dyn.update(P.ind_call.values())
     dyn.update(P.nmis)
     for targets in P.brk_services.values(): dyn.update(targets)
     dyn.add(P.vectors["IRQ"])
@@ -90,6 +91,7 @@ def plan_segments(c, P, bank_of, banks, interp, pad_kb):
         dyn=dyn,
         dyn_org=dyn_org,
         dyn_parts=dyn_parts,
+        self_rts={a for a, tg in P.dispatch.items() if tg and a in tg and P.code[a][1] == "RTS"},
         key=key,
         nbk=nbk,
         nmi=nmi,

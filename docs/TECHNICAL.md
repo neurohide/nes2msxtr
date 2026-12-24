@@ -57,14 +57,27 @@ the game ever branches on it. NES RAM sits at `$C000`. ROM data is read through 
 **Stack:**
 - `PHA`/`PLA`/`PHP`/`PLP` use a real 6502 stack in NES page 1, with S kept by
   the runtime. `PHP` pushes a real status byte (N V 1 B D I Z C).
-- Return addresses live on the Z80 stack. If the game uses `TSX`, `JSR` also
-  writes the 6502 return address into page 1, so stack peeking sees what it
-  would on a NES. The report says which mode was chosen.
-- `TXS` switches the emulated page-1 stack pointer. Builds with `TXS` keep
-  `JSR` return bytes there, so returns after a stack switch use the selected
-  6502 stack instead of the stale Z80 call frame.
-- The NMI pushes a 3-byte frame. Its PC bytes are zero, because the
-  interrupted 6502 PC isn't known.
+- `JSR` writes its return address into page 1 and `RTS` reads it back from
+  there, so the 6502 stack alone decides where a return goes, as on a NES. A
+  game may read or move the stack pointer, drop return addresses or switch
+  tasks. A cache page (`RC` in `runtime/defs.asm`) holds the Z80 address that
+  belongs to each stack slot. An address that isn't in it goes through the
+  jump lookup.
+- Up to version 1.7, a game that seemed to use the stack only for calls and
+  saved registers kept its return addresses on the Z80 stack alone. That was a
+  few percent faster, but a wrong guess crashed the game. The translator still
+  has this mode for its unit tests. Builds no longer use it.
+- The NMI pushes a 3-byte frame. When it interrupts a known wait loop, the
+  frame holds the loop's real 6502 PC (Dragon Warrior looks at it). Anywhere
+  else the interrupt can stop the translated code in the middle of an
+  instruction, so the PC is a handle: one of 8 addresses where the game has no
+  code, chosen for each game (`handle_window` in `tools/artifacts.py`). When a
+  handler leaves for another task, the runtime keeps the stopped program in one
+  of 8 slots, and a jump to the handle resumes it.
+- Some handlers put another PC in that frame to run more code after the `RTI`,
+  and that code then jumps back to the interrupted PC (the sound driver of
+  Mega Man 3). Once the runtime has seen such a jump, it treats that code as
+  part of the interrupt and holds the next NMI until it is done.
 
 **Overlapping instructions**
 
@@ -105,6 +118,8 @@ MMC1 PRG modes 0–3 and MMC3 PRG modes 0–1 update the runtime PRG read window
 After a control write that changes the active mapping, execution resumes via
 the mapper-aware jump lookup. Untranslated code then runs in the interpreter,
 which reads from the active PRG banks. These modes need the interpreter enabled.
+In games that can change the mode, translated reads and jumps into a window
+another mode remaps also use the active mapping instead of a fixed address.
 
 The MMC3 tracer also recognizes a helper that saves the previous PRG pair,
 converts Y to an even bank number, and writes consecutive banks to R6
@@ -298,7 +313,31 @@ still busy at vblank, the NMI is held back (up to 8 frames) and run when the
 main loop reaches its wait, once per vblank missed, like a NES lag frame:
 the game slows down instead of showing half-built sprites. This only applies
 while the game is actually using such a wait (one seen in the last 8
-frames).
+frames). After the game turns the NMI on, it gets up to 3 frames to reach its
+first wait. When no wait comes for 8 frames, one NMI runs in the middle of the
+main loop's work, as on a NES, and the ones held back are dropped. If the
+handler then takes longer than a frame, the main loop gets the next frame for
+itself.
+
+A vblank that comes while a handler is still running queues one more NMI, never
+two. A game that counts frames in its handler and waits for a multiple of 8
+would otherwise see every second value only, and could wait for ever.
+
+The same happens when the main program runs in the interpreter. There the
+wait is found at run time: a loop that comes round for the third time with
+the same registers. Without one, the NMI runs after 1,024 interpreted jumps,
+about one NES frame of work. After 255 vblanks without a wait it is no longer
+held.
+
+Not every wait is the main loop's: some games also wait for an NMI in the
+middle of a load. The held NMIs therefore all run only if the 6502 stack
+pointer is where it was at the previous wait. Otherwise one runs and the
+others are dropped.
+
+An NMI handler can wait too, for another NMI or for a flag that an MMC3
+scanline IRQ sets (Bucky O'Hare). Both run only after the handler, so a
+handler that waits becomes the main program. Its `RTI` resumes the program it
+interrupted.
 
 **Sound:**
 - Pulse 1 → PSG A, pulse 2 → PSG B, triangle → PSG C. Noise is mixed into C.
@@ -319,7 +358,7 @@ original test ROMs:
 - `stacktest`: `PHA`/`PHA`/`RTS` through split and word tables (also inside the
   NMI), `JMP (ptr)` tables, `TSX` reads of pushed bytes and of `JSR` return
   addresses, `TSX`/`TXS` save and restore, `PHP`/`PLP` status bytes, return-frame
-  drops with a faithful stack, an inline jump-table engine, a comparison
+  drops, an inline jump-table engine, a comparison
   operand that doubles as a load, and a table that selects between a load
   and a return in its operand, plus a subroutine that reads three inline
   bytes and returns past them. It shows a green
@@ -363,6 +402,9 @@ These are reported in `report.txt` where detectable:
 - MMC3: the IRQ handler runs right after the NMI rather than at its line,
   and a split shows from the next frame on. IRQs masked by I are dropped for
   that frame. CHR banks switched mid-frame are not shown per line.
+- CHR ROM banks are loaded at vblank, one set for the whole frame. Except on
+  MMC3, banks switched by an NMI handler that runs past vblank are loaded when
+  it ends, because it may switch them back (Mickey Mousecapade).
 - UxROM: banked code is assumed to run with its own bank mapped (code that
   switches the bank under itself isn't followed). Bus conflicts are not
   emulated; games write the value the ROM holds anyway.

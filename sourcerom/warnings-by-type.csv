@@ -1,3 +1,3 @@
 ﻿Category,Warnings,ROM files
-Unmapped I/O,100,52
-Indirect jump through I/O,65,32
+Unmapped I/O,101,53
+Indirect jump through I/O,69,34

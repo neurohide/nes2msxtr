@@ -155,15 +155,15 @@ public partial class MainWindow : Window
     void UpdateRunEnabled()
     {
         var core = _deps.Project.Ok == true && _deps.Python.Ok == true && _deps.Z80Asm.Ok == true;
-        var needsEmulator = DiscoveryMode.SelectedIndex != 2;
+        var needsEmulator = DiscoveryMode.SelectedIndex == 0;
         RunBtn.IsEnabled = core && (!needsEmulator || _deps.OpenMsx.Ok == true && _deps.Roms.Ok == true);
     }
 
     void UpdateDiscoveryControls()
     {
-        var enabled = DiscoveryMode.SelectedIndex != 2;
+        var enabled = DiscoveryMode.SelectedIndex == 0;
         SecsNum.IsEnabled = PlayBox.IsEnabled = PokesBox.IsEnabled = PlayLabel.IsEnabled = PokesLabel.IsEnabled = enabled;
-        RoundsNum.IsEnabled = RoundsLabel.IsEnabled = DiscoveryMode.SelectedIndex == 0;
+        RoundsNum.IsEnabled = RoundsLabel.IsEnabled = enabled;
     }
 
     async Task InstallAsync()
@@ -299,29 +299,25 @@ public partial class MainWindow : Window
         Task<int> Py(IEnumerable<string> a, IDictionary<string, string>? env = null) =>
             Proc.RunAsync(py[0], py.Skip(1).Concat(a), root, Log, ct, env);
 
-        if (DiscoveryMode.SelectedIndex != 2)
+        // Learn jumps only: it validates each entry with a trial build.
+        if (DiscoveryMode.SelectedIndex == 0)
         {
-            var learn = DiscoveryMode.SelectedIndex == 1;
-            Ui(() => r.Status = learn ? "learn" : "discover");
+            Ui(() => r.Status = "learn");
             var env = new Dictionary<string, string>
             {
                 ["DISCOVER_PLAY"] = PlayBox.SelectedIndex == 0 ? "1" : "2",
                 ["OPENMSX"] = _deps.OpenMsxPath,
+                ["JIT"] = jit ? "1" : "0",
             };
             if (!string.IsNullOrWhiteSpace(PokesBox.Text)) env["DISCOVER_POKES"] = PokesBox.Text.Trim();
-            if (FaithfulChk.IsChecked == true) env["DISCOVER_FAITHFUL"] = "1";
-            var script = learn ? "learn_jumps.py" : "discover.py";
-            var args = new List<string> { Path.Combine("tools", script), r.Path, outDir,
-                ((int)(SecsNum.Value ?? 90)).ToString() };
-            if (learn) env["JIT"] = jit ? "1" : "0";
-            else args.Add(((int)(RoundsNum.Value ?? 60)).ToString());
+            var args = new List<string> { Path.Combine("tools", "learn_jumps.py"), r.Path, outDir,
+                ((int)(SecsNum.Value ?? 90)).ToString(), ((int)(RoundsNum.Value ?? 3)).ToString() };
             var rc = await Py(args, env);
-            if (rc != 0) Log($"{script} exited with {rc} (continuing with saved entries)");
+            if (rc != 0) Log($"learn_jumps.py exited with {rc} (continuing with saved entries)");
         }
 
         Ui(() => r.Status = "build");
         var build = new List<string> { Path.Combine("tools", "nes2msxtr.py"), r.Path, outDir };
-        if (FaithfulChk.IsChecked == true) build.Add("--faithful");
         if (!jit) build.Add("--no-jit");
         var rc2 = await Py(build);
         var built = Path.Combine(outDir, r.Name + ".rom");

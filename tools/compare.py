@@ -19,7 +19,7 @@ print(f"{len(diffs)} differing bytes" if diffs else "RAM matches the reference")
 bad = 0
 if len(sys.argv) > 4:
     sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
-    from nes2msxtr import bg_vram
+    from graphics import bg_vram
     want = bg_vram(open(sys.argv[3], "rb").read())
     got = open(sys.argv[4], "rb").read()[:0x10000]
     bad = sum(1 for i in range(0x10000) if want[i] != got[i])

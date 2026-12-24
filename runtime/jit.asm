@@ -47,7 +47,7 @@ jit_lookup:
         cp c
         jr nz,jit_cold
         inc hl
-        ld a,(nes_bank)
+        call jit_bank
         cp (hl)
         jr nz,jit_cold
         inc hl
@@ -79,7 +79,7 @@ jit_cold:
         inc hl
         ld (hl),c
         inc hl
-        ld a,(nes_bank)
+        call jit_bank
         ld (hl),a
         inc hl
         ld a,(nes_bank1)
@@ -92,8 +92,30 @@ jit_cold:
         pop af
         ei
         jp il
+
+; A = nes_bank and the mapper's PRG mode, for the tag. DE clobbered.
+jit_bank:
+if MMC3
+        ld a,(mm_sel)
+        and $40
+else
+if MMC1
+        ld a,(m1_control)
+        and $0c
+        add a,a
+        add a,a
+else
+        xor a
+endif
+endif
+        ld e,a
+        ld a,(nes_bank)
+        or e
+        ret
+
 jit_build:
-        inc hl                  ; skip the valid marker
+        inc (hl)                ; valid from now on
+        inc hl
         ex de,hl
 jit_next:
         push iy

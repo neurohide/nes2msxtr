@@ -228,7 +228,7 @@ m1_wr:
         push af
         di
         bit 7, l
-        jr nz, m1_rst
+        jr nz, m1_reset
         rr l                    ; bit 0 in at the top, 5 writes: bits 7-3
         ld a, (m1_sr)
         rra
@@ -264,6 +264,17 @@ m1_done:
         ei
 m1_di:  pop af
         ret
+; The reset write also sets PRG mode 3 (Robocop 3 sets mode 2, then
+; resets the shift register and runs JMP $C000 in the last bank)
+m1_reset:
+        ld a, (m1_control)
+        ld l, a
+        or $0C
+        cp l
+        jr z, m1_rst
+        ld (m1_control), a
+        call m1_map
+        jr m1_rst
 ; Control: mirroring (one-screen modes are not supported). It applies
 ; to $2007 at once; the V9990 map is rebuilt at vblank.
 m1_ctrl:
@@ -488,13 +499,15 @@ if MMC3_CHR
         ld a, 1
         ld (chr_remap), a
 endif
-m1_done:
-        pop af
-        jp po, m1_di
-        ei
-m1_di:  pop hl
+m1_done:                        ; EI last: a handler can send the program back
+        pop af                  ; with the Y it saved here (Bases Loaded 4 $C1E1)
+        pop hl
         pop de
+        jp po, m1_di
         pop af
+        ei
+        ret
+m1_di:  pop af
         ret
 ; A = 8K bank -> A = segment, E = window half ($80 / $A0)
 m1_seg: ld e, $80

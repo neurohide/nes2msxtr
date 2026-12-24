@@ -19,8 +19,8 @@
 #                                    40 s first, for games with an intro and menus)
 #   make test                        end-to-end check with the bundled test ROM
 #   make deps                        install the tools needed (tools/deps.sh)
-#   make itch VERSION=1.7            zip the tool (no ROMs) into dist/ for itch.io
-#   make installer VERSION=1.7       macOS .dmg into dist/ (Windows: installer/windows.ps1)
+#   make itch VERSION=1.8            zip the tool (no ROMs) into dist/ for itch.io
+#   make installer VERSION=1.8       macOS .dmg into dist/ (Windows: installer/windows.ps1)
 #   make icon                        regenerate the app icons from assets/
 
 ROM ?= testrom/testrom.nes
@@ -88,10 +88,10 @@ test-fallbacks: test-inline-return
 test-inline-return:
 	mkdir -p build/inline-return
 	python3 tools/test_fallbacks.py write-inline build/inline-return.nes
-	python3 tools/nes2msxtr.py $(NOSPLASH) --faithful build/inline-return.nes build/inline-return
+	python3 tools/nes2msxtr.py $(NOSPLASH) build/inline-return.nes build/inline-return
 	tools/omsx/run.sh build/inline-return/inline-return.rom build/inline-return 8
 	python3 tools/test_fallbacks.py verify-inline build/inline-return/msx_ram.bin
-	python3 tools/nes2msxtr.py $(NOSPLASH) --faithful --no-jit --bank-kb 2 build/inline-return.nes build/inline-return-mb
+	python3 tools/nes2msxtr.py $(NOSPLASH) --no-jit --bank-kb 2 build/inline-return.nes build/inline-return-mb
 	tools/omsx/run.sh build/inline-return-mb/inline-return.rom build/inline-return-mb 8
 	python3 tools/test_fallbacks.py verify-inline build/inline-return-mb/msx_ram.bin
 
@@ -175,7 +175,7 @@ portable:
 	python3 tools/package_tool.py --win-portable $(VERSION) dist/app-win-x64
 
 # macOS disk image (RID=osx-x64 for Intel); the Windows setup is installer/windows.ps1
-VERSION ?= 1.7
+VERSION ?= 1.8
 RID ?= osx-arm64
 installer:
 	installer/macos.sh $(VERSION) $(RID)

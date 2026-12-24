@@ -4,7 +4,7 @@ REG8 = {"a", "b", "c", "d", "e", "h", "l", "(hl)"}
 
 def zsize(ins):
     if isinstance(ins, tuple):
-        return 3
+        return {"LABEL": 0, "RC": 7}.get(ins[0], 3)
     if ins.startswith(";") or ins.endswith(":"): return 0
     m, _, ops = ins.partition(" ")
     ops = ops.replace(" ", "")

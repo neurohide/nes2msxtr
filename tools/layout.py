@@ -10,7 +10,7 @@ def item_size(it, multi):
     s = sum(zsize(x) for x in it[1])
     if multi:
         s += sum(FAR_CALL if isinstance(x, tuple) and x[0] == "CALL" else
-                 FAR_JP + 3 if isinstance(x, tuple) else 0 for x in it[1])
+                 FAR_JP + 3 if isinstance(x, tuple) and x[0] in ("JP", "JPCC") else 0 for x in it[1])
     return s
 
 def pack(items, cap, multi):
@@ -126,7 +126,13 @@ def emit_banks(banks, multi, cap=None, profile=None, indirect=(), probes=()):
                     out.append("        " + x)
                     continue
                 kind, *rest = x
-                if kind == "JP":
+                if kind == "LABEL": out.append(f"{label}_d:")    # lookup entry (translator ret_lines)
+                elif kind == "RC":      # note where this JSR returns to, for rts_sw
+                    out += ["        ld h,RC >> 8", f"        ld (hl),{label}_r >> 8", "        dec l", f"        ld (hl),{label}_r & $FF"]
+                elif kind == "RCD":     # what rts_sw compares, just before that place
+                    c = rest[0] - 1 & 0xFFFF
+                    out += [f"        db {c & 255},{c >> 8},{rest[1]}", f"{label}_r:"]
+                elif kind == "JP":
                     t = rest[0]
                     if local(t): out.append(f"        jp {local(t)}")
                     else: out += ["        " + y for y in far(t)]

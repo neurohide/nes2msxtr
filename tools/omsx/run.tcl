@@ -13,6 +13,14 @@ if {[info exists env(NES2MSX_PID_FILE)]} {
     set f [open $env(NES2MSX_PID_FILE) w]
     puts $f [pid]
     close $f
+    set mute on                 ;# hidden run: no sound while the user works
+    catch {set vsync off}       ;# with the display asleep vsync blocks forever
+    # SDL shows the window even under open -j: hide the app (no Accessibility
+    # permission needed), again later in case the window came up after.
+    set hide "ObjC.import('AppKit'); \$.NSRunningApplication.runningApplicationWithProcessIdentifier([pid]).hide"
+    foreach ms {300 1500 4000} {
+        after realtime [expr {$ms / 1000.0}] [list catch [list exec osascript -l JavaScript -e $hide &]]
+    }
     exec renice -n 10 -p [pid]
     after realtime 110 {exit}
 }

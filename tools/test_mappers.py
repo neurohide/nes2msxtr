@@ -90,6 +90,22 @@ class Mappers(unittest.TestCase):
                 0xFF61: (1, "DEX", "imp", None), 0xFF62: (2, "BPL", "rel", 0xF8), 0xFF64: (1, "TXS", "imp", None)}
         self.assertTrue(nestrace._empties_stack(wait, 0xFF64))
         self.assertFalse(nestrace._empties_stack({**wait, 0xFF5F: (2, "INX", "imp", None)}, 0xFF64))
+        # any fresh base: All-Pro Basketball $C11F LDX #$4F / TXS / LDX #0
+        base = {0xC11F: (2, "LDX", "imm", 0x4F), 0xC121: (1, "TXS", "imp", None), 0xC122: (2, "LDX", "imm", 0)}
+        self.assertTrue(nestrace._empties_stack(base, 0xC121))
+        # but LDX #$F0 / TXS / RTS switches to a stack the code pulls from
+        self.assertFalse(nestrace._empties_stack({**base, 0xC11F: (2, "LDX", "imm", 0xF0),
+                                                  0xC122: (1, "RTS", "imp", None)}, 0xC121))
+        # Shadow Warriors 2 $FB74: loop: ... DEX / BNE loop / DEX / TXS (X = $FF)
+        sw2 = {0xFB74: (1, "DEX", "imp", None), 0xFB75: (2, "BNE", "rel", 0xFD),
+               0xFB77: (1, "DEX", "imp", None), 0xFB78: (1, "TXS", "imp", None)}
+        self.assertTrue(nestrace._empties_stack(sw2, 0xFB78))
+        # Stack-Up $8102: LDX #0 / STX $2000 / STX $2001 / loop: LDA $2002 / BPL loop / DEX / TXS
+        su = {0x8102: (2, "LDX", "imm", 0), 0x8104: (3, "STX", "abs", 0x2000), 0x8107: (3, "STX", "abs", 0x2001),
+              0x810A: (3, "LDA", "abs", 0x2002), 0x810D: (2, "BPL", "rel", 0xFB),
+              0x810F: (1, "DEX", "imp", None), 0x8110: (1, "TXS", "imp", None)}
+        self.assertTrue(nestrace._empties_stack(su, 0x8110))
+        self.assertFalse(nestrace._empties_stack({**su, 0x810A: (3, "LDX", "abs", 0x2002)}, 0x8110))
 
     def test_mode_window_only_from_outside(self):
         from types import SimpleNamespace

@@ -24,7 +24,8 @@ RUNTIME:    equ $D700           ; runtime code + tables
 SC_TLO:     equ $FB00           ; sprite pattern cache, one entry per V9990
 SC_THI:     equ $FC00           ; pattern: key (tile low, tile/attr/size bits)
 SC_STAMP:   equ $FD00           ; and the spr_update pass that last used it
-STACK_TOP:  equ $FFF0           ; stack $FE00-$FFEF; never touches $FFFF
+RC:         equ $FE00           ; FAITHFUL: Z80 address each 6502 stack slot returns to
+STACK_TOP:  equ $FFF0           ; stack $FE00-$FFEF ($FF00 if FAITHFUL); never touches $FFFF
 
 ; variables
 ; win_seg (mapper segment currently in page 2) lives in rom_rd
@@ -104,6 +105,11 @@ idle_age:   equ VARS+92         ; vblanks since the main loop's last idle point
 brk_n:      equ VARS+93         ; BRK software interrupts being handled
 brk_ctx:    equ VARS+94         ; ... in_nmi when the last one started
 pad_strobe: equ VARS+95         ; NES controller strobe state
+ij_n:       equ APU + $50       ; FAITHFUL: interpreted jumps left of this NMI's share
+ij_a:       equ APU + $52       ; ... PC, X, Y, A of the jump noted last
+idle_s:     equ APU + $58       ; FAITHFUL: S at the last idle point
+idle_pc:    equ APU + $59       ; word: ... its 6502 PC
+idle_fr:    equ APU + $5B       ; the running NMI interrupted that wait: its frame holds idle_pc
 eng_s6:     equ APU + $50       ; 6 x (s6_ptr, call site, pushed pair, Z80 SP): dispatcher calls whose case returns through pushed bytes
 
 ; V9990 ports (GFX9000 at $60)

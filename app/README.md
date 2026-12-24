@@ -14,10 +14,10 @@ several ROMs at once:
 - **ROMs** panel: every `*.nes` in the ROMs folder with its SHA-1 and mapper.
   Tick one or more. "published" marks a ROM already in the output folder, and a
   red "ready to fix (N)" marks one with crash traces in `build/<game>/`.
-- **Discover** offers **Stop on miss**, **Learn jumps**, or **Off**.
-  Seconds and play mode apply to both discovery scripts; rounds apply to
-  **Stop on miss**. Optional RAM pokes use the scripts' `DISCOVER_POKES` syntax.
-  Learning records observed indirect targets and checks a trial build.
+- **Discover** offers **Learn jumps** (default) or **Off**. Seconds, rounds
+  (default 3) and play mode apply to learning. Optional RAM pokes use the
+  `DISCOVER_POKES` syntax. Each round records observed indirect targets, checks
+  a trial build and stops early when it adds nothing.
 - **Runtime JIT** on the **Convert** row enables experimental native code
   caching for every selected ROM, including when discovery is off. **Learn jumps**
   uses the same setting. It defaults to on and stays fixed during conversion.
@@ -114,16 +114,16 @@ The icon is made from `assets/0-nes-to-msx-turbor.png` (the artwork left of
 the NOTICE panel, without the text above and below it) by `make icon` (`tools/make_icon.py`); it writes
 `Assets/icon.png`, `installer/icon.ico` and `installer/icon.icns`.
 
-- **macOS**: `make installer VERSION=1.7` (add `RID=osx-x64` for Intel) writes
-  `dist/nes2msxtr-1.7-osx-arm64.dmg`: drag `nes2msxtr.app` to Applications.
+- **macOS**: `make installer VERSION=1.8` (add `RID=osx-x64` for Intel) writes
+  `dist/nes2msxtr-1.8-osx-arm64.dmg`: drag `nes2msxtr.app` to Applications.
   The project ships inside the app; the first start copies it to
   `~/nes2msxtr`, where the ROMs and the builds go. The app is signed ad hoc
   only, so the first time open it with right-click, Open.
 - **Windows** (on Windows, with the .NET 8 SDK, Python 3 and Inno Setup 6:
   `winget install JRSoftware.InnoSetup`):
 
-      powershell -ExecutionPolicy Bypass -File installer\windows.ps1 1.7
+      powershell -ExecutionPolicy Bypass -File installer\windows.ps1 1.8
 
-  writes `dist\nes2msxtr-1.7-win-x64-setup.exe`. It installs for the current
+  writes `dist\nes2msxtr-1.8-win-x64-setup.exe`. It installs for the current
   user, without admin rights, into `%LOCALAPPDATA%\Programs\nes2msxtr`, with
   a Start menu entry (and optionally a desktop one) and an uninstaller.

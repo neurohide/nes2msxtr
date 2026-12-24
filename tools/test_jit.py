@@ -38,11 +38,11 @@ def verify(folder):
     ram = (folder / "msx_ram.bin").read_bytes()
     if ram[0x20:0x28] != bytes.fromhex("42 02 42 37 05 55 37 42"):
         raise AssertionError(f"JIT register, carry or bank mismatch: {ram[32:40].hex()}")
-    # Tag, LDA $20, STA $22. Check generated Z80 bytes in mapper RAM
+    # Tag, valid marker, LDA $20, STA $22. Check generated Z80 bytes in mapper RAM
     # so a silent interpreter-only execution cannot pass this test.
-    if bytes.fromhex("81 00 01 00 3a 20 c0 57 32 22 c0 00") not in (folder / "mapper_ram.bin").read_bytes():
+    if bytes.fromhex("81 00 01 00 01 3a 20 c0 57 32 22 c0 00") not in (folder / "mapper_ram.bin").read_bytes():
         raise AssertionError("Missing compiled bank 1 block")
-    if bytes.fromhex("81 20 01 00 21 20 c0 4e 51 21 23 c0 5e 53 21 26 c0 73 21 27 c0 71 fd 21 28 81") not in (folder / "mapper_ram.bin").read_bytes():
+    if bytes.fromhex("81 20 01 00 01 21 20 c0 4e 51 21 23 c0 5e 53 21 26 c0 73 fd 21 26 81") not in (folder / "mapper_ram.bin").read_bytes():
         raise AssertionError("Missing compiled index-register block")
 
 
