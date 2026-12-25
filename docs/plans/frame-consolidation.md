@@ -452,7 +452,52 @@ nuovo disegno dei tile è in `docs/TECHNICAL.md` ("Switched CHR ROM").
   confine si calcola nella mappa, anche con scroll verticale. Se le stesse righe
   servono sopra e sotto, vale la tavola della parte più grande (Prince of Persia,
   Super Glove Ball).
-- **Ancora aperto**: Mega Man 4 (E) può fermarsi quando un NMI arriva mentre la
-  musica del frame prima, fatta girare dal programma principale, non è finita.
 - **Fire Hawk** (mapper 71): `$9000` sceglie la nametable e non il banco. Prima il
   gioco finiva nel banco sbagliato.
+
+## Ottavo giro (2026-12-25)
+
+Tema: crash rimasti e prova dei livelli.
+
+- **Prova dei livelli** (`tools/level_check.py`, `tools/omsx/level.tcl`): Mesen
+  esplora il gioco da stati salvati e l'MSX riparte dagli stessi punti con lo
+  stesso input. Descrizione in `docs/TECHNICAL.md` ("Level test").
+- **PLA/PLA** (Ren & Stimpy `$8731`): le due istruzioni non si uniscono più se un
+  salto arriva sulla seconda. Prima quel salto perdeva un PLA.
+- **Controllo del vblank dentro un caricamento** (`load_check`, Bigfoot `$EFAB`):
+  `LDA $2002 / BPL` attorno alla chiamata al sonoro, in un ciclo che scrive
+  `$2007`. Qui il caricamento dura più frame che sul NES e il sonoro perdeva il
+  banco da ripristinare: il salto ora è sempre preso.
+- **Banchi del compito ripreso** (`ir_back` in `ctx_go`, Mega Man 4 (E) `$88A2`):
+  il codice fermato da un NMI ritrova i banchi R6 e R7 che aveva.
+- **2048 salti interpretati** prima di un NMI trattenuto, erano 1024 (Flight of the
+  Intruder `$CAB7`: 1024 giri con un banco che l'NMI non si aspetta).
+- **Split sprite 0**: riconosciuti anche `LDA $2002 / ASL / ASL / BCC` (Heroes of the
+  Lance, Dungeon Magic, Ultimate Basketball) e l'attesa con contatore e uscita in
+  avanti (Challenge of the Dragon `$8394`).
+- **IRQ del DMC** (`dmc_arm`, `dmc_run`, `dmc_apply` in `runtime/apu.asm`): usato come
+  timer da Mig-29, Silent Service e Bee 52, che senza restavano fermi. Attivo solo
+  se il gestore IRQ scrive `$4010`; Castelian aspetta l'NMI dentro il gestore e
+  va meglio senza. Nessuno spazio nei runtime MMC1 e MMC3.
+- **MMC1 da 32K in modo 32K** (`m1_pm`, `P.m1flat`): vale come modo 3 con il banco 0;
+  prima quasi tutto il codice era interpretato. Con il banco 0 all'accensione e i
+  puntatori NMI caricati in X e Y prima di una JSR, Snake Rattle'n Roll passa da
+  791 a 9810 istruzioni tradotte e non si ferma più. Migliorano anche Adventures
+  of Lolo e Airwolf.
+- **Banco al reset** (`P.start` in `_bank_flow`): si aggiunge ai banchi provati, non
+  li sostituisce. Da solo toglieva il codice degli altri banchi a Metroid (E),
+  Bases Loaded e Xexyz.
+- **Codice in RAM che si modifica** (`_patches_itself`, Digger T. Rock `$0100`): il
+  testo in ROM non è quello che gira, quindi resta all'interprete. 14 giochi.
+- **S usato come puntatore ai dati** (`LOW_S`, `low_s` in `runtime/core.asm`,
+  Battletoads Double Dragon `$A089`): un NMI con S vicino a 0 scriveva sopra la pila
+  vera. Ora quell'NMI salta. Se S è basso anche al vblank dopo, per 128 vblank non
+  si salta più. Escluso dai runtime pieni (MMC3, e MMC1 con CHR ROM a banchi).
+- **Fermi nascosti**: `level.tcl` usava `min()`, che il Tcl di openMSX non ha, e
+  quattro fermi risultavano "ok". Corretto, e tutti i risultati ricontrollati.
+- **Ancora aperto**: 3-in-1 (E) si ferma e NES Play Action Football mescola il campo
+  (scheda diversa da quella dell'intestazione; il secondo è un mapper 118). Split
+  a tempo, con un ritardo contato e senza sprite 0: riquadro dei dialoghi di Circus
+  Caper (`$F060`), strada di Al Unser Jr., titolo di Snake Rattle'n Roll. Giochi
+  con molto codice mai scoperto sono lenti nei livelli (NASCAR Challenge, Flight of
+  the Intruder, Cobra Triangle): `misses-<n>.txt` elenca gli indirizzi.

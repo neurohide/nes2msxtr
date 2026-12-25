@@ -64,7 +64,9 @@ il:     push iy
 ; In the main program an interpreted loop that comes back to the same place with
 ; the same A, X, Y waits for the NMI: an idle point, like those the translator
 ; marks. And interpreted work is slower than the NES's: an NMI held back
-; meanwhile (isr) runs after 1024 jumps, about a NES frame of work.
+; meanwhile (isr) runs after 2048 jumps, what a NES frame holds of the shortest
+; loops (Flight of the Intruder $CAB7: LDA (zp),Y / STA $2007 / INY / BNE, 1024
+; rounds with a bank in that the NMI handler doesn't expect).
 ij:
 if FAITHFUL
         push af
@@ -1072,28 +1074,6 @@ jp_ret: pop iy                  ; x_jmpi's call: the RTS pulls the pushed pair
         inc (hl)
         pop af
         jp il
-if MMC3
-; ir_ret, the interpreter was interrupted: map the PRG banks it had again
-; (C = R6, B = R7). Mario is Missing $CCF1 maps bank 6 behind $042F, its NMI
-; restores from $042F: a window the NES main loop closes long before vblank,
-; interpreted code doesn't. Translated code keeps the handler's banks (Kabuki
-; Quantum Fighter switches them for its waiting main loop).
-; Not in FAITHFUL builds: there the NMI waits until the program does.
-ir_back:
-        ld a, (mm_sel)
-        push af
-        ld a, 6
-        ld (mm_sel), a
-        ld l, c
-        call mm_8001
-        ld a, 7
-        ld (mm_sel), a
-        ld l, b
-        call mm_8001
-        pop af
-        ld (mm_sel), a
-        ret
-endif
 x_rts:
 ; PHA / RTS: the routine pushed its own target (Wolverine $814F, sound driver
 ; PHA/PHA/RTS jump table); the Z80 frame stays for the case's own RTS.
@@ -1357,6 +1337,31 @@ x_bad:  push iy
         ld (bad_addr), hl
         jp crash
 
+if MMC3
+; Map the PRG banks the interrupted code had again (C = R6, B = R7).
+; ctx_go: the stopped code goes on. Mega Man 4 runs its sound driver in the main
+; program when the NMI came amid a bank switch; the next NMI runs it too and
+; leaves the banks of the main program, not the driver's ($88A2).
+; Without FAITHFUL: ir_ret, when the interpreter was interrupted. Mario is
+; Missing $CCF1 maps bank 6 behind $042F, its NMI restores from $042F: a window
+; the NES main loop closes long before vblank, interpreted code doesn't.
+; Translated code keeps the handler's banks (Kabuki Quantum Fighter switches
+; them for its waiting main loop).
+ir_back:
+        ld a, (mm_sel)
+        push af
+        ld a, 6
+        ld (mm_sel), a
+        ld l, c
+        call mm_8001
+        ld a, 7
+        ld (mm_sel), a
+        ld l, b
+        call mm_8001
+        pop af
+        ld (mm_sel), a
+        ret
+endif
 if FAITHFUL
 ; The PC an interrupt pushes is a handle, not the real one: the Z80 code it
 ; stopped can be in the middle of a 6502 instruction. When the handler leaves
@@ -1435,11 +1440,18 @@ cg_ctx: ld a, l
         ldir
         ld hl, (ir_sp)
         ld sp, hl
-        ld c, 14 + 2 * (MMC1 + MMC3)    ; past int_run's pushes: its return
+        ld c, 14 + 2 * MMC1 + 4 * MMC3  ; past int_run's pushes: its return
         add hl, bc
         ld (hl), ctx_exit & $FF
         inc hl
         ld (hl), ctx_exit >> 8
+if MMC3
+        ld hl, (ir_sp)          ; int_run's last push
+        ld c, (hl)
+        inc hl
+        ld b, (hl)
+        call ir_back
+endif
         jp ir_ret
 ctx_buf: defs 8 * 128, 0
 endif

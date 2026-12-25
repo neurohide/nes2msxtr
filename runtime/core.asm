@@ -2566,6 +2566,24 @@ isr_off:                        ; the program gets 3 frames to reach its first
         ld (hl), a
 endif
 isr_now:
+if LOW_S
+        ld hl, low_s            ; S near 0: the program builds or reads data on
+        ld a, (s6_ptr)          ; the stack page, and the NMI's pushes would wrap
+        cp 32                   ; onto its real stack (Battletoads Double Dragon
+        ld a, (hl)              ; $A089, within one frame on a NES): not this NMI.
+        jr c, isr_low           ; Low at the next vblank too: S stays there (Star
+        or a                    ; Force), so no more for 128 vblanks
+        jr z, isr_s_ok
+        dec (hl)
+        jr isr_s_ok
+isr_low:
+        or a
+        ld (hl), 128
+        jr nz, isr_s_ok
+        ld (hl), 1
+        jr isr_apu
+isr_s_ok:
+endif
         xor a
         ld (dma_skips), a
         ld (nmi_pend), a        ; the held ones are lost if the program did not wait:
@@ -2675,9 +2693,12 @@ endif
 endif
 
 ; The NMI (if enabled), then the next frame's scroll and scanline IRQs.
+if LOW_S
+low_s:  db 0                    ; vblanks before an NMI may be left out again (isr)
+endif
 isr_nmi:
 if FAITHFUL
-        ld hl, 4 * 256          ; a new share, also while the NMI is off: the game
+        ld hl, 8 * 256          ; a new share, also while the NMI is off: the game
         ld (ij_n), hl           ; may turn it on well ahead of its wait (Days of
 endif                           ; Thunder, Skate or Die 2)
         ld a, (ppu_ctrl)
@@ -2749,6 +2770,9 @@ nmi_done:
         xor a                   ; (All-Pro Basketball $C515: LDA $2002 / BPL,
         ld (in_nmi), a          ; NMI on, its handler reading $2002 too)
 isr_nonmi:
+if DMC_IRQ
+        call dmc_run
+endif
         ld a, (split_on)
         or a
         call z, pal_flush
@@ -2771,7 +2795,11 @@ else
         ret
 in_app:
 endif
+if DMC_IRQ
+        call dmc_apply
+else
         call ppu_apply
+endif
 if CHR_ROM_SWITCHED
         ld hl, zone_first
         call vid_go
@@ -2890,11 +2918,8 @@ if MMC3
         ld hl, (mm_sel)
         push hl
 if INTERP
-if FAITHFUL
-else
         ld hl, (mm_regs + 6)    ; R6 and R7, for ir_back
         push hl
-endif
 endif
 endif
 if MMC1
@@ -2914,15 +2939,11 @@ if MMC1
 endif
 if MMC3
 if INTERP
-if FAITHFUL
-else
         pop bc
-endif
 endif
         pop hl
         ld a, (mm_sel)          ; the register number only: the two mode bits stay
-        and $C0                 ; as the handler left them (James Bond Jr)
-        xor l
+        xor l                   ; as the handler left them (James Bond Jr)
         and $C0
         xor l
         ld (mm_sel), a

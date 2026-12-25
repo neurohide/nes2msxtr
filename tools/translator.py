@@ -151,6 +151,7 @@ class Translator:
         self.polls, self.poll_exits = self.idle_loops()
         self.vbl_polls, e = self.vblank_loops() if self.faithful else (set(), set())
         self.poll_exits |= e - self.polls
+        self.load_checks = {b for a in P.code if (b := self.load_check(a))} if self.faithful else set()
         self.irq_waits = {w for a, c in P.code.items() if c[1] == "CLI" and (w := self.cli_wait(a))} if self.faithful and P.mem.mmc3 else set()
 
     POLL_OPS = {"LDA", "LDX", "LDY", "CMP", "CPX", "CPY", "BIT", "AND"}
@@ -190,6 +191,32 @@ class Translator:
             heads.add(a)
             if b not in self.P.nofall: exits.add(nestrace.nxt(b, bn))
         return heads, exits - heads
+
+    def load_check(self, a):
+        """a: LDA $2002 / BPL t / ... JSR ... / t: ... STA $2007 ... / JMP a: a
+        load that sees to the sound when a vblank passes. Here the load takes
+        frames where the NES needs less than one, and the sound driver's bank
+        switch loses the bank the load goes back to (Bigfoot $EFAB). The
+        branch is always taken there. -> its address, or None"""
+        code = self.P.code
+        n, m, mode, arg = code[a]
+        if m not in ("LDA", "BIT") or (mode, arg) != ("abs", 0x2002): return None
+        b = nestrace.nxt(a, n)
+        bm, barg = code.get(b, (0, None, None, None))[1::2]
+        t = nestrace.branch_target(b, barg) if bm == "BPL" else None
+        if t is None or t <= b: return None
+        at, ops = b, []
+        for _ in range(40):
+            n, m, mode, arg = code.get(at, (0, None, None, None))
+            if m is None or m in ("RTS", "RTI"):
+                n = 1           # the way out, in the middle of the loop
+            elif m == "JMP" and mode == "abs":
+                calls = any(o[1] == "JSR" for o in ops if o[0] < t)
+                writes = [o[0] for o in ops if o[1] in ("STA", "STX", "STY") and o[2:] == ("abs", 0x2007)]
+                if self.mem.at(at, arg) == a: return b if calls and writes and min(writes) >= t else None
+            ops.append((at, m, mode, arg))
+            at = nestrace.nxt(at, n)
+        return None
 
     def cli_wait(self, a):
         """The delay loop of a full LDX/LDY #$FF after a CLI: in a scanline IRQ
@@ -296,7 +323,7 @@ class Translator:
         """Read handler for I/O address v at the current instruction.
 
         There is no raster timing, so a sprite-0 polling loop on $2002
-        (LDA/AND #$40/BNE|BEQ self, or BIT/BVS|BVC self) gets a handler
+        (LDA/AND #$40/BNE|BEQ self, BIT/BVS|BVC self, LDA/ASL...) gets a handler
         that ends it: waiting for the flag to clear sees it clear, waiting
         for the hit sees the hit.
         """
@@ -312,6 +339,9 @@ class Translator:
         elif m == "LDA" and code.get(b, (0, None))[1] == "ASL" and code[b][0] == 1:
             b += 1                  # bit 6 -> N (Blades of Steel)
             clr, hit = "BMI", "BPL"
+            if code.get(b, (0, None, None))[1:3] == ("ASL", "acc"):
+                b += 1              # bit 6 -> C (Heroes of the Lance)
+                clr, hit = "BCS", "BCC"
         elif m == "BIT" and code.get(b, (0, None))[1] in ("BEQ", "BNE"):
             # LDA #$40 / BIT $2002 / BEQ back (Back to the Future $9886):
             # the handler looks at the mask in A
@@ -330,7 +360,8 @@ class Translator:
         BNE back, Castlevania): the branch goes back to a spot reached only
         through counter steps, branches and other polls. A forward branch out
         of such a loop (BNE out on the hit) is accepted when the next
-        instruction is a poll that loops back.
+        instruction is a poll that loops back, or when counter steps and a
+        branch back to this poll follow.
         """
         code = self.P.code
         if b not in code: return None
@@ -351,6 +382,15 @@ class Translator:
                 x += n
             return h.get(m2) if x == a else None
         nxt = b + 2
+        # BIT $2002 / BNE out / DEX / BNE back / DEY / BNE back: the loop goes
+        # on after its way out (Challenge of the Dragon $8394)
+        x = nxt
+        while x < t and x in code:
+            n, m, mode, arg = code[x]
+            if mode == "rel" and nestrace.branch_target(x, arg) == a:
+                return {clr: h[hit], hit: h[clr]}.get(m2)
+            if m not in ("INX", "INY", "DEX", "DEY", "NOP"): break
+            x += n
         n, m, mode, arg = code.get(nxt, (0, None, None, None))
         if m == "LDA" and mode == "abs" and arg == 0x2002 and m2 == clr \
                 and code.get(nxt + 3, (0, None, None, None))[1:] == ("AND", "imm", 0x40):
@@ -708,7 +748,8 @@ class Translator:
             if a not in self.engine_body and (d <= 0 or a in self.P.shared_pulls) \
                     and a not in self.P.nmi_body and a not in self.P.data_stack:
                 nxt = nestrace.nxt(a, 1)
-                if self.P.code.get(nxt, (0, ""))[1] == "PLA" and d % 2 == 0:
+                # (not if a branch goes to the second one: Ren & Stimpy $8731)
+                if self.P.code.get(nxt, (0, ""))[1] == "PLA" and d % 2 == 0 and nxt not in self.entries:
                     L += ["; PLA/PLA: drop the return frame"]
                     if self.faithful: L += self.pull_a(2)
                     else: L += ["call drop_frame" if self.multi else "pop hl"]
@@ -721,6 +762,7 @@ class Translator:
             L += self.pull_a()
         elif mode == "rel":
             t = nestrace.branch_target(a, arg)
+            if a in self.load_checks: return L + [("JP", t)], False
             if m in ("BVC", "BVS"):
                 L += ["ld hl,vflag", "inc (hl)", "dec (hl)",
                       ("JPCC", "z" if m == "BVC" else "nz", t)]

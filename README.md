@@ -1469,6 +1469,9 @@ make replay ROM=game REPLAY=build/game/crash-1.omr
                           # replay a session saved on a crash (or F11)
 make test                 # translate the test ROMs and compare their RAM with
                           # a reference 6502 run, in openMSX
+python3 tools/level_check.py game.nes build/game build/game-levels
+                          # test a converted game inside its levels (needs
+                          # Mesen 2 and openMSX, a few minutes)
 make clean                # remove build/ and keep entries/
 make deps                 # install the build tools and openMSX (tools/deps.sh)
 make itch VERSION=1.9     # zip the tool (no ROMs) into dist/ for itch.io

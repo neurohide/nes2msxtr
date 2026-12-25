@@ -4,7 +4,8 @@
 ; noise -> PSG noise mixed into C. The PSG clock equals the NES CPU clock,
 ; so a pulse timer t maps to PSG period t+1, the triangle to 2*(t+1).
 ; Quarter-frame clocks (envelope, linear counter) run 4x and half-frame
-; clocks (length, sweep) 2x per 60 Hz frame. DMC is not emulated.
+; clocks (length, sweep) 2x per 60 Hz frame. The DMC plays nothing, but its
+; end-of-sample IRQ runs (DMC_IRQ): games use it as a timer.
 
 APU_P1: equ APU + $20   ; +0 len +1 env_start +2 env_div +3 env_decay
 APU_P2: equ APU + $28   ; +4 sweep_div +5 sweep_reload +6 negate extra
@@ -144,6 +145,9 @@ aw_t_r: ld a, 1
         jr aw_done
 aw_en:  ld a, l
         ld (APU_EN), a
+if DMC_IRQ
+        call dmc_arm
+endif
         xor a
         bit 0, l
         jr nz, $+5
@@ -158,6 +162,199 @@ aw_en:  ld a, l
         jr nz, $+5
         ld (APU_N), a
         jr aw_done
+
+if DMC_IRQ
+DMC_END: equ 931 + 71       ; a frame, to the end of the next vblank
+; $4015 = L: start a DMC sample, or stop it. dmc_t: when it ends, in units of 32
+; NES cycles (931 a frame). Samples of one byte make chains within a frame
+; (Mig-29 Soviet Fighter: ten IRQs, each starting the next), so they count from
+; the IRQ that starts them. A longer one ends in a later frame at the earliest:
+; how long the handler takes to get there is not known.
+dmc_arm:
+        bit 4, l
+        jr nz, da_on
+        xor a
+        ld (dmc_on), a
+        ret
+da_on:  push hl
+        push bc
+        ld hl, (dmc_now)
+        ld a, (dmc_on)          ; still playing: it goes on, except in a handler,
+        or a                    ; that may have lasted longer than the sample
+        jr z, da_go
+        ld a, h
+        or l
+        jr z, da_end
+da_go:  ld a, (APU + $10)
+        and 15
+        add a, dmc_rate & $FF
+        ld c, a
+        adc a, dmc_rate >> 8
+        sub c
+        ld b, a
+        ld a, (bc)
+        ld c, a
+        ld b, 0
+        ld a, (APU + $13)       ; the length: 16 bytes a step, and 1
+        or a
+        jr nz, da_long
+        add hl, bc
+        jr da_set
+da_long:
+        ld h, b
+        ld l, c
+        sla c                   ; 16 bytes: at most 107 * 16
+        rl b
+        sla c
+        rl b
+        sla c
+        rl b
+        sla c
+        rl b
+da_len: add hl, bc
+        jr c, da_max
+        dec a
+        jr nz, da_len
+        ld bc, -DMC_END
+        add hl, bc
+        jr c, da_far
+        ld hl, 0
+da_far: ld bc, DMC_END
+        add hl, bc
+        jr nc, da_set
+da_max: ld hl, $FFFF            ; shortcut: 70 frames at most, enough for a timer
+da_set: ld (dmc_t), hl
+        ld a, 1
+        ld (dmc_on), a
+da_end: pop bc
+        pop hl
+        ret
+
+; The DMC IRQs of a frame, right after its NMI, one after the other.
+dmc_run:
+        ld hl, (dmc_now)        ; the NMI of a waiting IRQ handler: that one
+        ld a, h                 ; goes on first
+        or l
+        ret nz
+        ld (dmc_st), a
+dr_l:   ld a, (dmc_on)
+        or a
+        ret z
+        ld hl, (dmc_t)
+        ld de, DMC_END          ; up to the end of the vblank: the last step of
+        or a                    ; a chain sets up the next frame there
+        sbc hl, de
+        jr c, dr_now
+        ld de, DMC_END - 931    ; in a later frame
+        add hl, de
+        ld (dmc_t), hl
+        ret
+dr_now: ld a, (p_id)            ; the interrupted code masks IRQs
+        and 4
+        ret nz
+        ld (dmc_on), a
+        ld a, (APU + $10)       ; IRQ on, no loop
+        and $C0
+        cp $80
+        ret nz
+        add hl, de
+        ld (dmc_now), hl
+        ld hl, dmc_st
+        ld a, (hl)
+        or a
+        jr nz, dr_go
+        inc (hl)                ; the first: the scroll and tables until now
+        call dmc_scr
+        ld (dmc_xy), de
+        ld (dmc_ct), a
+        ld a, (split_on)
+        ld (dmc_sp), a
+        xor a
+        ld (dmc_hold), a
+dr_go:  ld a, 1
+        ld (in_nmi), a
+        ld hl, call_irq
+        call int_run
+        ld hl, 0
+        ld (dmc_now), hl
+        xor a
+        ld (in_nmi), a
+        ld hl, dmc_sp
+        or (hl)
+        jp nz, dr_l
+        ld a, (split_on)
+        ld (hl), a
+        or a
+        jp z, dr_l
+        ld hl, dmc_xy           ; it had the sprite-0 split: the next one may set
+        ld de, top_sx           ; up the next frame, so what is below is known now
+        ld bc, 3
+        ldir
+        call dmc_scr
+        ld (dmc_xy), de
+        ld (dmc_ct), a
+        ld a, (s0_vset)
+        ld (dmc_vs), a
+        ld hl, (s0_v)
+        ld (dmc_v), hl
+        ld hl, dmc_st
+        inc (hl)
+        jp dr_l
+dmc_scr:                        ; -> DE = scroll_x, scroll_y, A = ppu_ctrl
+        ld a, (t_set)
+        or a
+        call nz, t_sync
+        ld de, (scroll_x)
+        ld a, (ppu_ctrl)
+        ret
+
+; ppu_apply for a frame with DMC IRQs: they are splits, so the picture's top has
+; the scroll of before them. shortcut: only a sprite-0 split among them shows,
+; the others' lines are not known.
+dmc_apply:
+        ld hl, dmc_hold
+        ld a, (dmc_st)
+        or a
+        jr nz, dp_irq
+        or (hl)
+        ld (hl), 0
+        ret nz
+        jp ppu_apply
+dp_irq: ld (hl), 1              ; a chain longer than a frame: the vblank held
+        call dmc_scr            ; meanwhile comes before the program goes on
+        push af
+        push de
+        ld a, (dmc_st)
+        dec a
+        jr z, dp_set1
+        ld (bot_on), a          ; with the split
+        ld a, (dmc_vs)
+        ld (s0_vset), a
+        ld hl, (dmc_v)
+        ld (s0_v), hl
+dp_set1:
+        ld de, (dmc_xy)
+        ld a, (dmc_ct)
+        call dp_set
+        call ppu_apply
+        pop de
+        pop af
+dp_set: ld (scroll_x), de
+        ld (ppu_ctrl), a
+        ret
+dmc_st: db 0                    ; 1: the frame had DMC IRQs, 2: and a split in one
+dmc_xy: dw 0                    ; scroll_x, scroll_y before them, or below the split
+dmc_ct: db 0                    ; ppu_ctrl there
+dmc_sp: db 0                    ; split_on
+dmc_hold: db 0                  ; 1: the next frame without DMC IRQs is not shown
+dmc_vs: db 0                    ; s0_vset
+dmc_v:  dw 0                    ; s0_v
+dmc_rate:                       ; a sample byte: 8 bits of 428, 380... cycles
+        db 107, 95, 85, 80, 72, 64, 57, 54, 48, 40, 36, 32, 27, 21, 18, 14
+dmc_on: db 0
+dmc_t:  dw 0
+dmc_now: dw 0
+endif
 
 ; L = length register value -> A = length counter load
 len_lookup:

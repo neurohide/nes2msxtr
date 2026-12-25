@@ -4,6 +4,7 @@
 # NES2MSX_PLAY=1 in the environment plays it (Start, run right, jump, fire;
 # 2: Start every 4 s up to 40 s first, for games with an intro and menus);
 # NES2MSX_POKE="32=09,30=02" keeps NES RAM bytes at those values (hex).
+# NES2MSX_SCRIPT: another openMSX script to load in a hidden run (level_check.py).
 ROM="$1"; OUT="$2"; SECS="${3:-12}"
 if [ -z "$OPENMSX" ]; then     # the macOS app, else openmsx on the PATH
     OPENMSX=/Applications/openMSX.app/Contents/MacOS/openmsx
@@ -25,7 +26,7 @@ if [ "$NES2MSX_HIDDEN" = 1 ]; then
         --env "NES2MSX_PLAY=$NES2MSX_PLAY" \
         --stdout "$OUT/omsx.log" --stderr "$OUT/omsx.err" \
         --args -machine "$MACHINE" -ext gfx9000 -carta "$ROM" -romtype ASCII16 $RAMEXT \
-        -script "$HERE/run.tcl" &
+        -script "$HERE/run.tcl" ${NES2MSX_SCRIPT:+-script "$NES2MSX_SCRIPT"} &
     PID=$!
     i=0
     while kill -0 "$PID" 2>/dev/null && [ "$i" -lt 120 ]; do sleep 1; i=$((i+1)); done

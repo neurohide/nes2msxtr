@@ -629,8 +629,9 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
 
     P = Program()
     P.mem = mem
-    P.xbank, P.dbank = {}, {}
+    P.xbank, P.dbank, P.start = {}, {}, {}
     P.mmctrl, P.m1ctrl = set(), set()
+    P.m1flat = False        # MMC1, 32K of PRG, all of it mapped at $8000
     P.ramcode = {}      # NES RAM address -> the ROM code copied there
     pair_hints = {}
 
@@ -1007,8 +1008,9 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
                     guess = mem.ux and mem.at(a, arg) is None and P.xbank.get(a) is None
                     candidates = targets(a, arg)
                     if guess and candidates: spec.append((candidates, m == "JSR"))
-                    for t in candidates:
-                        if guess and t not in entries: continue
+                    sure = [mem.banked(arg, b) for b in sorted(P.start.get(a, ()))] if guess else []
+                    for t in sure + [t for t in candidates if t not in sure]:
+                        if guess and t not in entries and t not in sure: continue
                         labels.add(t)
                         work.append(t)
                         if m == "JSR": calls.add(t)
@@ -1459,6 +1461,7 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
                 if effect and effect[0] == mem.slot(target) and xbank.get(site) is None:
                     xbank[site] = frozenset({effect[1]})
         dbank = P.dbank_new if uxrom else {}
+        start = {**P.start, **P.start_new} if uxrom else {}
         wram = _wram_copy(code, mem, P.izy_bank) if uxrom else None
         # bank sets only grow between rounds; "unknown" only if never known
         for new, old in ((xbank, P.xbank), (dbank, P.dbank)):
@@ -1468,20 +1471,20 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
                 new[site] = bk if n is None else n if bk is None else n | bk
         hints = _pair_leaves(code, labels.union(entries), pairs, mem, decode, xbank) if pairs else {}
         if hints == pair_hints and engines == P.engines and tables == P.tables and dispatch == P.dispatch \
-                and xbank == P.xbank and dbank == P.dbank and pushed <= P.pushed \
+                and xbank == P.xbank and dbank == P.dbank and start == P.start and pushed <= P.pushed \
                 and ramcode == P.ramcode and inline == P.inline and inline_fixed == P.inline_fixed \
                 and records == P.inline_records and (mem.wram_code or wram) == mem.wram_code: break
         # A guessed bank or inline case can expose code that invalidates
         # that very guess on the next pass. Stop on an exact cycle, keeping
         # the inputs used to trace this code rather than the next guesses.
-        state = (engines, tables, dispatch, xbank, dbank, P.pushed | pushed,
+        state = (engines, tables, dispatch, xbank, dbank, start, P.pushed | pushed,
                  ramcode, inline, inline_fixed, records, mem.wram_code or wram, hints)
         if state in history:
             warns.append("bank or jump-table analysis repeated a previous state; verify dynamic targets")
             break
         history.append(state)
         pair_hints = hints
-        P.engines, P.tables, P.dispatch, P.xbank, P.dbank = engines, tables, dispatch, xbank, dbank
+        P.engines, P.tables, P.dispatch, P.xbank, P.dbank, P.start = engines, tables, dispatch, xbank, dbank, start
         P.pushed |= pushed
         P.ramcode, P.inline, P.inline_fixed = ramcode, inline, inline_fixed
         P.inline_records = records
@@ -1618,10 +1621,10 @@ def _vector_handlers(P, site, ptr):
 def _ram_ptr_handlers(P, code):
     """ROM handlers behind an interrupt vector's JMP (ptr), ptr in RAM, that
     the game sets as LDA #lo / STA ptr / LDA #hi / STA ptr+1 (Back to the
-    Future: $8461 JMP ($04DB))."""
+    Future: $8461 JMP ($04DB); Snake Rattle'n Roll's is 18 instructions in)."""
     out = set()
     for a in {P.vectors["NMI"], P.vectors["IRQ"], *P.nmis}:
-        for _ in range(12):
+        for _ in range(24):
             if a not in code: break
             n, m, mode, arg = code[a]
             if m == "JMP" and mode == "ind" and arg < 0x2000: out |= _ram_vector_targets(code, P.mem, arg - 1)
@@ -1634,14 +1637,22 @@ def _ram_vector_targets(code, mem, vec):
     """ROM handlers a game installs as JMP abs in a RAM interrupt vector:
     LDx #lo / STx vec+1 and LDx #hi / STx vec+2 close together (Dudes With
     Attitude: $07FD JMP $80A5). Without them the whole handler stays
-    interpreted."""
+    interpreted. Both loads may come first, also before a JSR to the stores
+    (Snake Rattle'n Roll: LDX #lo / LDY #hi / JSR $8128, STX $10 / STY $11)."""
     load = {"STA": "LDA", "STX": "LDX", "STY": "LDY"}
-    lo, hi = [], []
+    lo, hi, subs = [], [], {}
+    def loaded(a, reg):
+        return next((p[3] for d in (2, 4) if (p := code.get(a - d)) and p[1] == reg and p[2] == "imm"), None)
     for a, (n, m, mode, arg) in code.items():
         if m not in load or mode not in ("abs", "zp") or arg not in (vec + 1, vec + 2): continue
-        p = code.get(a - 2)
-        if p and p[1] == load[m] and p[2] == "imm":
-            (lo if arg == vec + 1 else hi).append((a, p[3]))
+        v = loaded(a, load[m])
+        if v is not None: (lo if arg == vec + 1 else hi).append((a, v))
+        for e in (a, a - n): subs.setdefault(e, {})[arg] = load[m]
+    for a, (n, m, mode, arg) in code.items():
+        regs = subs.get(mem.at(a, arg), ()) if m in ("JSR", "JMP") and mode == "abs" else ()
+        if len(regs) == 2:
+            v, w = loaded(a, regs[vec + 1]), loaded(a, regs[vec + 2])
+            if v is not None and w is not None: lo.append((a, v)); hi.append((a, w))
     out = set()
     for a, low in lo:
         near = [(abs(b - a), h) for b, h in hi if b >> 16 == a >> 16 and abs(b - a) < 32]
@@ -1673,8 +1684,23 @@ def _ram_copies(code, mem):
         if near:
             k, src = min(near)
             v = canon(src + k)
-            if mem.inrom(v): out[t] = v
+            if mem.inrom(v) and not _patches_itself(mem, v, t): out[t] = v
     return out
+
+
+def _patches_itself(mem, v, t):
+    """The ROM code at v, run from its copy at RAM address t, writes into that
+    copy (Digger T. Rock: $0100 STA $010E sets the JSR at $010D). Its ROM
+    text is not what runs."""
+    a, writes = v, set()
+    while a - v < 0x100 and mem.inrom(a) and mem.rd(a) in OPS:
+        m, mode = OPS[mem.rd(a)]
+        n = MODES[mode]
+        if m in ("STA", "STX", "STY", "INC", "DEC") and mode in ("abs", "zp"):
+            writes.add((mem.rw(a + 1) if n == 3 else mem.rd(a + 1)) & 0x7FF)
+        a += n
+        if m in ENDS_FLOW: break
+    return any(t <= w < t + a - v for w in writes)
 
 
 def _wram_copy(code, mem, izy_bank):
@@ -2261,6 +2287,7 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
 
     def proj(bk, sl):
         """banks that may be in slot sl, or None"""
+        if P.m1flat: return frozenset({0})
         if bk is None or any(tp[sl] is None for tp in bk): return None
         return frozenset(tp[sl] for tp in bk)
 
@@ -2454,7 +2481,9 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
                             s = (A, X, Y, setb(None, 0, None if bits is None else bits & (nb - 1)), ms)
                         elif reg == 0:
                             P.m1ctrl.add(a)
-                            if bits is None or bits & 0x0C != 0x0C:
+                            if bits is not None and nb == 2 and not bits & 8:
+                                P.m1flat = True         # 32K at $8000: mode 3 with bank 0 (m1_ctrl)
+                            elif bits is None or bits & 0x0C != 0x0C:
                                 P.m1mode.add(a)
                         bits, cnt = 0, 0
                     s = setm(s, "sr", (bits, cnt))
@@ -2530,8 +2559,19 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
 
     import sys
     sys.setrecursionlimit(max(sys.getrecursionlimit(), 20000))
+    # Bank 0 at power-on, as the runtime starts (Snake Rattle'n Roll's reset jumps
+    # to $8251 before any switch). Trusted for the reset code's own calls only:
+    # further on, an NMI may have switched banks (Metroid). A set without bank 0
+    # may be incomplete, from a recursive switch routine (Elite $C0AE). Added to
+    # the guesses, which find the other 32K banks' code (Bases Loaded).
+    reset, start = P.vectors["RESET"], {}
+    if nsl == 1 and reset in code:
+        routine(reset, (None, None, None, frozenset({(0,)}), frozenset()))
+        start = {a: xbank[a] for a in summ[reset][3] if 0 in (xbank.get(a) or ())}
+        for d in (xbank, dbank, memo, ncontexts, P.izy_bank): d.clear()
     for v in P.roots:
         if v in code: routine(v, (None, None, None, None, frozenset()))
+    P.start_new = {a: bk for a, bk in start.items() if xbank.get(a, ()) is None}
     P.mode1_unknown = {a for a in P.mode1_unknown if not _countdown_store(code, a)}
     P.dbank_new = dbank
     return xbank

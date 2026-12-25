@@ -34,6 +34,8 @@ make discover ROM=doubledragonii DISCOVER_PLAY=2 DISCOVER_POKES="432=09;432=09,4
                                # down too; here Double Dragon II with infinite
                                # lives ($0432) on each difficulty ($0422)
 make test                      # end-to-end check with the bundled test ROMs
+python3 tools/level_check.py path/to/game.nes build/game out_dir
+                               # play points deep in the game (see Level test)
 ```
 
 Needs Python 3, `z80asm`, and cc65 plus openMSX for the tests. `make run` and the
@@ -343,7 +345,7 @@ would otherwise see every second value only, and could wait for ever.
 
 The same happens when the main program runs in the interpreter. There the
 wait is found at run time: a loop that comes round for the third time with
-the same registers. Without one, the NMI runs after 1,024 interpreted jumps,
+the same registers. Without one, the NMI runs after 2,048 interpreted jumps,
 about one NES frame of work. After 255 vblanks without a wait it is no longer
 held.
 
@@ -372,6 +374,36 @@ interrupted.
 - D-pad: cursor keys or joystick 1.
 - A: Z, SPACE or trigger A. B: X or trigger B.
 - Start: RETURN. Select: SELECT (F7 in openMSX) or TAB.
+
+## Level test
+
+`tools/level_check.py` tests a converted game past its first screens, without a
+hand-made save or input recording:
+
+1. Mesen 2 explores the game. From saved states it tries random input for a few
+   seconds at a time and keeps the states that show new pieces of map, so
+   deaths and menus lead nowhere and the search moves on through the levels.
+2. At a few points of the longest path it writes the state of the NES (RAM,
+   registers, mapper, video memory), the input that follows and its pictures.
+3. openMSX boots the cartridge and stops at the game's first instruction.
+   `tools/omsx/level.tcl` puts the state in through the runtime's own write
+   handler, one call per 6502 write, sets the RAM and the registers and jumps to
+   the interrupted address. The same input then plays for 10 s of NES time.
+
+The input is tied to joypad reads, not to time: the n-th read sees the same
+buttons on both machines, so a slower cartridge still shows the same scene.
+Each point gives one line: `ok` with the time taken against the NES, or `STOP`
+with the place where the runtime stopped. `msx-<n>-<s>.png` and `nes-<n>-<s>.png`
+are the pictures to compare. `misses-<n>.txt` lists jumps to code the tracer did
+not find, which runs interpreted and slowly. Games that take random numbers from
+the time they wait can show other scenes. A game that reads no joypad for 20 s
+where the NES still does counts as frozen.
+
+A fault that needs what happened before the point is not found. A few stops come
+from the transplant itself (Mega Man 3 prototype: the runtime had not yet seen
+the game return to its main loop), so confirm a stop in normal play. Files whose
+header names a board other than Mesen's (Alien Syndrome) are not tested, and
+points of a game that Mesen itself cannot run (Fire Hawk) mean nothing.
 
 ## Status
 
@@ -425,6 +457,10 @@ These are reported in `report.txt` where detectable:
   After a control write, code without a matching native entry needs the
   interpreter. CHR ROM supports 4K / 8K switching up to 128K; CHR RAM is one
   8K bank. The tracer follows the MMC1 five-write serial port.
+  A 32K MMC1 game in 32K mode has all its PRG mapped at once and runs as in mode 3
+  with bank 0 (Snake Rattle'n Roll, Adventures of Lolo).
+  MMC1 one-screen mirroring is not emulated: the last two-screen mode stays,
+  which looks the same while the game uses one page (Circus Caper).
 - MMC3: the IRQ handler runs right after the NMI rather than at its line,
   and a split shows from the next frame on. IRQs masked by I are dropped for
   that frame. Colours changed by the handler apply to the whole frame.
@@ -435,8 +471,10 @@ These are reported in `report.txt` where detectable:
   switches the bank under itself isn't followed). Bus conflicts are not
   emulated; games write the value the ROM holds anyway.
 - CHR RAM tiles written during a frame show from the next frame on.
-- No DMC channel, nor its IRQ: Fire Hawk's cockpit, drawn below a split that this
-  IRQ times, is missing. Noise and triangle share PSG channel C.
+- No DMC channel. Its IRQ, which some games use as a timer for splits, comes only
+  in games whose IRQ handler programs the DMC (Mig-29, Silent Service, Bee 52),
+  and not on the MMC1 or MMC3. Others go without: Fire Hawk's cockpit, drawn below
+  such a split, is missing. Noise and triangle share PSG channel C.
 - Raster effects other than one sprite-0 split or MMC3 IRQ splits aren't
   emulated. Splits that the game times with a delay loop are not either (Stealth
   ATF's cockpit).

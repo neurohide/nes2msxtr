@@ -254,6 +254,14 @@ m1_wr:
         jp z, m1_chr0
         dec a
         jp z, m1_chr1
+if PRG_MASK - 1
+else
+        ld a, (m1_pm)
+        or a
+        jr nz, m1_prg
+        ld l, a
+m1_prg:
+endif
         call mapper_w           ; $E000: PRG bank
 m1_rst: xor a
         ld (m1_cnt), a
@@ -267,6 +275,11 @@ m1_di:  pop af
 ; The reset write also sets PRG mode 3 (Robocop 3 sets mode 2, then
 ; resets the shift register and runs JMP $C000 in the last bank)
 m1_reset:
+if PRG_MASK - 1
+else
+        ld a, 8
+        ld (m1_pm), a
+endif
         ld a, (m1_control)
         ld l, a
         or $0C
@@ -277,7 +290,21 @@ m1_reset:
         jr m1_rst
 ; Control: mirroring (one-screen modes are not supported). It applies
 ; to $2007 at once; the V9990 map is rebuilt at vblank.
+; With 32K of PRG, modes 0 and 1 (32K at $8000) are mode 3 with bank 0, which
+; the translated code expects (Snake Rattle'n Roll, RC Pro-Am).
 m1_ctrl:
+if PRG_MASK - 1
+else
+        ld a, l
+        and 8
+        ld (m1_pm), a
+        jr nz, m1_ctrl_pm
+        ld (nes_bank), a
+        ld a, l
+        or $0C
+        ld l, a
+m1_ctrl_pm:
+endif
 if MMC1_CHR
         ld a, (m1_control)
         xor l
@@ -365,6 +392,10 @@ endif
         jp m1_rst
 
 m1_control: db $0C              ; MMC1 power-on default: mode 3, 8K CHR
+if PRG_MASK - 1
+else
+m1_pm:      db 8                ; 0: the game set mode 0 or 1
+endif
 m1_chr_r0:  db 0
 m1_chr_r1:  db 0
 m1_sr:      db 0                ; shift register (bits 7-3 after 5 writes)
