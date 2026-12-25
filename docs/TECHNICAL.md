@@ -243,10 +243,7 @@ stop because mapper-aware execution requires the interpreter.
   pushed, so a switch routine that reads its caller's `PHA` back with
   `TSX / LDA $0102,X` still resolves.
 - CHR ROM is switched in 1K / 2K pieces (R0-R5, `$8000` bit 7 swaps the
-  halves). It stays in the cartridge: when banks change, the pieces that
-  changed are copied into the CHR copy and rebuilt like CHR RAM tiles, at the
-  next frame or at once when the game reads CHR through `$2007` (games keep
-  compressed data there).
+  halves). See **Switched CHR ROM** below.
 - `$A000` mirroring applies at once; the V9990 map is rebuilt at the next
   frame.
 - Scanline IRQ: there is no raster timing to count lines with, so after each
@@ -264,13 +261,27 @@ stop because mapper-aware execution requires the interpreter.
   in RAM (`ram_jump` runs it), and an NMI handler that pulls its own frame
   and returns from the wait loop it interrupted (`nmi_rts` / `spin_wait`).
 
+**Switched CHR ROM** (MMC1, MMC3 and the boards that switch 8K;
+`runtime/vid.asm`): the cartridge holds each 1K CHR bank twice, as the NES has
+it (sprites and `$2007` reads use that one) and as V9990 patterns.
+- VRAM holds 27 background banks at a time, in 4 palettes each. A bank that is
+  already there costs nothing to show again.
+- A zone is a run of lines drawn with one set of banks: above and below a
+  sprite-0 split, and after each MMC3 scanline IRQ. Each nametable row uses the
+  banks of the zone it is shown in, so the picture and the status bar can have
+  different tiles.
+- At the end of the NMI the runtime loads the banks that are missing, then
+  rewrites the map rows whose banks changed. Until then the old picture stays.
+- This code runs in its own RAM segment, mapped at `$8000` when needed. The
+  runtime must end below `$F900` on these boards (`$FB00` on the others).
+
 **CHR RAM:** a `$2007` write to `$0000-$1FFF` goes to a CHR copy (in the misc
 segment, which `$2007` reads use too) and marks the tile dirty. At the start
 of each frame the dirty tiles are rebuilt: the 4 palette copies of the
 background pattern in VRAM, the sprite source rows and `s0row`. The sprite
 pattern cache is then emptied.
 
-**Memory at run time** (everything but MMC3 CHR ROM is copied into mapper
+**Memory at run time** (everything but switched CHR ROM is copied into mapper
 RAM at boot). At boot the runtime looks for memory mappers in the slots it
 can switch to (any primary slot, or a sub-slot of page 3's own slot) and
 counts their segments. It runs from the machine's own RAM when the game fits
@@ -295,7 +306,14 @@ slot expander in another slot isn't used.
   for the sprite-0 flag to clear or to be set are recognised by the translator
   and end at once, since there is no raster timing. Only such a loop starts a
   split: other `$2002` reads (latch resets, vblank waits) leave the screen
-  whole.
+  whole. The part below can have its own scroll, background table, tile banks
+  and colours. What the game writes after turning rendering off below the split
+  belongs to the next frame (Castelian).
+- The V9990 takes bit 8 of the vertical scroll only at the start of a frame. When
+  a split needs the other half of the map, the rows it shows are copied to the
+  half in use.
+- A vertical scroll of 240-255 shows attribute bytes as tiles on a NES. Only its
+  low bits are used: the same nametable from line 0 (Joust).
 - `$2001` and the scroll are latched and written to the V9990 at the start of
   the next frame, so an NMI that runs past vblank doesn't blank or tear the top
   of the picture. The pattern-table and sprite-size bits of `$2000` are
@@ -328,6 +346,12 @@ wait is found at run time: a loop that comes round for the third time with
 the same registers. Without one, the NMI runs after 1,024 interpreted jumps,
 about one NES frame of work. After 255 vblanks without a wait it is no longer
 held.
+
+Two more places take a held NMI: a `LDA $2002 / BPL` loop, which on a NES sees
+the flag only after the NMI, and a wait inside a handler that comes round with
+an NMI held (Fantasy Zone). A wait that is passed at once, with nothing held,
+is no sign of a main loop: after four times 8 frames without a real wait, NMIs
+come at once again (T&C Surf Designs 2).
 
 Not every wait is the main loop's: some games also wait for an NMI in the
 middle of a load. The held NMIs therefore all run only if the 6502 stack
@@ -395,23 +419,27 @@ These are reported in `report.txt` where detectable:
   `$41xx` through `$5Fxx` select PRG with bit 3 and CHR with bits 0–2.
   Mapper 66 and 79 implementations have not yet been validated with ROM
   gameplay. Bus conflicts are not emulated for GxROM.
+  Mapper 71 is handled as UxROM. Fire Hawk's board, recognised by its writes to
+  `$9000`, has one-screen mirroring there and switches banks at `$C000-$FFFF`.
   MMC1 supports PRG modes 0–3 up to 256K; MMC3 supports PRG modes 0–1.
   After a control write, code without a matching native entry needs the
   interpreter. CHR ROM supports 4K / 8K switching up to 128K; CHR RAM is one
   8K bank. The tracer follows the MMC1 five-write serial port.
 - MMC3: the IRQ handler runs right after the NMI rather than at its line,
   and a split shows from the next frame on. IRQs masked by I are dropped for
-  that frame. CHR banks switched mid-frame are not shown per line.
-- CHR ROM banks are loaded at vblank, one set for the whole frame. Except on
-  MMC3, banks switched by an NMI handler that runs past vblank are loaded when
-  it ends, because it may switch them back (Mickey Mousecapade).
+  that frame. Colours changed by the handler apply to the whole frame.
+- Up to 27 background CHR banks of 1K are in VRAM at a time. A frame that needs
+  more shows some wrong tiles. A sprite uses the banks of the zone its first
+  line is in, with at most 8 sets of banks per frame.
 - UxROM: banked code is assumed to run with its own bank mapped (code that
   switches the bank under itself isn't followed). Bus conflicts are not
   emulated; games write the value the ROM holds anyway.
 - CHR RAM tiles written during a frame show from the next frame on.
-- No DMC channel. Noise and triangle share PSG channel C.
+- No DMC channel, nor its IRQ: Fire Hawk's cockpit, drawn below a split that this
+  IRQ times, is missing. Noise and triangle share PSG channel C.
 - Raster effects other than one sprite-0 split or MMC3 IRQ splits aren't
-  emulated.
+  emulated. Splits that the game times with a delay loop are not either (Stealth
+  ATF's cockpit).
 - `BIT` results used for both N and Z keep only Z. So does `PLP` of a status
   byte with both N and Z set.
 - Computed jumps are found by pattern. Targets built some other way (arithmetic

@@ -57,6 +57,17 @@ def spr_src(chr_):
                     v[(T * 2 + h) * 32 + y * 4 + k] = px[2 * k] << 4 | px[2 * k + 1]
     return bytes(v)
 
+def vchr(chr_):
+    """Per 1K CHR bank 2K: its 64 tiles as in V9990 P1 patterns, two rows of 32
+    (128 bytes a line), two raw 2-bit pixels a byte."""
+    v = bytearray(len(chr_) * 2)
+    for t in range(len(chr_) // 16):
+        base = t // 32 * 1024 + t % 32 * 4
+        for y, r in enumerate(tile_rows(chr_, t)):
+            for k in range(4):
+                v[base + y * 128 + k] = r[2 * k] << 4 | r[2 * k + 1]
+    return bytes(v)
+
 def read_png(path):
     """Indexed or 8-bit RGB PNG -> dimensions, pixel rows, and RGB palette."""
     d = open(path, "rb").read()

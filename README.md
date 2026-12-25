@@ -186,7 +186,7 @@ the graphics patterns used for backgrounds and sprites.
 | 7 | AxROM | 32K banks, up to 256K | 8K RAM | Bit 4 selects the single-screen nametable |
 | 11 | Color Dreams | 32K banks, up to 128K | 8K ROM banks, up to 128K | Low bits select PRG, high nibble selects CHR |
 | 66 | GxROM | 32K banks, 64K / 128K | 8K ROM banks, 16K / 32K | Bits 4–5 select PRG; bits 0–1 select CHR |
-| 71 | Camerica | 16K banks, the last one fixed | 8K RAM | Handled as UxROM |
+| 71 | Camerica | 16K banks, the last one fixed | 8K RAM | Handled as UxROM; Fire Hawk's one-screen mirroring too |
 | 79 | NINA-03/06 | 32K banks, 32K / 64K | 8K ROM banks, up to 64K | Odd `$41xx–$5Fxx` writes; bit 3 selects PRG and bits 0–2 select CHR |
 | 144 | Color Dreams variant | 32K banks, up to 128K | 8K ROM banks, up to 128K | Like 11, but bit 0 of a bank write comes from the ROM byte |
 

@@ -416,3 +416,42 @@ Aperti, con la causa se nota:
 - Non sono difetti nostri: Stadium Events, Bugs Bunny Birthday Bash (Prototype)
   e Pro Action Replay restano vuoti anche in Mesen.
 - Da togliere: il modello semplice nel translator e nel runtime.
+
+## Settimo giro (2026-12-25)
+
+Tema: schermi rossi rimasti e blocchi di caratteri sbagliati. Il dettaglio del
+nuovo disegno dei tile è in `docs/TECHNICAL.md` ("Switched CHR ROM").
+
+- **Tile per zona** (`runtime/vid.asm`): sulle schede che cambiano la CHR ROM
+  ogni riga usa i banchi della zona di schermo in cui si vede. Prima c'era un
+  solo set per frame, quindi quadro e barra di stato si rovinavano a vicenda.
+- **Split sprite 0**: riconosciuti anche `LDA #$40 / BIT $2002` (Back to the
+  Future), `LDA $2002 / ASL` (Blades of Steel) e l'attesa con un flag che la
+  annulla (Fantasy Zone `$D1F4`). Sotto lo split valgono scroll, tavola e colori
+  propri, fino a quando il gioco spegne il video (Castelian).
+- **Bit 8 dello scroll verticale**: il V9990 lo legge solo a inizio frame. Con il
+  mirroring orizzontale le righe che servono sono copiate nell'altra metà della
+  mappa.
+- **Attese del vblank** (`idle_vbl`): `LDA $2002 / BPL` con l'NMI acceso ora è un
+  punto in cui l'NMI trattenuto può girare (Greg Norman's Golf Power `$DB66`).
+- **Attese dentro un gestore**: riconosciute anche nel codice interpretato
+  (Fantasy Zone `$C6AD`).
+- **Punti d'attesa attraversati al volo** (`pass_n`): un ciclo passato una volta
+  sola, senza NMI trattenuti, non conta più come attesa del programma principale.
+  T&C Surf Designs 2 riceveva un NMI ogni 9 frame.
+- **Gestori dietro un puntatore in RAM** (`_ram_ptr_handlers`): `JMP ($04DB)` con
+  il puntatore scritto in due metà (Back to the Future).
+- **MMC1**: il cambio banco ripetuto identico in ogni banco prosegue nel banco
+  nuovo (Stealth ATF `$8004`); il vettore NMI può stare in un banco pari (Tecmo
+  World Wrestling, banco 4).
+- **Cicli dentro un gestore**: lo stesso salto conta come attesa solo dopo 64 giri
+  uguali. Con 3 anche la lettura del joypad sembrava un'attesa (Mickey's Safari
+  `$E445`, Indiana Jones Taito).
+- **Tavola dello sfondo diversa sotto lo split** (CHR RAM e NROM): la riga di
+  confine si calcola nella mappa, anche con scroll verticale. Se le stesse righe
+  servono sopra e sotto, vale la tavola della parte più grande (Prince of Persia,
+  Super Glove Ball).
+- **Ancora aperto**: Mega Man 4 (E) può fermarsi quando un NMI arriva mentre la
+  musica del frame prima, fatta girare dal programma principale, non è finita.
+- **Fire Hawk** (mapper 71): `$9000` sceglie la nametable e non il banco. Prima il
+  gioco finiva nel banco sbagliato.

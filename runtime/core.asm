@@ -94,6 +94,10 @@ else
         ld (STACK_TOP), hl
 endif
         im 1
+if CHR_ROM_SWITCHED
+        ld hl, vs_boot
+        call vid_go
+endif
         ld bc, 0                ; X = 0, B = 0 invariant
         ld de, 0
         xor a
@@ -105,8 +109,18 @@ endif
 
 ; Initial state after the RAM clear.
 boot_init_state:
+if CHR_ROM_SWITCHED
+        ld hl, ROWMAP
+        ld de, ROWMAP + 1
+        ld bc, $FF
+        ld (hl), 0
+        ldir
+        ld hl, SC_KEY           ; empty sprite pattern cache ($FF is no key)
+        ld de, SC_KEY + 1
+else
         ld hl, SC_THI           ; empty sprite pattern cache ($FF is no key)
         ld de, SC_THI + 1
+endif
         ld bc, $FF
         ld (hl), $FF
         ldir
@@ -131,6 +145,7 @@ boot_init_state:
         ld (r9_val), a
         ld a, MIRROR_V
         ld (mir_v), a
+        ld (mir_m), a
         ld a, 8                 ; no idle point seen yet
         ld (idle_age), a
         ld a, $B8
@@ -414,6 +429,8 @@ vi_sat: ld a, $E0               ; Y below the picture (see su_hide)
 vi_pal: out (V_PAL), a
         djnz vi_pal
 
+if CHR_ROM_SWITCHED             ; background patterns: vs_boot
+else
         xor a                   ; background patterns from ROM -> $00000
         ld hl, 0
         call vwaddr
@@ -431,6 +448,7 @@ vi_bgl: ld b, 0
         inc a
         cp BG_BANK + 4
         jr nz, vi_bg
+endif
         ld a, $07               ; clear any pending interrupt flags
         out (V_INT), a
         ret
@@ -867,6 +885,23 @@ spin_wait:
         jp rts_eng              ; the RTS of the routine, or of a dispatcher case
 endif
 
+if FAITHFUL
+; A main program's loop that waits for vblank by $2002: an idle point, if the
+; NMI is on. HL = its 6502 PC.
+idle_vbl:
+        push af
+        ld a, (in_nmi)
+        or a
+        jr nz, iv_no
+        ld a, (ppu_ctrl)
+        rlca
+        jr nc, iv_no
+        pop af
+        jr idle_poll
+iv_no:  pop af
+        ret
+endif
+
 ; Idle points of the main loop: small loops that wait for the NMI (polling
 ; a RAM byte), as the translator marks them; idle_end is where they exit.
 ; A vblank while the main loop is busy (slower than the NES's) would run
@@ -881,7 +916,24 @@ ip_in:
 if FAITHFUL
         ld (idle_pc), hl
 endif
+        ld a, (nmi_pend)        ; passed once and nothing held: no wait, maybe a
+        or a                    ; loop of the sound driver, while the main loop
+        jr nz, ip_real          ; waits in a way nobody knows. When that has let
+        ld a, (poll_seen)       ; the 8 frames run out 4 times, NMIs come at once
+        or a                    ; (T&C Surf Designs 2 got one every 9 frames).
+        jr nz, ip_real          ; HL stays: spin_wait
+        ld a, (idle_age)
+        cp 8
+        jr c, ip_age
+        ld a, (pass_n)
+        cp 4
+        jr nc, ip_set
+        inc a
+        jr ip_pn
+ip_real:
         xor a
+ip_pn:  ld (pass_n), a
+ip_age: xor a
         ld (idle_age), a
 if FAITHFUL
         dec a
@@ -1606,6 +1658,8 @@ rs_main:
         dec l
         ld e, (hl)
         ex de, hl
+        bit 7, h                ; not in translated code: a pair left over from two
+        jr nz, rs_look          ; JSRs, its bytes may match by chance (Demon Sword)
         dec hl
         ld d, (hl)              ; D' = the bank key
         dec hl
@@ -2365,27 +2419,47 @@ isr:
         bit 0, a
         jp z, isr_exit
 
+if FAITHFUL
+        xor a                   ; a wait repeats within a frame: once in each of
+        ld (ij_a + 5), a        ; three frames is work (Karnov $B0A0)
+endif
         ld hl, frame_cnt
         inc (hl)
         ld l, ppu_status & $FF  ; same page as frame_cnt
         set 7, (hl)
+if CHR_ROM_SWITCHED
+        ld a, (in_nmi)
+        or a
+        ld hl, zone_vbl
+        call z, vid_go
+endif
+if MMC3
+else
+        ld a, (in_nmi)
+        or a
+        ld a, (s0_main)
+        jr nz, isr_s0
+        or a
+        call nz, ppu_apply      ; the main program's split: this frame
+isr_s0:
+endif
+if MMC3
+else
+        ld a, (pal_spl)
+        ld hl, bg_masked
+        or a
+        jr z, isr_pt
+        ld a, (hl)
+        ld hl, pal_top
+        ld b, 96
+        or a
+        call z, pal_load
+isr_pt:
+endif
         call mask_apply         ; display enable and top-of-frame scroll from
         call write_scroll       ; the last ppu_apply, even if the NMI is skipped
 if MMC3
         call irq_start          ; this frame's IRQ splits
-endif
-if CHR_ROM_SWITCHED
-if MMC3_CHR
-else
-        ld a, (in_nmi)          ; CHR banks switched since the last frame. Not
-        ld (chr_late), a        ; those of a handler still running: it may put
-        or a                    ; them back (Mickey Mousecapade's status bar:
-        jr nz, isr_chr          ; a reload longer than a frame, for ever). They
-endif                           ; load when it ends (isr_nmi). MMC3: any time,
-        ld a, (chr_remap)       ; one set has to do for all the screen's bands
-        or a                    ; and the last one can be blank (Ren & Stimpy)
-        call nz, chr_remap_do
-isr_chr:
 endif
 if CHR_SHADOW
         ld a, (chr_any)         ; tiles written since the last frame, also under
@@ -2398,6 +2472,22 @@ if DEFER_DMA
         jp nz, isr_busy         ; the NMI still running keeps its split state
 else
         jr nz, isr_apu          ; the NMI still running keeps its split state
+endif
+if MMC3
+else
+        ld hl, s0_main
+        cp (hl)
+        jr z, isr_nos0
+        ld (hl), a
+        ld a, 8                 ; the NMI's scroll is the top's: not until the
+        ld (s0_hold), a         ; program stops splitting
+if CHR_ROM_SWITCHED
+        ld hl, zone_first
+        call vid_go
+        call zone_fin
+endif
+        xor a
+isr_nos0:
 endif
         ld (s0_state), a
         ld (split_on), a
@@ -2592,12 +2682,21 @@ if FAITHFUL
 endif                           ; Thunder, Skate or Die 2)
         ld a, (ppu_ctrl)
         bit 7, a
-        jr z, isr_nonmi
+        jp z, isr_nonmi
+if CHR_ROM_SWITCHED
+if MMC3_CHR
+else
+        ld hl, zone_note
+        call vid_go
+endif
+endif
         ld a, 1
         ld (in_nmi), a
 if FAITHFUL
         dec a
         ld (poll_seen), a       ; of the handler now (nmi_late)
+        ld (split_on), a        ; an NMI that comes late, right after the last one,
+        ld (s0_state), a        ; is not below that one's split (Slalom)
 endif
 if MMC1
         ld hl, (m1_sr)          ; the NMI lands anywhere, not only where the
@@ -2650,30 +2749,62 @@ nmi_done:
         xor a                   ; (All-Pro Basketball $C515: LDA $2002 / BPL,
         ld (in_nmi), a          ; NMI on, its handler reading $2002 too)
 isr_nonmi:
+        ld a, (split_on)
+        or a
+        call z, pal_flush
+if MMC3 + MMC1
+        ld a, (mir_v)           ; the mapper changed the mirroring: the map as the
+        ld hl, mir_m            ; handler left it. A line IRQ may change it again
+        cp (hl)                 ; for a status bar (Top Gun - The Second Mission)
+        jr z, in_mir
+        ld (hl), a
+        call nt_refresh_all
+in_mir:
+endif
+if MMC3
+else
+        ld hl, s0_hold
+        ld a, (hl)
+        or a
+        jr z, in_app
+        dec (hl)
+        ret
+in_app:
+endif
         call ppu_apply
+if CHR_ROM_SWITCHED
+        ld hl, zone_first
+        call vid_go
+endif
 if MMC3
         ld a, 1                 ; the scanline IRQs of the coming frame
         ld (in_nmi), a
+        ld a, (ppu_mask)
+        ld (mask_top), a
+        xor a
+        ld (irq_rdy), a
         call irq_frame
+        ld a, 1
+        ld (irq_rdy), a
+        ld a, (ppu_mask)
+        ld (mask_irq), a
         ld hl, ppu_status       ; the main program sees the flag before those IRQs,
         set 7, (hl)             ; which may read $2002 (Low G Man $D56F)
         xor a
         ld (in_nmi), a
 endif
-if CHR_ROM_SWITCHED - MMC3_CHR
-        ld hl, chr_late         ; a vblank came while the handler ran: load the
-        ld a, (hl)              ; CHR banks it left (see isr)
-        ld (hl), 0
-        or a
-        ret z
-        ld a, (chr_remap)
-        or a
-        call nz, chr_remap_do
+if CHR_ROM_SWITCHED
+zone_fin:
+        ld a, 1                 ; tiles and map for that frame: like a handler,
+        ld (in_nmi), a          ; the line and vblank interrupts go on
+        ei
+        ld hl, zone_finish
+        call vid_go
+        di
+        xor a
+        ld (in_nmi), a
 endif
         ret
-if CHR_ROM_SWITCHED - MMC3_CHR
-chr_late: db 0
-endif
 
 ; Run a 6502 interrupt handler as an interrupt of the code the vblank isr
 ; interrupted: HL = its call stub (call_nmi / call_irq). Its frame (PC
@@ -2789,14 +2920,12 @@ else
 endif
 endif
         pop hl
-        ld a, (mm_sel)
+        ld a, (mm_sel)          ; the register number only: the two mode bits stay
+        and $C0                 ; as the handler left them (James Bond Jr)
         xor l
-        ld a, l
+        and $C0
+        xor l
         ld (mm_sel), a
-        jp p, ir_sel
-        ld a, 1                 ; CHR inversion back
-        ld (chr_remap), a
-ir_sel:
 endif
         pop hl
         ld (wr_val), hl
@@ -2857,6 +2986,7 @@ nmi_dfr:
         ld hl, 0                ; the deferred NMI body (isr_nmi)
         jp dyn_call
 endif
+pass_n: db 0                    ; idle points passed with idle_age run out
 isr_sp: dw 0                    ; SP in the vblank isr after its pushes
 ir_sp:  dw 0                    ; SP at ir_call (rti_go returns through it)
 ir_s6:  db 0                    ; s6_ptr below the running handler's interrupt frame
@@ -2887,7 +3017,27 @@ endif
         inc hl
         ld a, (hl)
         out (V_REGD), a
+if MMC3
         ret
+else
+        ld a, (mask_irq)        ; sprites off below the split
+        and $18
+        cp $08
+        jr nz, il_pal
+        ld a, 8
+        out (V_REGS), a
+        ld a, $C2
+        out (V_REGD), a
+il_pal: ld a, (pal_spl)
+        or a
+        ret z
+        ld a, (bg_masked)
+        or a
+        ret nz
+        ld hl, pal_bot
+        ld b, 48
+        jp pal_load
+endif
 
 ; The line interrupt is taken a varying time after it comes (interrupts
 ; held off), often in the visible part of the line: a scroll written there

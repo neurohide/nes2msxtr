@@ -842,12 +842,16 @@ class JumpTables(unittest.TestCase):
         self.assertTrue({0x18040, 0x28040} <= p.calls)
 
     def test_pointer_fallthrough(self):
-        # A separate interrupt consumes the pointer, outside the local
-        # dispatcher walk. Only the pointer scan can recover this target.
+        # A routine that a separate interrupt calls consumes the pointer, outside
+        # the local dispatcher walk and the handler's own JMP (ptr). Only the
+        # pointer scan can recover this target.
         body = "a9 00 85 10 a9 d0 85 11 60"
-        p = self.trace(body, {0xc100: "6c 10 00", 0xd000: "a9 01 80 00 ea 60"})
+        irq = {0xc100: "20 80 c1 40", 0xc180: "6c 10 00"}
+        p = self.trace(body, {**irq, 0xd000: "a9 01 80 00 ea 60"})
+        self.assertNotIn(0xd000, p.code)
         self.assertNotIn(0xd000, nestrace.ptr_tables(p))
-        p = self.trace(body, {0xc100: "6c 10 00", 0xd000: "a9 01 1a 60"})
+        p = self.trace(body, {**irq, 0xd000: "a9 01 1a 60"})
+        self.assertNotIn(0xd000, p.code)
         self.assertIn(0xd000, nestrace.ptr_tables(p))
 
     def test_observed_invalid_path_still_warns(self):

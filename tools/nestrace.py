@@ -178,9 +178,10 @@ class Mem:
         self.prg, self.kind = prg, kind
         self.full = kind in ("axrom", "colordreams", "colordreams144", "gxrom", "nina")
         self.d0rom = kind == "colordreams144"   # mapper 144: bit 0 written always comes from ROM
-        self.ux = kind in ("uxrom", "mmc1", "mmc3")  # switchable 16K/8K slot, fixed upper half
+        self.ux = kind in ("uxrom", "firehawk", "mmc1", "mmc3")  # switchable 16K/8K slot, fixed upper half
         self.mmc3 = kind == "mmc3"
         self.mmc1 = kind == "mmc1"
+        self.reg0 = 0xC000 if kind == "firehawk" else 0x8000     # lowest address that switches banks
         self.unit = 0x8000 if self.full else 0x2000 if self.mmc3 else 0x4000
         self.nslots = 2 if self.mmc3 else 1
         self.nbanks = len(prg) // self.unit
@@ -691,10 +692,13 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
                 P.vectors["RESET"] = a; break
     P.nmi_ram = P.nmi_window = None
     # MMC1 in 32K mode takes its vectors from the bank pair mapped then (Sesame
-    # Street ABC: $FCEC in the first pair, $C45F in the last)
+    # Street ABC: $FCEC in the first pair, $C45F in the last). With the first bank
+    # fixed, from any bank (Tecmo World Wrestling: $C805 in bank 4): the even ones
+    # count when they hold the same RESET vector.
     P.nmi_live = bool(mem.mmc1) and any(
-        v != rw(0xFFFA) and 0x8000 <= v < 0xFFFA
-        for v in (prg[i] | prg[i + 1] << 8 for i in range(0x7FFA, len(prg), 0x8000)))
+        prg[i] | prg[i + 1] << 8 != rw(0xFFFA) and 0x8000 <= prg[i] | prg[i + 1] << 8 < 0xFFFA
+        and (i & 0x4000 or prg[i + 2:i + 4] == prg[-4:-2])
+        for i in range(0x3FFA, len(prg), 0x4000))
     if P.vectors["NMI"] == 0 or not inrom(P.vectors["NMI"]):
         if 0 < P.vectors["NMI"] & 0xFFFF < 0x2000:
             # a RAM trampoline (The Untouchables: JMP ($0082) at $0108): the
@@ -978,6 +982,21 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
                             P.resume[a].append(t)
                             labels.add(t)
                             work.append(t)
+                if mem.mmc1 and a >> 16 and a & 0x3FFF >= 16 and m == "STA" and mode == "abs" and arg >= 0xE000:
+                    # The fifth serial write of a bank switch that every bank holds
+                    # at the same place: the next fetch comes from the new bank
+                    # (Stealth ATF $8004). RTS or a jump out is the same everywhere.
+                    here, nd = a & 0xC000, decode(canon(a + n))
+                    if nd and nd[1] not in ("RTS", "RTI") and not (
+                            nd[1] == "JMP" and (nd[2] == "ind" or nd[3] & 0xC000 != here)):
+                        stub = bytes(rd(canon(a - 16 + i)) for i in range(19))
+                        copies = [mem.banked(a & 0xFFFF, b) for b in range(mem.nbanks - 1)]
+                        if all(stub[i] == 0x8D and stub[i + 2] >= 0xE0 for i in range(0, 17, 4)) \
+                                and stub[3:16:4] == b"JJJJ" and all(
+                                bytes(rd(canon(c - 16 + i)) for i in range(19)) == stub for c in copies):
+                            P.resume[a] = [canon(c + n) for c in copies]
+                            labels.update(P.resume[a])
+                            work += P.resume[a]
                 if after_skip: soft.add(a)
                 after_skip = m in SKIPS
                 if rd(a) in UNOFFICIAL or rd(a) in UNOFFICIAL_FLOW: unoff.add(nxt(a, n))
@@ -1309,6 +1328,8 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
         if P.nmi_ram is not None:
             P.nmi_handlers |= _ram_vector_targets(code, mem, P.nmi_ram)
             pushed |= P.nmi_handlers
+        P.ram_ptr_handlers = _ram_ptr_handlers(P, code)
+        pushed |= P.ram_ptr_handlers
         ramcode = _ram_copies(code, mem)
         engines = P.engines | {t for t in calls if is_engine(code, t)}
         word_readers.update(t for t in engines if reads_inline_word(code, t))
@@ -1362,7 +1383,7 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
             # A bounded table gives much stronger bank evidence than a
             # single plausible opcode. Score the distinct cases together.
             bank = None
-            if mem.kind == "uxrom" and c < 0x10000 and stop and t < stop <= min(t + 512, 0xFFFA) \
+            if mem.kind in ("uxrom", "firehawk") and c < 0x10000 and stop and t < stop <= min(t + 512, 0xFFFA) \
                     and (stop - t) % 2 == 0:
                 cases = {rw(i) for i in range(t, stop, 2) if mem.slot(rw(i)) is not None}
                 if len(cases) >= 4:
@@ -1496,6 +1517,7 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
             if m == "JMP" and mode == "ind":
                 work.extend(P.dispatch.get(a, ()))
                 work.extend(_vector_handlers(P, a, arg))
+                if arg < 0x2000: work.extend(_ram_vector_targets(code, mem, arg - 1))
             if mode == "rel": work.append(branch_target(a, arg))
             if m == "JMP" and mode == "abs" and mem.at(a, arg) is not None: work.append(mem.at(a, arg))
             if m in ENDS_FLOW or a in P.nofall or (m == "JSR" and mem.at(a, arg) in P.engines): break
@@ -1591,6 +1613,21 @@ def _vector_handlers(P, site, ptr):
             target = mem.at(site, mem.rw(v))
             if target not in code: break
             yield target
+
+
+def _ram_ptr_handlers(P, code):
+    """ROM handlers behind an interrupt vector's JMP (ptr), ptr in RAM, that
+    the game sets as LDA #lo / STA ptr / LDA #hi / STA ptr+1 (Back to the
+    Future: $8461 JMP ($04DB))."""
+    out = set()
+    for a in {P.vectors["NMI"], P.vectors["IRQ"], *P.nmis}:
+        for _ in range(12):
+            if a not in code: break
+            n, m, mode, arg = code[a]
+            if m == "JMP" and mode == "ind" and arg < 0x2000: out |= _ram_vector_targets(code, P.mem, arg - 1)
+            if m in ENDS_FLOW: break
+            a = nxt(a, n)
+    return out
 
 
 def _ram_vector_targets(code, mem, vec):
@@ -2115,7 +2152,7 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
         for t in succ: preds.setdefault(t, []).append(a)
     tracked, seen = set(), set()
     work = [(a, 0) for a, (n, m, mode, arg) in code.items()
-            if m in ("STA", "STX", "STY") and mode in ("abs", "abx", "aby") and arg >= 0x8000]
+            if m in ("STA", "STX", "STY") and mode in ("abs", "abx", "aby") and arg >= mem.reg0]
     while work:
         a, d = work.pop()
         if a in seen or d > 4: continue
@@ -2150,7 +2187,7 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
             if a in seen or a not in code: continue
             seen.add(a)
             n, m, mode, arg = code[a]
-            if m in ("STA", "STX", "STY") and mode in ("abs", "abx", "aby") and arg >= 0x8000:
+            if m in ("STA", "STX", "STY") and mode in ("abs", "abx", "aby") and arg >= mem.reg0:
                 direct = True
             if m in ("LDA", "TXA", "TYA", "PLA", "ADC", "SBC", "AND", "ORA", "EOR") or mode == "acc":
                 regs.add(0)
@@ -2387,7 +2424,7 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
             s = ((v, X, Y) if m == "LDA" else (A, v, Y) if m == "LDX" else (A, X, v)) + (bk, ms)
         elif m in ("STA", "STX", "STY"):
             v = num(A if m == "STA" else X if m == "STX" else Y)
-            if mode in ("abs", "abx", "aby") and arg >= 0x8000:
+            if mode in ("abs", "abx", "aby") and arg >= mem.reg0:
                 if mem.mmc3:
                     reg = arg & 0xE001
                     if reg == 0x8000:

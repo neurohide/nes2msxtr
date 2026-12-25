@@ -73,10 +73,10 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True, 
     write_dyn_tables(bank_of, plan, w)
     write_config(P, T, bank_of, banks, crop, interp, jit, plan, splash, w, c)
     lut = write_tables(P, T, bank_of, interp, jit, multi, plan, w, c)
-    write_main(banks, interp, lut, plan, splash, w)
+    write_main(banks, interp, lut, plan, splash, w, c)
 
     # 4. assemble and report
-    blob_end, name, size = assemble(out_dir, rom_path)
+    blob_end, name, size = assemble(out_dir, rom_path, 0xF900 if c.chr_rom_switched else 0xFB00)
     write_report(P, T, banks, blob_end, jit, multi, name, plan, profile, rom_path, size, w, c)
     return P.mem, set(plan.dyn), T.raw_warn
 

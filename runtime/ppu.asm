@@ -28,6 +28,9 @@ ppu_wr_tab:
 ; Background table, sprite size and sprite table take effect in ppu_apply.
 io_w_2000:
         push af
+        ld a, (t_set)
+        or a
+        call nz, t_sync
         ld a, l
         ld (ppu_ctrl), a
         pop af
@@ -38,14 +41,58 @@ io_w_2000:
 ; V9990 picture if the NMI outlasts vblank. isr writes R#8 at vblank.
 io_w_2001:
         push af
+        ld a, (s0_vp)
+        or a
+        jr z, w2001_s
+        ld a, l
+        and $18
+        call nz, s0_vnow        ; rendering starts from the address set meanwhile
+w2001_s:
         ld a, l
         ld (ppu_mask), a
+if MMC3
+else
+        ld a, (split_on)
+        dec a                   ; $FF: not below a split
+        jr nz, w2001_i
+        ld a, l
+        and $18
+        jr nz, w2001_n
+        ld a, (bot_on)
+        or a
+        call nz, bot_keep
+        xor a
+w2001_n:
+        ld (bot_on), a
+        ld a, l
+w2001_i:
+        ld (mask_irq), a
+endif
         pop af
         ret
 
+if MMC3
+else
+; Rendering goes off below the split: the scroll and tables until there.
+bot_keep:
+        push hl
+        ld a, (t_set)
+        or a
+        call nz, t_sync
+        ld a, (scroll_x)
+        ld l, a
+        ld a, (ppu_ctrl)
+        ld h, a
+        ld (bot_xc), hl
+        pop hl
+        ret
+bot_xc: dw 0                    ; scroll_x, ppu_ctrl
+bot_on: db 1                    ; 0: they count
+endif
+
 ; (ppu_mask) -> V9990 R#8 (display / sprite enable). Interrupts off.
 mask_apply:
-        ld a, (ppu_mask)
+        call mask_now
         and $08
         jr z, ma_bg_off
         ld a, (bg_masked)
@@ -55,6 +102,41 @@ mask_apply:
         xor a
         ld (bg_masked), a
         jr ma_display
+if MMC3
+; A = $2001 for the top of the picture. What a scanline IRQ wrote is for the
+; lines after it (GI Joe blanks the bottom), unless the program wrote since.
+mask_now:
+        ld a, (irq_rdy)         ; the handlers are still running (longer than a
+        or a                    ; frame, Jungle Book)
+        jr z, mn_top
+        ld a, (ppu_mask)
+        ld hl, mask_irq
+        cp (hl)
+        ret nz
+mn_top: ld a, (mask_top)
+        ret
+mask_top: db 0                  ; $2001 before the frame's IRQs,
+mask_irq: db 0                  ; and after them
+else
+; A = $2001 for the top of the picture: what was written below the sprite-0
+; split is for the lines after it (Back to the Future hides the sprites under
+; its status bar). Rendering off counts for that frame only: more likely the
+; program goes on to load something.
+mask_now:
+        ld a, (ppu_mask)
+        ld hl, mask_irq
+        cp (hl)
+        ret nz
+        and $18
+        jr nz, mn_top
+        ld a, (split_on)
+        or a
+        ret z
+mn_top: ld a, (mask_top)
+        ret
+mask_top: db 0                  ; $2001 at the split,
+mask_irq: db $FF                ; and written below it; $FF: nothing
+endif
 ma_bg_off:
         ld a, (bg_masked)
         or a
@@ -64,13 +146,14 @@ ma_bg_off:
         ld (bg_masked), a
         jr ma_display
 ma_display:
-        ld a, (ppu_mask)
+        call mask_now
+        ld l, a
         ld h, $02
         and $18
         jr z, ma_off
         ld h, $82               ; display on
 ma_off:
-        ld a, (ppu_mask)
+        ld a, l
         and $10
         jr nz, ma_spr
         set 6, h                ; sprites off
@@ -85,10 +168,24 @@ ma_spr:
 ; to clear sees it clear; waiting for the hit sees it at once, and only that
 ; starts the split (snapshotting the above-split scroll). Plain reads, often
 ; just resetting the $2005/$2006 latch, never split the screen.
+; The _a pair: BIT $2002 / BEQ or BNE back, the mask is in A.
+io_r_2002_aclr:
+        push af
+        bit 6, a
+        jr z, r2002_af
+        pop af
 io_r_2002_s0clr:
         call io_r_2002
         res 6, l
         ret
+io_r_2002_ahit:
+        push af
+        bit 6, a
+        jr z, r2002_af
+        pop af
+        jp io_r_2002_s0hit
+r2002_af:
+        pop af
 
 io_r_2002:
         push af
@@ -128,18 +225,72 @@ io_r_2002_s0hit:
         push af
         ld a, (split_on)
         or a
-        jr nz, r2002_done
+        jp nz, r2002_done
         ld a, (OAM)
         cp $EF
-        jr nc, r2002_done       ; sprite 0 hidden: no split
+        jp nc, r2002_done       ; sprite 0 hidden: no split
+if MMC3
+        call pal_flush
+else
+        ld a, (pal_spl)
+        or a
+        jr z, s0h_pf
+        push bc
+        push de
+        push hl
+        ld de, pal_top
+        ld b, 32
+        call pal_conv
+        xor a
+        ld (pal_dfr), a
+        pop hl
+        pop de
+        pop bc
+s0h_pf: call pal_flush
+endif
+        ld a, (t_set)
+        or a
+        call nz, t_sync
         ld a, (scroll_x)
         ld (top_sx), a
         ld a, (scroll_y)
         ld (top_sy), a
         ld a, (ppu_ctrl)
         ld (top_ctrl), a
+if MMC3
+else
+        ld a, (ppu_mask)
+        ld (mask_top), a
+        ld a, 1
+        ld (bot_on), a
+endif
+        xor a
+        ld (s0_vset), a
+        ld (s0_vp), a
+if CHR_ROM_SWITCHED
+        push bc
+        push de
+        push hl
+        ld hl, map_calc
+        call vid_go
+        ld hl, pmap
+        ld de, top_map
+        ld bc, 8
+        ldir
+        pop hl
+        pop de
+        pop bc
+endif
         ld a, 1
         ld (split_on), a
+if MMC3
+else
+        ld a, (in_nmi)          ; by the main program: its split is for the frame
+        or a                    ; after the NMI (isr, Ninja Gaiden)
+        jr nz, r2002_done
+        inc a
+        ld (s0_main), a
+endif
 r2002_done:
         pop af
         ret
@@ -185,15 +336,102 @@ io_w_2005:
         ld a, (ppu_w)
         xor 1
         ld (ppu_w), a
-        ld a, l
+        ld a, (t_set)
         jr z, w2005_y
+        or a
+        call nz, t_sync
+        ld a, l
         ld (scroll_x), a
         pop af
         ret
 w2005_y:
+        or a
+        call nz, t_sync
+        ld a, l
         ld (scroll_y), a
+        push bc                 ; also between the two $2006 writes: its bits 8-9
+        rlca                    ; and 12-14 (the usual full scroll change)
+        rlca
+        ld b, a
+        and 3
+        ld c, a
+        ld a, b
+        rlca
+        rlca
+        and $70
+        or c
+        ld c, a
+        ld a, (t_hi)
+        and $0C
+        or c
+        ld (t_hi), a
+        pop bc
         pop af
         ret
+
+; The PPU has one register (t) behind $2005, $2006 and the nametable bits of
+; $2000. A $2006 pair is noted here, and sets the scroll when somebody asks.
+; Preserves all but AF.
+t_sync:
+        push bc
+        ld a, (t_lo)
+        ld b, a
+        and 31
+        add a, a
+        add a, a
+        add a, a
+        ld c, a
+        ld a, (scroll_x)        ; fine X stays
+        and 7
+        or c
+        ld (scroll_x), a
+        ld a, (t_hi)
+        ld c, a
+        srl a                   ; coarse Y: C bits 1-0, B bits 7-5
+        rr b
+        srl a
+        rr b
+        ld a, b
+        and $F8
+        ld b, a
+        ld a, c                 ; fine Y: bits 6-4
+        rrca
+        rrca
+        rrca
+        rrca
+        and 7
+        or b
+        ld (scroll_y), a
+        ld a, c
+        rrca
+        rrca
+        and 3
+        ld c, a
+        ld a, (ppu_ctrl)
+        and $FC
+        or c
+        ld (ppu_ctrl), a
+        xor a
+        ld (t_set), a
+        pop bc
+        ret
+t_set:  db 0                    ; a $2006 pair not in scroll_x/y yet:
+t_hi:   db 0
+t_lo:   db 0
+
+; The picture goes on from the $2006 address now, below a sprite-0 split.
+s0_vnow:
+        push hl
+        ld hl, (ppu_vaddr)
+        ld (s0_v), hl
+        pop hl
+        xor a
+        ld (s0_vp), a
+        inc a
+        ld (s0_vset), a
+        ret
+s0_v:   dw 0
+s0_vp:  db 0                    ; such an address waits for rendering to go on
 
 io_w_2006:
         push af
@@ -203,11 +441,24 @@ io_w_2006:
         ld a, l
         jr z, w2006_lo
         and $3F
-        ld (ppu_vaddr + 1), a
+        ld (t_hi), a
         pop af
         ret
 w2006_lo:
         ld (ppu_vaddr), a
+        ld (t_lo), a
+        ld a, (t_hi)
+        ld (ppu_vaddr + 1), a
+        ld a, 1
+        ld (t_set), a
+        ld a, (split_on)
+        or a
+        jr z, w2006_s
+        ld (s0_vp), a
+        ld a, (ppu_mask)
+        and $18
+        call nz, s0_vnow
+w2006_s:
 if MMC3
         ld a, 1                 ; mid-frame: moves the picture (irq_one)
         ld (irq_vset), a
@@ -323,21 +574,32 @@ ppu_peek:
         ret
 pk_chr:
 if CHR_ROM_SWITCHED
-        ld a, (chr_remap)       ; banks switched since the last frame: the
-        or a                    ; copy must show them now (games read CHR
-        jr z, pk_now            ; ROM data through $2007)
-        ld a, i
+        push hl                 ; the copy must show the banks mapped now (games
+        ld a, (chr_remap)       ; read CHR ROM data through $2007)
+        or a
+        jr nz, pk_new
+        call pk_slot
+        jr z, pk_now
+        pop hl                  ; (pk_slot changed it)
+        push hl
+pk_new: ld a, i
         jp pe, $+5              ; NMOS bug: an interrupt at LD A,I reads as DI
         ld a, i
         push af
         di
+        ld a, (chr_remap)
+        or a
+        jr z, pk_cp
         push hl
-        call chr_remap_do
+        ld hl, map_calc
+        call vid_go
         pop hl
+pk_cp:  call pk_slot
+        call nz, cr_copy
         pop af
         jp po, pk_now
         ei
-pk_now:
+pk_now: pop hl
 endif
         ld a, DSEG_MISC
         call win_map
@@ -346,6 +608,30 @@ endif
         ld h, a
         ld l, (hl)
         ret
+
+if CHR_ROM_SWITCHED
+; H = PPU address high byte -> C = its 1K slot, A = the bank mapped there, HL =
+; the bank the copy has there; Z if it is the same.
+pk_slot:
+        ld a, h
+        rrca
+        rrca
+        and 7
+        ld c, a
+        ld b, 0
+        ld hl, pmap
+        add hl, bc
+        ld a, (hl)
+        ld hl, mc_map
+        add hl, bc
+        cp (hl)
+        ret
+
+; Run the routine at HL in the video segment (vid.asm).
+vid_go: ld a, DSEG_VID
+        call win_map
+        jp (hl)
+endif
 
 ; A = segment -> page 2 (cached). Preserves HL.
 win_map:
@@ -408,6 +694,15 @@ pw_pal: call pal_index
         and $3F
         ld (hl), a
         ld e, l
+        ld a, (split_on)        ; written below a split: those colours are for the
+if MMC3                         ; bottom, the picture keeps the top's (Dash Galaxy)
+        ld hl, irq_rdy
+        xor 1
+        and (hl)
+        xor 1                   ; 0 if neither a split nor a line IRQ's handler
+endif
+        or a
+        jr nz, pw_pal_dfr
         ld a, (bg_masked)
         or a
         jr z, pw_pal_apply
@@ -424,6 +719,73 @@ pw_pal_apply:
         jp pal_set
 pw_pal_skip:
         ret
+pw_pal_dfr:
+        ld a, 1
+        ld (pal_dfr), a
+        ret
+
+; The colours put off that the top's handler has not written again: they are for
+; the whole picture. At the next split, or after an NMI without one.
+pal_flush:
+        ld a, (pal_dfr)
+        or a
+        ret z
+        push bc
+        push de
+        push hl
+        xor a
+        ld (pal_dfr), a
+        ld a, (bg_masked)
+        or a
+        call nz, bg_palette_blank
+        ld hl, PAL_SHADOW + 16
+        ld de, 16 * 256 + 16
+        call bp_restore
+        ld a, (bg_masked)
+        or a
+        call z, bg_palette_restore
+        pop hl
+        pop de
+        pop bc
+        ret
+pal_dfr: db 0
+if MMC3
+else
+; PAL_SHADOW's first B colours -> their V9990 bytes at DE.
+pal_conv:
+        ld hl, PAL_SHADOW
+pc_l:   ld a, (hl)
+        inc hl
+        push hl
+        push bc
+        ld l, a
+        ld h, 0
+        ld b, h
+        ld c, a
+        add hl, hl
+        add hl, bc
+        ld bc, nes_rgb
+        add hl, bc
+        ldi
+        ldi
+        ldi
+        pop bc
+        pop hl
+        djnz pc_l
+        ret
+; B bytes at HL -> the V9990 palette from entry 0 on. Interrupts off.
+pal_load:
+        ld a, 14
+        out (V_REGS), a
+        xor a
+        out (V_REGD), a
+        ld c, V_PAL
+        otir
+        ret
+pal_spl: db 0                   ; the split on screen has its own colours
+pal_bot: defs 48, 0
+pal_top: defs 96, 0
+endif
 
 ; P1 cannot disable layer A separately from sprites. When the NES hides BG,
 ; match its palette to the universal backdrop; keep PAL_SHADOW intact.
@@ -490,124 +852,10 @@ pal_set:
         ret
 
 if CHR_ROM_SWITCHED
-; Copy changed 1K CHR ROM slots into DSEG_MISC and mark their 64 tiles for
-; chr_flush. CHR ROM stays in the cartridge, read with page 1 switched to it.
-; Interrupts off.
-chr_remap_do:
-        xor a
-        ld (chr_remap), a
-if MMC3_CHR
-        ld hl, mm_regs
-        ld a, (mm_sel)
-        rla
-        ld de, cr_new
-        jr nc, cr_n
-        ld de, cr_new + 4
-cr_n:   ld b, 2
-cr_2k:  ld a, (hl)
-        inc hl
-        and CHR_MASK & $FE
-        ld (de), a
-        inc de
-        inc a
-        ld (de), a
-        inc de
-        djnz cr_2k
-        ld a, (mm_sel)
-        rla
-        ld de, cr_new + 4
-        jr nc, cr_n2
-        ld de, cr_new
-cr_n2:  ld b, 4
-cr_1k:  ld a, (hl)
-        inc hl
-        and CHR_MASK
-        ld (de), a
-        inc de
-        djnz cr_1k
-else
-if MMC1_CHR
-        ld a, (m1_control)
-        bit 4, a
-        jr nz, cr_m1_4k
-        ld a, (m1_chr_r0)
-        srl a
-        and (CHR_MASK + 1) / 8 - 1
-        add a, a
-        add a, a
-        add a, a
-        ld c, a
-        ld hl, cr_new
-        ld b, 8
-cr_m1_8k:
-        ld a, c
-        and CHR_MASK
-        ld (hl), a
-        inc c
-        inc hl
-        djnz cr_m1_8k
-        jr cr_m1_ready
-cr_m1_4k:
-        ld a, (m1_chr_r0)
-        and (CHR_MASK + 1) / 4 - 1
-        add a, a
-        add a, a
-        ld c, a
-        ld hl, cr_new
-        ld b, 4
-cr_m1_lo:
-        ld a, c
-        and CHR_MASK
-        ld (hl), a
-        inc c
-        inc hl
-        djnz cr_m1_lo
-        ld a, (m1_chr_r1)
-        and (CHR_MASK + 1) / 4 - 1
-        add a, a
-        add a, a
-        ld c, a
-        ld b, 4
-cr_m1_hi:
-        ld a, c
-        and CHR_MASK
-        ld (hl), a
-        inc c
-        inc hl
-        djnz cr_m1_hi
-cr_m1_ready:
-endif
-endif
-if CHR8
-        ld a, (chr8_bank)
-        add a, a
-        add a, a
-        add a, a
-        ld hl, cr_new
-        ld b, 8
-cr_8k:  ld (hl), a
-        inc a
-        inc hl
-        djnz cr_8k
-endif
-        ld c, 0                 ; C = slot, B = 0
-cr_l:   ld hl, cr_new
-        add hl, bc
-        ld a, (hl)
-        ld hl, chr_map
-        add hl, bc
-        cp (hl)
-        call nz, cr_copy
-        inc c
-        ld a, c
-        cp 8
-        jr nz, cr_l
-        ret
-
-; A = 1K bank for slot C, HL = its chr_map entry. Preserves BC.
+; $2007 reads: A = 1K bank for slot C, HL = its mc_map entry. Copies it from
+; the cartridge (page 1) straight into the CHR copy (page 2). Interrupts off.
 cr_copy:
         ld (hl), a
-        push bc
         ld e, a
         rrca
         rrca
@@ -627,22 +875,8 @@ cr_copy:
         add a, a
         or $80
         ld (cr_dhi), a
-        ld a, c
-        add a, a
-        add a, a
-        add a, a
-        ld e, a
-        ld d, 0
-        ld hl, chr_dirty
-        add hl, de
-        ld b, 8
-cr_d:   ld (hl), $FF
-        inc hl
-        djnz cr_d
-        ld a, 1
-        ld (chr_any), a
-        ld a, DSEG_MISC         ; 1K from the cartridge (page 1) straight
-        call win_map            ; into the CHR copy (page 2)
+        ld a, DSEG_MISC
+        call win_map
         call cart_in
         ld a, (cr_sseg)
         ld (ASCII16_P1), a
@@ -655,8 +889,64 @@ cr_d:   ld (hl), $FF
         ld bc, $400
         ldir
         ld b, 1                 ; page 1 back to RAM (the code bank)
+        jp set_page_ram
+
+; Tile E (0-63) of 1K bank D: its 8 rows of 4 bytes from the cartridge to
+; ct_raw, two pixels a byte. Clobbers all but IX, IY.
+ct_load:
+        ld a, d
+        rrca
+        rrca
+        rrca
+        and $1F
+        add a, VCHR_BANK0
+        ld (ctl_s + 1), a
+        ld a, d
+        and 7
+        add a, a
+        add a, a
+        add a, a
+        or $40
+        ld h, a
+        ld a, e
+        and $20
+        rrca
+        rrca
+        rrca
+        or h
+        ld h, a
+        ld a, e
+        and $1F
+        add a, a
+        add a, a
+        ld l, a
+        ld a, i
+        jp pe, $+5              ; NMOS bug: an interrupt at LD A,I reads as DI
+        ld a, i
+        push af
+        di
+        push hl
+        call cart_in
+        pop hl
+ctl_s:  ld a, 0
+        ld (ASCII16_P1), a
+        ld de, ct_raw
+        ld bc, $08FF
+ctl_l:  ldi
+        ldi
+        ldi
+        ldi
+        ld a, l                 ; rows are 128 bytes apart
+        add a, 124
+        ld l, a
+        jr nc, $+3
+        inc h
+        djnz ctl_l
+        ld b, 1
         call set_page_ram
-        pop bc
+        pop af
+        ret po
+        ei
         ret
 
 ; Page 1 -> the cartridge slot.
@@ -682,8 +972,17 @@ ci_p:   ld a, (cart_p)
         out (PPI_SLOT), a
         ret
 
-cr_new:     defs 8
-chr_map:    db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF   ; 1K bank per slot
+        defs (32 - ($ & 31)) & 31, 0
+ct_raw:     defs 32             ; a sprite tile (ct_load)
+pmap:       defs 8              ; 1K bank per slot of the pattern tables (map_calc),
+top_map:    defs 8              ; the one at the sprite-0 hit,
+mc_map:     db 0, 1, 2, 3, 4, 5, 6, 7   ; the one in the CHR copy
+spr_n:      db 1                ; the ones the sprites are drawn with: entries
+spr_ln:     defs SZMAX          ; from the top, first line of each, banks
+spr_map:    defs SZMAX * 8
+su_zo:      dw spr_map          ; the entry of the current sprite
+s0_key:     dw $FFFF            ; bank and tile s0_row is for
+s0_row:     db 0
 cr_sseg:    db 0
 cr_shi:     db 0
 cr_dhi:     db 0
@@ -861,9 +1160,8 @@ ct_s0l: ld a, (hl)
         or (hl)
         inc hl
         jr nz, ct_s0f
-        inc c
+        inc c                   ; 8: blank
         djnz ct_s0l
-        ld c, 0
 ct_s0f: ld hl, (ct_t)
         ld de, s0row
         add hl, de
@@ -1040,13 +1338,42 @@ nc_sh:  srl c
 nc_ns:  ld a, c
         and 3
         ld b, a
+if CHR_ROM_SWITCHED
+        ld a, (nt_k)            ; the VRAM slot its row uses for this quarter of
+        or a                    ; the tiles
+        ld a, (nt_r)
+        jr z, nc_k0
+        add a, 30
+nc_k0:  add a, a
+        add a, a
+        ld l, a
+        ld a, (nt_tile)
+        ld c, a
+        rlca
+        rlca
+        and 3
+        or l
+        ld l, a
+        ld h, ROWMAP >> 8
+        ld a, c
+        and $3F
+        ld c, a
+        ld a, (hl)
+        and $C0
+        or c
+        ld (nt_tile), a
+        ld a, (hl)
+        and $1C
+else
         ld a, (nt_r)            ; above a sprite-0 table split: the other table
         ld hl, bg_row
         cp (hl)
         ld a, (bg_shown)
         jr nc, nc_bt
         xor 4
-nc_bt:  or b
+nc_bt:
+endif
+        or b
         ld (nt_ehi), a          ; pattern bits 12-8: table*4 + palette
 if AXROM
         ; Repeat the selected physical page in all four nametables.
@@ -1064,7 +1391,7 @@ if AXROM
         res 5, c
         jp nt_emit
 endif
-        ld a, (mir_v)
+        ld a, (mir_m)
         or a
         jr z, nc_hor
         ld a, (nt_k)
@@ -1095,13 +1422,41 @@ nc_h0:  ld b, a
         ld b, a
         ld a, (nt_c)
         ld c, a
+if CHR_ROM_SWITCHED
+        ld a, (hm_dup)
+        or a
+        jr z, nt_hd1
+        call nt_both
+        ld a, b
+        cp 4
+        jr nc, nt_al
+        push bc
+        add a, 60
+        ld b, a
+        call nt_both
+        pop bc
+nt_al:  call al_of
+        ret nc
+        jr nt_raw
+nt_both:
+        call al_in
+        ret c
+nt_raw: call nt_emit            ; both halves
+        set 5, c
+        call nt_emit
+        res 5, c
+        ret
+nt_hd1: call nt_emit
+        set 5, c
+        jr nt_hd
+endif
         call nt_emit
         ld a, c
         add a, 32
         ld c, a
         ld a, (hm_dup)
         or a
-        jr z, nc_hdifferent
+        jr z, nt_hd
         call nt_emit
         ld a, b
         cp 4
@@ -1117,7 +1472,7 @@ nc_h0:  ld b, a
         add a, 32
         ld c, a
         jp nt_emit
-nc_hdifferent:
+nt_hd:
         ld a, b                 ; right half: the other nametable order
         sub 30
         jr nc, nc_h1
@@ -1125,23 +1480,154 @@ nc_hdifferent:
 nc_h1:  ld b, a
         jp nt_emit
 
+if CHR_ROM_SWITCHED
+; Map rows al_d on (al_n of them) show a copy of nametable rows al_s on
+; (al_fix in vid.asm). C if map row B is one of them. Preserves BC, DE.
+al_in:  ld a, b
+        ld hl, al_d
+        sub (hl)
+        and 63
+        ld hl, al_n
+        cp (hl)
+        ret
+; B = nametable row (0-59) -> C and B = its map row in the copy, if it has one.
+al_of:  ld a, b
+        ld hl, al_s
+        sub (hl)
+        jr nc, $+4
+        add a, 60
+        ld hl, al_n
+        cp (hl)
+        ret nc
+        ld hl, al_d
+        add a, (hl)
+        and 63
+        ld b, a
+        scf
+        ret
+al_d:   db 0
+al_s:   db 0
+al_n:   db 0
+endif
+
 ; -> A = NES line of the sprite-0 split: sprite 0 Y + 2 + first opaque row.
 s0_line:
+if CHR_ROM_SWITCHED
+        ld a, (OAM + 1)
+        ld e, a
+        ld a, (ppu_ctrl)
+        ld d, a
+        and 8                   ; pattern table; 8x16: from the tile number
+        bit 5, d
+        jr z, sl_8
+        ld a, e
+        res 0, e
+        and 1
+sl_8:   jr z, sl_tab
+        ld a, 4
+sl_tab: ld l, a
+        ld a, e
+        rlca
+        rlca
+        and 3
+        or l
+        ld hl, spr_map
+        add a, l
+        ld l, a
+        jr nc, $+3
+        inc h
+        ld d, (hl)              ; bank
+        ld a, e
+        and $3F
+        ld e, a
+        ld hl, (s0_key)
+        or a
+        sbc hl, de
+        jr z, sl_same
+        ld (s0_key), de
+        call sl_scan
+        jr nc, sl_rowf
+        ld a, (ppu_ctrl)        ; 8x16: the lower tile (Ninja Gaiden)
+        and $20
+        jr z, sl_none
+        ld de, (s0_key)
+        inc e
+        call sl_scan
+        ld a, c
+        set 3, a
+        ld c, a
+        jr nc, sl_rowf
+sl_none:
+        ld c, 0
+sl_rowf:
+        ld a, c
+        ld (s0_row), a
+sl_same:
+        ld a, (OAM)
+        ld hl, s0_row
+        add a, (hl)
+        add a, 2
+        ret
+; Tile E of bank D -> C = its first row with a pixel set; carry: blank.
+sl_scan:
+        call ct_load
+        ld hl, ct_raw
+        ld bc, $0800
+sl_row: ld a, (hl)
+        inc hl
+        or (hl)
+        inc hl
+        or (hl)
+        inc hl
+        or (hl)
+        inc hl
+        ret nz
+        inc c
+        djnz sl_row
+        scf
+        ret
+else
         ld a, (OAM + 1)
         ld l, a
         ld h, 0
         ld a, (ppu_ctrl)
-        and 8
+        bit 5, a
+        jr z, sl_8
+        srl l                   ; 8x16: tile bit 0 picks the table
+        jr nc, sl_e
+        inc h
+sl_e:   sla l
+        jr sl_t0
+sl_8:   and 8
         jr z, sl_t0
         inc h
 sl_t0:  ld de, s0row
         add hl, de
-        ld a, (OAM)
+        ld a, (hl)
+        cp 8
+        jr c, sl_r
+        ld a, (ppu_ctrl)        ; blank: the lower tile, or none
+        and $20
+        jr z, sl_r
+        inc hl
+        ld a, (hl)
+        add a, 8
+        cp 16
+        jr c, sl_r
+        xor a
+sl_r:   ld hl, OAM
         add a, (hl)
         add a, 2
         ret
+endif
 
+s0_vset: db 0                   ; $2006 written since the sprite-0 hit
+bot_sy:  dw 0                   ; reg_sy and reg_ctrl below the split
+s0_main: db 0                   ; the main program split the frame that ends now
+s0_hold: db 0                   ; NMIs that leave its split as it is
+mir_m:  db 0                    ; the mirroring the map is drawn with
 hm_dup: db 0                    ; horizontal mirroring: right half = left
+bg_shown: db 0                  ; BG pattern table in the V9990 map (0 / 4)
 bg_row: db 0                    ; NT rows above it use the other BG table
 vm_dup: db CROP > 28            ; vertical mirroring: rows 30-59 = rows 0-29
 bg_masked: db 0                 ; BG palette hidden while NES $2001 bit 3 is clear
@@ -1249,6 +1735,17 @@ nt_refresh_all:
         push bc
         push de
         push hl
+if CHR_ROM_SWITCHED
+        ld a, (in_nmi)          ; it lets interrupts in, for frames: no NMI,
+        push af                 ; no second redraw meanwhile
+        ld a, 1
+        ld (in_nmi), a
+        ld hl, row_all
+        call vid_go
+        di
+        pop af
+        ld (in_nmi), a
+else
 if AXROM
         ld a, (ax_page)
 else
@@ -1271,6 +1768,7 @@ if 1 - AXROM
         inc a
         cp 2
         jr nz, nra_k
+endif
 endif
         pop hl
         pop de
@@ -1316,6 +1814,12 @@ dma_done:
 spr_update:
         ld a, (su_iff)          ; the vblank isr can interrupt a spr_update of
         push af                 ; the main code: keep its su_iff
+if CHR_ROM_SWITCHED
+        ld hl, (su_zo)
+        push hl
+        ld hl, spr_map
+        ld (su_zo), hl
+endif
         push bc
         push de
         push ix
@@ -1367,6 +1871,10 @@ su_nx:  inc e
         pop ix
         pop de
         pop bc
+if CHR_ROM_SWITCHED
+        pop hl
+        ld (su_zo), hl
+endif
         pop af
         ld (su_iff), a
         ret
@@ -1389,6 +1897,11 @@ su_show:
         ld (de), a
         push de
         push bc
+if CHR_ROM_SWITCHED
+        ld a, (spr_n)
+        dec a
+        call nz, su_zone
+endif
         inc l
         ld e, (hl)              ; E = tile
         inc l
@@ -1443,7 +1956,32 @@ su_nup: push de
         dec l
         dec l
         pop de
-        jr su_nx
+        jp su_nx
+
+if CHR_ROM_SWITCHED
+; A = entries - 1, HL -> the sprite's Y: the banks of the zone its middle is in.
+su_zone:
+        push hl
+        ld b, a
+        ld a, (hl)
+        add a, 8
+        ld c, a
+        ld de, spr_map
+        ld hl, spr_ln + 1
+su_z:   ld a, c
+        cp (hl)
+        jr c, su_zd
+        inc hl
+        ld a, e
+        add a, 8
+        ld e, a
+        jr nc, $+3
+        inc d
+        djnz su_z
+su_zd:  ld (su_zo), de
+        pop hl
+        ret
+endif
 
 ; Set the VRAM address to the attribute entry of this sprite (E = its
 ; hidden-flag address) if a skip or an upload moved it. Clears C.
@@ -1480,6 +2018,65 @@ su_vwaddr:
 ; 4 slots from a hash of the key; a miss takes the first slot not used yet
 ; in this pass. Carry set if it uploaded. Clobbers BC, DE, HL.
 su_find:
+if CHR_ROM_SWITCHED
+; Here the key names the 1K bank instead of the table, so the patterns of a
+; bank switched back and forth stay: D = bank, E = tile in it and flips, C =
+; palette and size.
+        ld a, e
+        rlca
+        rlca
+        and 3
+        bit 3, c
+        jr z, sf_t0
+        or 4
+sf_t0:  ld hl, (su_zo)
+        add a, l
+        ld l, a
+        jr nc, $+3
+        inc h
+        ld d, (hl)
+        ld a, c
+        and $C0
+        ld l, a
+        ld a, e
+        and $3F
+        or l
+        ld e, a
+        ld a, c
+        and 7
+        ld c, a
+        rrca                    ; hash: tile x5 (runs of tiles don't pile into
+        rrca                    ; one set) ^ bank ^ palette
+        rrca
+        ld l, a
+        ld a, d
+        rrca
+        rrca
+        rrca
+        rrca
+        xor l
+        ld l, a
+        ld a, e
+        add a, a
+        add a, a
+        add a, e
+        xor l
+        and $FC
+        ld l, a
+        ld b, 0                 ; B = age of the victim slot (in sp_free)
+sf_l:   ld h, SC_TLO >> 8
+        ld a, (hl)
+        cp d
+        jr nz, sf_no
+        inc h
+        ld a, (hl)
+        cp e
+        jr nz, sf_no
+        ld h, SC_KEY >> 8
+        ld a, (hl)
+        cp c
+        jr z, sf_hit
+else
         ld a, e                 ; hash: tile x5 (runs of tiles don't pile into
         add a, a                ; one window; a slot outside the 4 probed is
         add a, a                ; never found again) ^ key bits x32
@@ -1501,6 +2098,7 @@ sf_l:   ld h, SC_TLO >> 8
         ld a, (hl)
         cp c
         jr z, sf_hit
+endif
 sf_no:  ld h, SC_STAMP >> 8     ; B = age of the oldest slot so far (0: none).
         ld a, (su_stamp)        ; Oldest, not first stale: a slot used last
         sub (hl)                ; pass may belong to a sprite later in this
@@ -1511,7 +2109,12 @@ sf_no:  ld h, SC_STAMP >> 8     ; B = age of the oldest slot so far (0: none).
         ld a, l
         ld (sp_free), a
 sf_nx:  inc l
+if CHR_ROM_SWITCHED
+        ld a, l
+        and 3
+else
         dec d
+endif
         jr nz, sf_l
         ld a, b
         or a
@@ -1529,6 +2132,27 @@ sf_take:
         ld a, (sp_free)
         ld l, a
         ld (sp_pat), a
+if CHR_ROM_SWITCHED
+        ld h, SC_KEY >> 8
+        ld (hl), c
+        inc h                   ; SC_TLO, SC_THI, SC_STAMP
+        ld (hl), d
+        inc h
+        ld (hl), e
+        inc h
+        ld a, (su_stamp)
+        ld (hl), a
+        ld a, d
+        ld (sp_bank), a
+        ld a, e
+        and $3F
+        ld (sp_t0), a
+        ld a, e
+        and $C0
+        or c
+        and $C3
+        ld (sp_attr), a
+else
         ld h, SC_TLO >> 8
         ld (hl), e
         inc h
@@ -1547,11 +2171,12 @@ sf_take:
         ld a, c
         and $C3
         ld (sp_attr), a
+endif
         call spr_upload
         ld a, (sp_pat)
         scf                     ; carry: uploaded, the VRAM address moved
         ret
-sf_hit: inc h                   ; SC_STAMP
+sf_hit: ld h, SC_STAMP >> 8
         ld a, (su_stamp)
         ld (hl), a
         ld a, l
@@ -1599,6 +2224,17 @@ spu_tall:
         and 1
         xor c                   ; vertical flip swaps the two tiles
 spu_src:
+if CHR_ROM_SWITCHED
+        push de
+        ld hl, sp_t0
+        add a, (hl)
+        ld e, a
+        ld a, (sp_bank)
+        ld d, a
+        call ct_load
+        pop de
+        ld hl, ct_raw
+else
         ld hl, (sp_t0)
         add a, l
         ld l, a
@@ -1626,6 +2262,7 @@ spu_src:
         and $3F
         or $80
         ld h, a
+endif
         push hl                 ; row 0 of the tile in the window
         ld a, (sp_attr)
         and 3
@@ -1649,6 +2286,11 @@ spu_row:
         ld l, a                 ; + row * 4
         push de
         ld d, b
+if CHR_ROM_SWITCHED
+        ld a, (sp_attr)
+        and $40
+        jr nz, spu_fl
+endif
         ld a, (hl)
         inc l
         ld e, a
@@ -1668,7 +2310,7 @@ spu_row:
         ld e, a
         ld a, (de)
         out (V_VRAM), a
-        pop de
+spu_rd: pop de
         ld hl, sp_line
         inc (hl)
         ld a, (hl)
@@ -1679,6 +2321,27 @@ spu_row:
         cp 16
         jp nz, spu_half
         ret
+if CHR_ROM_SWITCHED
+spu_fl: inc l                   ; flipped: the row backwards
+        inc l
+        inc l
+        ld h, 4
+spu_f1: push hl
+        ld h, ct_raw >> 8
+        ld a, (hl)
+        rrca
+        rrca
+        rrca
+        rrca
+        ld e, a
+        ld a, (de)
+        out (V_VRAM), a
+        pop hl
+        dec l
+        dec h
+        jr nz, spu_f1
+        jp spu_rd
+endif
 spu_low8:
         ld a, (sp_tall)         ; an 8x16 pattern may have used the slot
         or a
@@ -1723,6 +2386,33 @@ spu_addr:
 ; in between (OAM DMA) would use the wrong size. They take effect when a
 ; frame ends with them changed.
 ppu_apply:
+        ld a, (t_set)
+        or a
+        call nz, t_sync
+if MMC3
+else
+        ld a, (split_on)
+        dec a
+        jr nz, pa_now
+        ld a, (bot_on)
+        or a
+        jr nz, pa_now
+        ld a, (scroll_x)
+        ld l, a
+        ld a, (ppu_ctrl)
+        ld h, a
+        push hl
+        ld hl, (bot_xc)
+        call pa_set
+        call pa_now
+        pop hl
+pa_set: ld a, l
+        ld (scroll_x), a
+        ld a, h
+        ld (ppu_ctrl), a
+        ret
+pa_now:
+endif
         ld a, (ppu_ctrl)
         and $28
         ld hl, spr_ctrl
@@ -1731,7 +2421,10 @@ ppu_apply:
         ld (hl), a
         ld a, 1
         ld (spr_dirty), a
-pa_spr: ld a, (ppu_ctrl)
+pa_spr:
+if CHR_ROM_SWITCHED             ; vid.asm has the background tables
+else
+        ld a, (ppu_ctrl)
         and $10
         rrca
         rrca
@@ -1746,29 +2439,64 @@ pa_spr: ld a, (ppu_ctrl)
         rrca
         cp c
         jr z, pa_bgs
-        ld a, (top_sy)          ; shortcut: rows are screen rows only without a
-        ld hl, scroll_y         ; Y scroll; a scrolling split keeps one table
-        or (hl)
-        jr nz, pa_bgs
         call s0_line
+        ld e, a
+        ld hl, top_sy           ; the split's line in the map
+        add a, (hl)
+        jr c, pa_bgw
+        cp 240
+        jr c, pa_bgo
+pa_bgw: add a, 16               ; past the map's end; the rows before it are
+        ld d, a                 ; cropped (Super Glove Ball, Y = $E8)?
+        ld a, (hl)
+        cp 240 - CROP
+        jr c, pa_bg1
+        ld a, d
+pa_bgo: ld d, a
+        ld a, (s0_vset)
+        or a
+        ld a, d
+        jr nz, pa_bgv
         add a, 4                ; rows mostly above the line keep the top table
         rrca
         rrca
         rrca
         and $1F
         ld b, a
-pa_bgs: ld a, (bg_row)
-        cp b
-        jr nz, pa_bgr
-        ld a, (bg_shown)
-        cp c
-        jr z, pa_bg
-pa_bgr: ld a, b
-        ld (bg_row), a
+        jr pa_bgs
+pa_bgv: add a, 7                ; a $2006 address below the split, in map rows
+        rrca                    ; that the picture above does not reach: from
+        rrca                    ; that row (Castelian, two nametables in turn)
+        rrca
+        and $1F
+        ld e, a
+        ld hl, (s0_v)
+        add hl, hl
+        add hl, hl
+        add hl, hl
+        ld a, h
+        and $1F
+        ld b, a
+        cp e
+        jr nc, pa_bgs
+        ld b, 0
+        call s0_line
+        ld e, a
+pa_bg1: ld a, e                 ; shortcut: the same rows on both sides of the
+        cp 120                  ; split have one table, the larger part's
+        jr c, pa_bgs
         ld a, c
-        ld (bg_shown), a
+        xor 4
+        ld c, a
+pa_bgs: ld hl, (bg_shown)       ; and bg_row
+        or a
+        sbc hl, bc
+        jr z, pa_bg
+        ld (bg_shown), bc
         call nt_refresh_all
-pa_bg:  ld a, (mir_v)            ; first X scroll with horizontal mirroring:
+pa_bg:
+endif
+        ld a, (mir_m)            ; first X scroll with horizontal mirroring:
         ld hl, hm_dup           ; the map's right half becomes a copy
         or (hl)
         jr nz, pa_hm
@@ -1779,7 +2507,7 @@ pa_bg:  ld a, (mir_v)            ; first X scroll with horizontal mirroring:
         call nt_refresh_all
 pa_hm:
 if CROP < 29
-        ld a, (mir_v)           ; vertical mirroring: the first Y scroll that
+        ld a, (mir_m)           ; vertical mirroring: the first Y scroll that
         or a                    ; shows NES rows 30+ (Y + CROP + 212 > 240)
         jr z, pa_vm             ; turns on the copy at rows 30-59
         ld hl, vm_dup
@@ -1799,8 +2527,38 @@ pa_vm:
 endif
         ld a, (split_on)
         or a
+if MMC3
         jp z, pa_nosplit
+else
+        jr nz, pa_spl
+        ld (pal_spl), a
+        jp pa_nosplit
+pa_spl: ld a, (pal_dfr)         ; colours written below the split: loaded there by
+        ld (pal_spl), a         ; the line interrupt, the top's at vblank
+        or a
+        ld de, pal_bot
+        ld b, 16
+        call nz, pal_conv
+endif
         call cur_to_reg         ; below the split: current scroll after the hit
+        ld a, (s0_vset)         ; $2005 and $2000 move only X there, Y waits
+        or a                    ; for the next frame. $2006 moves both
+        jr nz, pa_botr
+        ld a, (top_sy)
+        ld (reg_sy), a
+        ld a, (top_ctrl)
+        and 2
+        ld h, a
+        ld a, (ppu_ctrl)
+        and $FD
+        or h
+        ld (reg_ctrl), a
+        jr pa_boty
+pa_botr:
+        call s0_vy
+pa_boty:
+        ld hl, (reg_sy)         ; for zone_first (reg_sy, reg_ctrl)
+        ld (bot_sy), hl
         call calc_scroll
         ld hl, vregs
         ld de, bot_regs
@@ -1813,7 +2571,7 @@ endif
         ld a, (top_ctrl)
         ld (reg_ctrl), a
         call calc_scroll
-        ld a, (mir_v)           ; horizontal mirroring: and the top's map half
+        ld a, (mir_m)           ; horizontal mirroring: and the top's map half
         or a
         jr nz, pa_half
         ld a, (bot_regs + 3)
@@ -1834,17 +2592,47 @@ pa_half:
         ld hl, (bot_regs)
         ld e, a
         ld d, 0
+        ld a, (s0_vset)
+        or a
+        ld a, e
+        jr z, pa_rel
+        ld e, CROP + 1          ; a $2006 address: the map line right below the
+        or a                    ; split, not the one at the top of the screen
+        sbc hl, de
+        jr nc, pa_abs
+        ld de, 480
         add hl, de
+        jr pa_abs
+pa_rel: add hl, de
+pa_abs:
         ld a, h
         and $1F
         ld h, a
         ; The V9990 takes SCAY bits 8+ only at the frame start: a mid-frame
         ; write changes the low byte alone. With the vertical-mirroring copy
         ; (rows 30-59 = rows 0-29), the same image is 240 lines up.
+if CHR_ROM_SWITCHED
+if MMC3
+        ld a, (irq_nact)        ; IRQ splits have theirs (irq_one)
+        or a
+        jr nz, pa_nal
+endif
+        ld a, (mir_m)           ; horizontal mirroring: copied rows (al_fix)
+        or a
+        jr nz, pa_nal
+        ex de, hl
+        pop af
+        push af
+        ld c, a
+        ld hl, s0_al
+        call vid_go
+        jr pa_hiok
+pa_nal:
+endif
         ld a, (vregs + 1)       ; the top's Y (calc_scroll above)
         cp h
         jr z, pa_hiok
-        ld a, (mir_v)
+        ld a, (mir_m)
         or a
         jr z, pa_hiok
         ld a, (vm_dup)
@@ -1868,9 +2656,7 @@ endif
         ld c, 11
         call vreg
         ld a, $03
-        ld (r9_val), a
-        ld c, 9
-        jp vreg
+        jr pa_w9
 pa_allbot:
         ld hl, bot_regs
         ld de, vregs
@@ -1882,17 +2668,52 @@ pa_nosplit:
         call calc_scroll
 pa_write:
         ld a, $01
-        ld (r9_val), a
+pa_w9:  ld (r9_val), a
 if MMC3
+        ld b, a
         ld a, (irq_nact)
         or a
         ret nz
-        ld a, $01
+        ld a, b
 endif
         ld c, 9
         jp vreg
 
+; (s0_v) -> reg_sy and bit 1 of reg_ctrl.
+s0_vy:  ld hl, (s0_v)
+        ld a, h
+        and 3
+        ld b, a
+        ld a, l
+        srl b
+        rra
+        srl b
+        rra
+        and $F8
+        ld b, a
+        ld a, h
+        rrca
+        rrca
+        rrca
+        rrca
+        and 7
+        or b
+        ld (reg_sy), a
+        ld a, h
+        rrca
+        rrca
+        and 2
+        ld b, a
+        ld a, (reg_ctrl)
+        and $FD
+        or b
+        ld (reg_ctrl), a
+        ret
+
 cur_to_reg:
+        ld a, (t_set)
+        or a
+        call nz, t_sync
         ld a, (scroll_x)
         ld (reg_sx), a
         ld a, (scroll_y)
@@ -1903,6 +2724,17 @@ cur_to_reg:
 
 ; (reg_sx, reg_sy, reg_ctrl) -> vregs = R#17-R#20
 calc_scroll:
+        ld hl, reg_sy           ; Y 240-255: up to 16 lines of attributes, then
+        ld a, (hl)              ; line 0 of the same nametable (Joust: 255)
+        cp 240
+        jr c, cs_240
+        and $EF
+        ld (hl), a
+        inc hl
+        ld a, (hl)
+        xor 2
+        ld (hl), a
+cs_240:
         ld a, (reg_ctrl)
         and 1
         ld h, a
@@ -1923,7 +2755,7 @@ calc_scroll:
         ld h, 0
         ld de, CROP
         add hl, de
-        ld a, (mir_v)
+        ld a, (mir_m)
         or a
 if MMC3
 if CROP < 29

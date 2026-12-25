@@ -68,9 +68,13 @@ il:     push iy
 ij:
 if FAITHFUL
         push af
-        ld a, (in_nmi)
+        ld a, (in_nmi)          ; a handler runs to its end, or waits for a
+        or a                    ; nested NMI (Fantasy Zone $C6AD)
+        jr z, ij_w
+        ld a, (nmi_pend)
         or a
-        jr nz, ij_go            ; a handler runs to its end
+        jp z, ij_go
+ij_w:
         push iy
         pop hl
         ld a, (ij_a)            ; the jump noted last
@@ -92,13 +96,18 @@ if FAITHFUL
         jr nz, ij_new
         inc hl
         inc (hl)                ; third time in a row: not two calls of a routine
-        ld a, (hl)              ; with the same registers (a multiply, Castle of
-        cp 3                    ; Dragon $F5C7)
+        ld a, (in_nmi)          ; with the same registers (a multiply, Castle of
+        or a                    ; Dragon $F5C7). In a handler 64 times: not a loop
+        ld a, (hl)              ; that reads the joypad (Mickey's Safari $E445)
+        jr z, ij_3
+        sub 61
+        jr c, ij_go
+ij_3:   cp 3
         jr c, ij_go
         pop af
         push iy
         pop hl
-        call idle_poll
+        call idle_hnd
         push af
         ld a, (poll_seen)       ; still waiting: 2, see at_wait. Not if the held
         add a, a                ; NMI ran just now (Xexyz, Days of Thunder)
@@ -267,8 +276,93 @@ rdwz:   push af
         ret
 
 ; ---------------------------------------------------------------------------
+; mem_rd for LDA and BIT. $2002 read by an instruction that a branch right after
+; its test goes back to: a wait for sprite 0, as the translator knows them
+; (io_rd). IY = after the instruction.
+; shortcut: a loop of the read, its test and the branch only, no timeout count.
+poll_rd:
+        push af
+        ld a, h
+        cp $20
+        jr nz, pr_no
+        ld a, l
+        cp 2
+        jr z, pr_go
+pr_no:  pop af
+        jp mem_rd
+pr_go:  pop af
+        push af
+        push bc
+        ld c, a
+        ld b, 0                 ; bytes of the test before the branch
+        xor a
+        call pr_b
+        cp $29                  ; AND #$40 / #$C0
+        jr z, pr_and
+        cp $0A                  ; ASL
+        jr z, pr_asl
+        cp $50                  ; BIT: BVC, BVS
+        jr z, pr_hit
+        cp $70
+        jr z, pr_clr
+        bit 6, c                ; or BEQ, BNE with the mask in A
+        jr z, pr_pl
+        jr pr_z
+pr_and: ld a, 1
+        call pr_b
+        and $7F
+        cp $40
+        jr nz, pr_pl
+        ld b, 2
+        ld a, b
+        call pr_b
+pr_z:   cp $F0
+        jr z, pr_hit
+        cp $D0
+        jr z, pr_clr
+        jr pr_pl
+pr_asl: ld b, 1
+        ld a, b
+        call pr_b
+        cp $10
+        jr z, pr_hit
+        cp $30
+        jr nz, pr_pl
+pr_clr: ld a, b
+        inc a
+        call pr_b
+        add a, b
+        cp $FB                  ; back to the read
+        jr nz, pr_pl
+        pop bc
+        pop af
+        jp io_r_2002_s0clr
+pr_hit: ld a, b
+        inc a
+        call pr_b
+        add a, b
+        cp $FB
+        jr nz, pr_pl
+        pop bc
+        pop af
+        jp io_r_2002_s0hit
+pr_pl:  pop bc
+        pop af
+        jp io_r_2002
+; A = the program's byte at IY + A
+pr_b:   push iy
+        pop hl
+        add a, l
+        ld l, a
+        adc a, h
+        sub l
+        ld h, a
+        call mem_rd
+        ld a, l
+        ret
+
 ; Reads: HL = address.
-x_lda:  call mem_rd
+x_lda:  call poll_rd
         ld a, l
         ld d, a
         jp il
@@ -340,7 +434,7 @@ cmp_e:  ccf
 ; the translator (bit_needs), a BPL / BMI next reads N, from the operand
 ; (Wolverine NMI $F9BD BIT $0484 / BMI with A = $07 skipped the palette).
 ; shortcut: only the next opcode is looked at; a BEQ before the BMI still gets Z.
-x_bit:  call mem_rd
+x_bit:  call poll_rd
         push af
         ld a, l
         and $40

@@ -149,6 +149,9 @@ class Translator:
         # loop): that RTS becomes nmi_rts and self-loops spin_wait
         self.unwind = set() if self.faithful else {a for a in P.nmi_body if P.code[a][1] == "RTS" and P.depth.get(a, 0) <= -3}
         self.polls, self.poll_exits = self.idle_loops()
+        self.vbl_polls, e = self.vblank_loops() if self.faithful else (set(), set())
+        self.poll_exits |= e - self.polls
+        self.irq_waits = {w for a, c in P.code.items() if c[1] == "CLI" and (w := self.cli_wait(a))} if self.faithful and P.mem.mmc3 else set()
 
     POLL_OPS = {"LDA", "LDX", "LDY", "CMP", "CPX", "CPY", "BIT", "AND"}
 
@@ -173,6 +176,35 @@ class Translator:
                 heads.add(t)
                 if a not in self.P.nofall: exits.add(nestrace.nxt(a, n))
         return heads, exits - heads
+
+    def vblank_loops(self):
+        """LDA $2002 / BPL back: with the NMI on, the NMI comes there, and only
+        then the loop sees the flag (Greg Norman's Golf Power $DB66: its
+        handler turns the NMI off for a load). -> (heads, exits)"""
+        code, heads, exits = self.P.code, set(), set()
+        for a, (n, m, mode, arg) in code.items():
+            if m not in ("LDA", "LDX", "LDY", "BIT") or (mode, arg) != ("abs", 0x2002): continue
+            b = nestrace.nxt(a, n)
+            bn, bm, _, barg = code.get(b, (0, None, None, None))
+            if bm != "BPL" or nestrace.branch_target(b, barg) != a: continue
+            heads.add(a)
+            if b not in self.P.nofall: exits.add(nestrace.nxt(b, bn))
+        return heads, exits - heads
+
+    def cli_wait(self, a):
+        """The delay loop of a full LDX/LDY #$FF after a CLI: in a scanline IRQ
+        handler, the wait for the next IRQ (Jungle Book $E0EF)."""
+        for _ in range(200):
+            n, m, _, _ = self.P.code.get(a, (0, "RTS", None, None))
+            if m in nestrace.ENDS_FLOW: return None
+            a = nestrace.nxt(a, n)
+            n, m, mode, arg = self.P.code.get(a, (0, "RTS", None, None))
+            if m in ("LDX", "LDY") and (mode, arg) == ("imm", 0xFF):
+                d = nestrace.nxt(a, n)
+                b = nestrace.nxt(d, 1)
+                bm, barg = self.P.code.get(b, (0, None, None, None))[1::2]
+                if self.P.code.get(d, (0, None))[1] == "DE" + m[2] and bm == "BNE" and nestrace.branch_target(b, barg) == d: return a
+        return None
 
     # -- operand addressing -------------------------------------------------
     def addr(self, mode, arg):
@@ -277,6 +309,14 @@ class Translator:
         if m == "LDA" and code.get(b, (0, None, None, None))[1:] in (("AND", "imm", 0x40), ("AND", "imm", 0xC0)):
             b += 2
             clr, hit = "BNE", "BEQ"
+        elif m == "LDA" and code.get(b, (0, None))[1] == "ASL" and code[b][0] == 1:
+            b += 1                  # bit 6 -> N (Blades of Steel)
+            clr, hit = "BMI", "BPL"
+        elif m == "BIT" and code.get(b, (0, None))[1] in ("BEQ", "BNE"):
+            # LDA #$40 / BIT $2002 / BEQ back (Back to the Future $9886):
+            # the handler looks at the mask in A
+            h2 = self.s0_poll(a, b, "BNE", "BEQ")
+            return h2.replace("_s0", "_a") if h2 else h
         elif m == "BIT":
             clr, hit = "BVS", "BVC"
         else:
@@ -304,7 +344,10 @@ class Translator:
                 if x not in code: return None
                 n, m, mode, arg = code[x]
                 if not (m in ("INX", "INY", "DEX", "DEY", "NOP", "AND", "BIT") or mode == "rel"
-                        or (m == "LDA" and mode == "abs" and arg == 0x2002)): return None
+                        or (m == "LDA" and mode == "abs" and arg == 0x2002)
+                        # LDA flag / BEQ out: the wait can be called off (Fantasy Zone $D1F4)
+                        or (m == "LDA" and mode in ("zp", "abs") and arg < 0x2000
+                            and code.get(x + n, (0, 0, None))[2] == "rel")): return None
                 x += n
             return h.get(m2) if x == a else None
         nxt = b + 2
@@ -607,6 +650,8 @@ class Translator:
                 rb = self.mem.rd(rb) if rb is not None and self.mem.inrom(rb) else 0xFF
                 # shortcut: indexed stores use $FF as the ROM byte; Death Race only writes STA $8000
                 L += ["push af", f"ld a,{reg}", "or 1", f"and {rb}", "ld l,a", "pop af", "call mapper_w"]
+            elif kind == "rom_hl" and self.mem.kind == "firehawk" and arg < 0xC000:
+                L += [f"ld l,{reg}", "call fh_mir"] if arg >> 12 == 9 else [f"; write to ROM ${arg:04X} ignored"]
             elif kind == "rom_hl" and self.mem.kind != "nrom": L += [f"ld l,{reg}", "call mapper_w"]
             elif kind == "rom_hl": L += [f"; write to ROM ${arg:04X} ignored"]
             elif reg == "a": L += lines + ["call mem_wr_a"]
@@ -805,11 +850,13 @@ class Translator:
             if a in self.entries or a != prev_end: self.zs = False
             lines, ft = self.insn(a)
             if a in self.polls: lines = [f"ld hl,{a & 0xFFFF}", "call idle_hnd" if a in self.P.nmi_body else "call idle_poll"] + lines
+            elif a in self.vbl_polls: lines = [f"ld hl,{a & 0xFFFF}", "call idle_vbl"] + lines
+            elif a in self.irq_waits: lines = ["call cli_irq"] + lines
             elif a in self.poll_exits: lines = ["call idle_end"] + lines
             n = self.P.code[a][0]
             nd = n + 1 if self.skip_next else n     # fused PLA/PLA: on after the second PLA (T2 $CB65)
             pc = nestrace.nxt(a, n)
-            if a in self.P.mmctrl and not pc & 0x2000 or a in self.P.m1ctrl:
+            if a in self.P.mmctrl and not pc & 0x2000 or a in self.P.m1ctrl or self.mem.mmc1 and a in self.P.resume:
                 # The mapper write can remap the instruction stream itself
                 # (MMC3: at $8000-$9FFF and $C000-$DFFF only).
                 # Re-enter through the active-bank lookup at the next PC.

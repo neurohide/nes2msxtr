@@ -3,7 +3,7 @@ import os
 import subprocess
 import sys
 
-from graphics import bg_vram, db_lines, nes_palette, splash_bin, spr_src, tile_rows
+from graphics import bg_vram, db_lines, nes_palette, splash_bin, spr_src, tile_rows, vchr
 from interp_bank import RUNTIME, interp_bank
 from translator import SEG_BASE, lbl
 
@@ -15,11 +15,15 @@ def write_inputs(c, files, out_dir, signature, splash):
     open(os.path.join(out_dir, "rom.sha1"), "w").write(signature + "\n")
     w = lambda name, data: open(os.path.join(out_dir, name), "wb" if isinstance(data, bytes) else "w").write(data)
     for i in range(prg_n): w(f"prg{i}.bin", prg[i * 0x4000: (i + 1) * 0x4000])
-    sp = spr_src(chr_)
-    w("spr0.bin", sp[:0x4000]); w("spr1.bin", sp[0x4000:])
-    w("chr.bin", chr_)
-    for i in range(len(chr_rom) // 0x4000 if chr_rom_switched else 0): w(f"chr{i}.bin", chr_rom[i * 0x4000: (i + 1) * 0x4000])
-    w("bg.bin", bg_vram(chr_))
+    if chr_rom_switched:
+        w("chr.bin", chr_rom[:0x2000])
+        for i in range(len(chr_rom) // 0x4000): w(f"chr{i}.bin", chr_rom[i * 0x4000: (i + 1) * 0x4000])
+        for i in range(len(chr_rom) // 0x2000): w(f"vchr{i}.bin", vchr(chr_rom[i * 0x2000: (i + 1) * 0x2000]))
+    else:
+        sp = spr_src(chr_)
+        w("spr0.bin", sp[:0x4000]); w("spr1.bin", sp[0x4000:])
+        w("chr.bin", chr_)
+        w("bg.bin", bg_vram(chr_))
     if splash: w("splash.bin", splash_bin(splash))
     for i, f in enumerate(files): w(f"bank{i}.asm", f)
     return w
@@ -68,9 +72,9 @@ def write_config(P, T, bank_of, banks, crop, interp, jit, plan, splash, w, c):
         f"CROP: equ {crop}", f"MIRROR_V: equ {c.mirror_v}", f"SEG_BASE: equ {SEG_BASE}",
         f"NSEGS: equ {plan.nsegs}", f"BG_BANK: equ {plan.bg_bank}", f"DSEG_PRG0: equ {plan.d_prg0}",
         f"DSEG_PRG1: equ {plan.d_prg1}", f"DSEG_SPR0: equ {plan.d_spr0}", f"DSEG_MISC: equ {plan.d_misc}",
-        f"DSEG_DYN: equ {plan.d_dyn}", f"DYN_SPLIT: equ {int(len(plan.dyn_parts) > 1)}", f"UXROM: equ {int(c.kind == 'uxrom')}", f"MMC3: equ {int(c.mmc3)}",
+        f"DSEG_DYN: equ {plan.d_dyn}", f"DYN_SPLIT: equ {int(len(plan.dyn_parts) > 1)}", f"UXROM: equ {int(c.kind in ('uxrom', 'firehawk'))}", f"MMC3: equ {int(c.mmc3)}",
         f"MMC1: equ {int(c.kind == 'mmc1')}", f"WRAM: equ {int(c.wram_banks > 0)}",
-        f"PRG32: equ {int(c.full)}", f"AXROM: equ {int(c.mapper == 7)}",
+        f"PRG32: equ {int(c.full)}", f"AXROM: equ {int(c.mapper == 7 or c.kind == 'firehawk')}",
         f"COLOR_DREAMS: equ {int(c.mapper == 11)}", f"GXROM: equ {int(c.mapper == 66)}",
         f"NINA: equ {int(c.mapper == 79)}",
         f"CHR8: equ {int(c.chr8)}",
@@ -79,23 +83,24 @@ def write_config(P, T, bank_of, banks, crop, interp, jit, plan, splash, w, c):
         f"PRG_MASK: equ {len(c.prg) // P.mem.unit - 1}",
         f"CHR_RAM: equ {int(c.chr_ram)}", f"MMC3_CHR: equ {int(c.mmc3_chr)}",
         f"MMC1_CHR: equ {int(c.mmc1_chr)}", f"CHR_ROM_SWITCHED: equ {int(c.chr_rom_switched)}",
-        f"CHR_SHADOW: equ {int(c.chr_ram or c.chr_rom_switched)}", f"CHR_BANK0: equ {plan.chr_bank0}",
+        f"CHR_SHADOW: equ {int(c.chr_ram)}", f"CHR_BANK0: equ {plan.chr_bank0}",
+        f"DSEG_VID: equ {plan.d_vid}", f"VCHR_BANK0: equ {plan.vchr_bank0}",
         f"CHR_MASK: equ {max(1, len(c.chr_rom) // 0x400) - 1}", f"FAITHFUL: equ {int(T.faithful)}",
         f"RAM_SEGS: equ {SEG_BASE + plan.nsegs}", f"DEFER_DMA: equ {int(bool(T.polls) or T.faithful)}",
         f"HAS_POLLS: equ {int(bool(T.polls - T.P.nmi_body))}",
         f"RESET_BANK: equ {bank_of[plan.reset]}", f"SPLASH: equ {int(bool(splash))}",
         f"JIT: equ {int(jit)}",
-        f"SPLASH_BANK: equ {plan.bg_bank + 4}", f"INTERP: equ {int(interp)}", f"INTERP_BANK: equ {len(banks)}", ""]))
+        f"SPLASH_BANK: equ {plan.splash_bank}", f"INTERP: equ {int(interp)}", f"INTERP_BANK: equ {len(banks)}", ""]))
 
 
 def write_tables(P, T, bank_of, interp, jit, multi, plan, w, c):
     """Write tables.asm (vectors, sound and colour tables, boot messages) and the interpreter bank; returns the sprite lookup."""
     # page-3 tables
     pal = nes_palette()
-    s0 = []
-    for T_ in range(512):
+    s0 = []                     # first opaque row of each tile (sprite 0), 8: blank
+    for T_ in range(0 if c.chr_rom_switched else 512):
         rows = tile_rows(c.chr, T_)
-        s0.append(next((y for y, r in enumerate(rows) if any(r)), 0))
+        s0.append(next((y for y, r in enumerate(rows) if any(r)), 8))
     lut = []
     for p in range(4):
         for b in range(256):
@@ -134,13 +139,13 @@ def write_tables(P, T, bank_of, interp, jit, multi, plan, w, c):
     t += ["nes_rgb:"] + db_lines([c for rgb in pal for c in rgb], 15)
     t += ["msg_no_ram:", f'        db "This cartridge needs {plan.ram_k}K of", 13, 10',
           '        db "RAM in one memory mapper.", 13, 10, 0']
-    t += ["s0row:"] + db_lines(s0)
+    if s0: t += ["s0row:"] + db_lines(s0)
     w("tables.asm", "\n".join(t) + "\n")
     if interp: w("interp.asm", interp_bank(T, jit))
     return lut
 
 
-def write_main(banks, interp, lut, plan, splash, w):
+def write_main(banks, interp, lut, plan, splash, w, c):
     """Write main.asm: the include order and the cartridge segments."""
     main = [f'        include "config.asm"', f'        include "{RUNTIME}/defs.asm"',
             "        org $4000", f'        include "{RUNTIME}/boot.asm"', "blob_src:",
@@ -148,6 +153,7 @@ def write_main(banks, interp, lut, plan, splash, w):
     main += [f'        include "{RUNTIME}/{f}"' for f in ("core.asm", "mapper.asm", "ppu.asm", "apu.asm", "input.asm")]
     # Keep the boot-only source in cartridge bank 0, outside the resident
     # runtime. SPR_LUT already reserves its own 1K in page 3.
+    main += ['if MMC3', 'if CHR_ROM_SWITCHED', 'else', f'        include "{RUNTIME}/irqpos.asm"', 'endif', 'endif']
     main += ['        include "tables.asm"', "blob_end:",
              "        org blob_src + (blob_end - blob_start)", "spr_lut_src:"]
     main += db_lines(lut) + ["        defs $8000 - $, $ff"]
@@ -161,13 +167,14 @@ def write_main(banks, interp, lut, plan, splash, w):
         elif s == "dyn2": main.append('        include "dyn2.asm"')
         elif s == "pad": main.append('        defs $4000, $ff')
         elif s == "wram": main.append('        defs $4000, 0')
+        elif s == "vid": main += ['        org $8000', f'        include "{RUNTIME}/vid.asm"', 'if MMC3', f'        include "{RUNTIME}/irqpos.asm"', 'endif', '        defs $C000 - $, 0']
         else: main.append(f'        incbin "{s}.bin"')
-    main.append('        incbin "bg.bin"')
+    if not c.chr_rom_switched: main.append('        incbin "bg.bin"')
     if splash: main.append('        incbin "splash.bin"')
     w("main.asm", "\n".join(main) + "\n")
 
 
-def assemble(out_dir, rom_path):
+def assemble(out_dir, rom_path, limit):
     """Assemble main.asm with z80asm and write the padded cartridge; returns its name, size and the runtime blob end."""
     r = subprocess.run(["z80asm", "-o", "game.rom", "--label=game.lbl", "main.asm"],
                        cwd=out_dir, capture_output=True, text=True)
@@ -178,8 +185,8 @@ def assemble(out_dir, rom_path):
     data += b"\xff" * (size - len(data))
     labels = dict(l.split(":\tequ ") for l in open(os.path.join(out_dir, "game.lbl")).read().splitlines() if ":\tequ " in l)
     blob_end = int(labels["blob_end"].lstrip("$"), 16)
-    if blob_end > 0xFB00:
-        sys.exit(f"runtime blob ends at ${blob_end:04X}, past $FB00 (sprite cache)")
+    if blob_end > limit:
+        sys.exit(f"runtime blob ends at ${blob_end:04X}, past ${limit:04X} (sprite cache)")
     name = os.path.splitext(os.path.basename(rom_path))[0] + ".rom"
     open(os.path.join(out_dir, name), "wb").write(data)
     os.remove(os.path.join(out_dir, "game.rom"))

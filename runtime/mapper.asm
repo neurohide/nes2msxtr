@@ -138,7 +138,7 @@ endif
         ld a, 1
         ld (chr_remap), a
 endif
-if AXROM
+if AXROM * PRG32
         ld a, l
         and $10
         rrca
@@ -295,12 +295,7 @@ endif
         cp 2
         jr c, m1_rst
         xor 3                   ; 2 vertical -> 1, 3 horizontal -> 0
-        ld hl, mir_v
-        cp (hl)
-        jr z, m1_rst
-        ld (hl), a
-        ld a, 1
-        ld (mir_dirty), a
+        ld (mir_v), a
         jp m1_rst
 
 ; Update the two 16K read windows for the MMC1 PRG mode and bank register.
@@ -521,18 +516,10 @@ m1_even:
 ; Mirroring applies to $2007 at once; the V9990 map is rebuilt at vblank.
 mm_a000:
         push af
-        push hl
         ld a, l
         and 1
         xor 1                   ; 1: vertical
-        ld hl, mir_v
-        cp (hl)
-        jr z, ma_same
-        ld (hl), a
-        ld a, 1
-        ld (mir_dirty), a
-ma_same:
-        pop hl
+        ld (mir_v), a
         pop af
         ret
 mm_c000:
@@ -607,8 +594,39 @@ mw_rom: push af
         jp m1_wr
 endif
 if 1 - MMC3 - MMC1
-mw_rom: ld hl, (wr_val)
+mw_rom:
+if AXROM * UXROM
+        push af                 ; H = NES address
+        ld a, h
+        and $F0
+        cp $90
+        ld hl, (wr_val)
+        jr z, fh_go
+        cp $C0
+        jr c, fh_ret
+        pop af
+else
+        ld hl, (wr_val)
+endif
         jp mapper_w
+endif
+if AXROM * UXROM
+; Fire Hawk's $9000, L = value: bit 4 selects the nametable.
+fh_mir: push af
+fh_go:  ld a, l
+        rrca
+        rrca
+        rrca
+        rrca
+        and 1
+        ld hl, ax_page
+        cp (hl)
+        jr z, fh_ret
+        ld (hl), a
+        ld a, 1
+        ld (mir_dirty), a
+fh_ret: pop af
+        ret
 endif
 
 if MMC3
@@ -622,9 +640,9 @@ if MMC3
 irq_start:
         xor a
         ld (irq_k), a
-        ld a, (in_nmi)          ; the list is being rebuilt (a held-back NMI
-        or a                    ; running late): show the last one again
-        jr nz, is_old
+        ld a, (irq_rdy)         ; the list is being rebuilt (handlers longer than
+        or a                    ; a frame): show the last one again
+        jr z, is_old
         ld a, (irq_n)
         ld (irq_nact), a
         or a
@@ -704,6 +722,7 @@ il_last:
 ; 0 with IRQs enabled.
 irq_frame:
         xor a
+        ld (irq_over), a
         ld (irq_n), a
         ld a, (ppu_mask)
         and $18
@@ -748,6 +767,9 @@ if_l:   ld a, (irq_cnt)
         push hl
         call irq_one
         pop hl
+        ld a, (irq_over)
+        or a
+        ret nz
 if_noirq:
         inc hl                  ; next line's clock reloads it
         ld a, l
@@ -772,6 +794,24 @@ irq_one:
         ld (irq_vset), a
         ld hl, call_irq
         call int_run
+        ld a, (irq_over)        ; cli_irq has recorded it
+        or a
+        ret nz
+irq_rec:
+        ld a, (irq_line)        ; what an IRQ near the top turns on is for most of
+        cp 64                   ; the picture (Jungle Book: sprites from line 14 on)
+        jr nc, ir_mid
+        ld a, (ppu_mask)
+        ld l, a
+        and $18
+        jr z, ir_mid
+        ld a, l
+        ld (mask_top), a
+ir_mid:
+if MMC3_CHR
+        ld hl, zone_irq
+        call vid_go
+endif
         ld a, (irq_n)
         cp 4
         ret nc
@@ -801,71 +841,15 @@ irq_one:
         ld de, irq_sv
         ld bc, 4
         ldir
+if MMC3_CHR
+        ld hl, irq_pos
+        call vid_go
+else
+        call irq_pos
+endif
         ld a, (irq_vset)
-        or a
-        jr nz, io_v
-        call cur_to_reg         ; only X: $2005 / $2000 from this handler
-        call calc_scroll
-        ld c, 0
-        jr io_st
-io_v:   ld hl, (ppu_vaddr)      ; $2006 set coarse X/Y, fine Y, nametable
-        ld a, l
-        and 31
-        add a, a
-        add a, a
-        add a, a
-        ld b, a
-        ld a, (scroll_x)        ; fine X from $2005
-        and 7
-        or b
-        ld (reg_sx), a
-        ld a, l
-        rlca
-        rlca
-        rlca
-        and 7
-        ld b, a
-        ld a, h
-        and 3
-        rlca
-        rlca
-        rlca
-        or b                    ; coarse Y
-        add a, a
-        add a, a
-        add a, a
-        ld b, a
-        ld a, h
-        rrca
-        rrca
-        rrca
-        rrca
-        and 7                   ; fine Y
-        or b
-        ld (reg_sy), a
-        ld a, h
-        rrca
-        rrca
-        and 3
-        ld (reg_ctrl), a
-        call calc_scroll
-        ld hl, (vregs)          ; mid-frame SCAY: no crop, and the V9990 shows
-        ld de, -CROP - 2        ; it 2 lines further on
-        add hl, de
-        bit 7, h
-        jr z, io_pos
-        ld de, 480
-        ld a, (mir_v)
-        or a
-        jr z, io_h
-        ld de, 240
-io_h:   add hl, de
-io_pos: ld a, h
-        and $1F
-        ld h, a
-        ld (vregs), hl
-        ld c, 1
-io_st:  pop hl
+        ld c, a
+        pop hl
         ld (hl), c
         inc hl
         ex de, hl
@@ -880,8 +864,43 @@ io_st:  pop hl
         inc (hl)
         ret
 
+if FAITHFUL
+; A handler waits after a CLI: the frame's next IRQ comes in there and may
+; drop the frame of this one (Jungle Book $E0EF, $E210: TSX / ADC #6 / TXS).
+cli_irq:
+        push af
+        ld a, (irq_rdy)
+        or a
+        jr nz, ci_out           ; not in irq_frame
+        push bc
+        push de
+        di
+        ld a, (s6_ptr)
+        push af
+        call irq_rec            ; its split, as set up to here
+        ld a, (irq_line)
+        ld l, a
+        ld h, 0
+        call if_noirq           ; the other IRQs of the frame
+        ld a, 1
+        ld (irq_over), a
+        pop bc
+        ld a, (s6_ptr)
+        cp b
+        ei
+        pop de
+        pop bc
+        jr z, ci_out
+        di                      ; this handler is over too
+        ld sp, (ir_sp)
+        jp ir_ret
+ci_out: pop af
+        ret
+endif
+irq_over:   db 0                ; cli_irq ran the rest of the frame's IRQs
 irq_cnt:    db 0                ; the MMC3 counter
 irq_n:      db 0                ; splits recorded for the coming frame
+irq_rdy:    db 1                ; that list is complete
 irq_nact:   db 0                ; splits of this frame
 irq_k:      db 0                ; next one to show
 irq_line:   db 0

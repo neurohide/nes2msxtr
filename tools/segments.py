@@ -17,7 +17,10 @@ def plan_segments(c, P, bank_of, banks, interp, pad_kb):
     d_prg0 = add("prg0")
     for i in range(1, prg_n): add(f"prg{i}")
     d_prg1 = d_prg0 + (1 if full else prg_n - 1)
-    d_spr0 = add("spr0"); add("spr1")
+    # sprite source tiles; boards that switch CHR ROM read them from the cartridge
+    d_spr0 = 0 if chr_rom_switched else add("spr0")
+    if d_spr0: add("spr1")
+    d_vid = add("vid") if chr_rom_switched else 0
     d_misc = add("misc")
     for i in range((pad_kb + 15) // 16): add("pad")     # testing: more RAM
     d_wram = 0
@@ -75,6 +78,8 @@ def plan_segments(c, P, bank_of, banks, interp, pad_kb):
     # Switched CHR ROM stays in the cartridge (ROM bank = segment - SEG_BASE + 1).
     chr_bank0 = 1 + nsegs
     for i in range(len(chr_rom) // 0x4000 if chr_rom_switched else 0): segs.append(f"chr{i}")
+    vchr_bank0 = 1 + len(segs)      # ... and the same as V9990 patterns
+    for i in range(len(chr_rom) // 0x2000 if chr_rom_switched else 0): segs.append(f"vchr{i}")
     bg_bank = 1 + len(segs)
     ram_k = (SEG_BASE + nsegs) * 16
     if SEG_BASE + nsegs > 255:
@@ -87,6 +92,7 @@ def plan_segments(c, P, bank_of, banks, interp, pad_kb):
         d_prg0=d_prg0,
         d_prg1=d_prg1,
         d_spr0=d_spr0,
+        d_vid=d_vid,
         d_wram=d_wram,
         dyn=dyn,
         dyn_org=dyn_org,
@@ -98,4 +104,6 @@ def plan_segments(c, P, bank_of, banks, interp, pad_kb):
         nsegs=nsegs,
         ram_k=ram_k,
         reset=reset,
-        segs=segs)
+        segs=segs,
+        splash_bank=bg_bank + (0 if chr_rom_switched else 4),
+        vchr_bank0=vchr_bank0)

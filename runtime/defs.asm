@@ -24,6 +24,11 @@ RUNTIME:    equ $D700           ; runtime code + tables
 SC_TLO:     equ $FB00           ; sprite pattern cache, one entry per V9990
 SC_THI:     equ $FC00           ; pattern: key (tile low, tile/attr/size bits)
 SC_STAMP:   equ $FD00           ; and the spr_update pass that last used it
+sp_bank:    equ VARS+24         ; its 1K CHR bank (boards that switch CHR ROM)
+; boards that switch CHR ROM (vid.asm):
+SZMAX:      equ 8                   ; sprite bank entries per frame (vid.asm)
+ROWMAP:     equ $F900           ; per nametable row, the VRAM slot of its 4 tile banks
+SC_KEY:     equ $FA00           ; sprite pattern cache: palette and size of the key
 RC:         equ $FE00           ; FAITHFUL: Z80 address each 6502 stack slot returns to
 STACK_TOP:  equ $FFF0           ; stack $FE00-$FFEF ($FF00 if FAITHFUL); never touches $FFFF
 
@@ -90,7 +95,6 @@ ct_t:       equ VARS+76         ; word: chr_tile scratch
 cf_count:   equ VARS+78         ; CHR tiles rebuilt in this frame
 ct_hi:      equ VARS+79
 ct_lo:      equ VARS+80
-bg_shown:   equ VARS+81         ; BG pattern table in the V9990 map (0 / 4)
 spr_ctrl:   equ VARS+82         ; sprite size / table bits ($28) in use
 nes_bank1:  equ VARS+83         ; MMC3: R7, the bank at NES $A000-$BFFF
 chr_remap:  equ VARS+84         ; MMC3: CHR bank registers written
