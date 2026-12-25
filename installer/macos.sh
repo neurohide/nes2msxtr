@@ -5,7 +5,7 @@
 # writes dist/nes2msxtr-<version>-<rid>.dmg
 set -e
 cd "$(dirname "$0")/.."
-VERSION=${1:-1.8}
+VERSION=${1:-1.9}
 RID=${2:-osx-arm64}
 # not in the project: an editor open on it restores any new csproj it finds, and
 # files that turn up after the signing make the signature invalid

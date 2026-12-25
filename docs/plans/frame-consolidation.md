@@ -378,6 +378,7 @@ Libreria (1089 ROM, 45 s ciascuna):
 | 21 dicembre | 1018 | 133 | 164 |
 | 22 dicembre | 1028 | 102 | 161 |
 | 24 dicembre, versione 1.8 | 1028 | 5 | 19 |
+| 25 dicembre, versione 1.9 | 1028 | 3 | 11 |
 
 Aperti, con la causa se nota:
 

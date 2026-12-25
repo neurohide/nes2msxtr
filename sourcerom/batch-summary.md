@@ -1,8 +1,8 @@
 # NES batch results
 
-**1,028 of 1,089 files built** across 1,089 distinct input hashes. 941 built without warnings, 87 built with warnings and 61 failed. Warnings are about I/O only; 772 builds also have no recorded limitation.
+**1,028 of 1,089 files built** across 1,089 distinct input hashes. 941 built without warnings, 87 built with warnings and 61 failed. Warnings are about I/O only; 770 builds also have no recorded limitation.
 
-Of the warning-free builds, 824 use runtime fallbacks. Counts include each diagnostic separately, so a jump and the opcode at its destination can appear together. Interpreter coverage of an entry instruction does not guarantee that the entire path will run.
+Of the warning-free builds, 823 use runtime fallbacks. Counts include each diagnostic separately, so a jump and the opcode at its destination can appear together. Interpreter coverage of an entry instruction does not guarantee that the entire path will run.
 
 Each successful conversion produced a nonempty ASCII16 cartridge and a complete report using the default translator settings and saved jump targets. Screenshots are snapshots, not proof of correct gameplay or of reaching every screen.
 
@@ -11,8 +11,8 @@ Each successful conversion produced a nonempty ASCII16 cartridge and a complete 
 | 0 · NROM | 97 | 93 | 88 | 84 | 4 |
 | 1 · MMC1 | 300 | 297 | 273 | 224 | 3 |
 | 2 · UxROM | 142 | 141 | 128 | 112 | 1 |
-| 3 · CNROM | 71 | 71 | 61 | 57 | 0 |
-| 4 · MMC3 | 306 | 306 | 280 | 206 | 0 |
+| 3 · CNROM | 71 | 71 | 61 | 56 | 0 |
+| 4 · MMC3 | 306 | 306 | 280 | 205 | 0 |
 | 7 · AxROM | 54 | 52 | 47 | 30 | 2 |
 | 11 · Color Dreams | 39 | 37 | 35 | 34 | 2 |
 | 66 · GXROM | 5 | 5 | 4 | 3 | 0 |
@@ -44,7 +44,7 @@ Each successful conversion produced a nonempty ASCII16 cartridge and a complete 
 
 ## Runtime fallbacks
 
-16,316 diagnostics across 905 builds. The translator records the original addresses in `fallbacks.txt` alongside each build report. Page-1 returns use the emulated stack to resolve the destination. An interpreter entry only confirms that the first opcode has a handler.
+16,377 diagnostics across 904 builds. The translator records the original addresses in `fallbacks.txt` alongside each build report. Page-1 returns use the emulated stack to resolve the destination. An interpreter entry only confirms that the first opcode has a handler.
 
 ## How to interpret the warnings
 

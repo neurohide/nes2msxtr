@@ -961,7 +961,6 @@ Europe/International Cricket (E) [!].nes,1,$C0BE: bank mapped at this call into 
 Europe/International Cricket (E) [!].nes,1,$C4BF: bank mapped at this call into $8000-$BFFF not known; not traced (resolved at run time via interpreter)
 Europe/International Cricket (Prototype) (E).nes,1,$C0BE: bank mapped at this call into $8000-$BFFF not known; not traced (resolved at run time via interpreter)
 Europe/International Cricket (Prototype) (E).nes,1,$C4BF: bank mapped at this call into $8000-$BFFF not known; not traced (resolved at run time via interpreter)
-Europe/Ironsword - Wizards & Warriors 2 (E) [!].nes,7,$1FFBE: PLA reads page 1
 Europe/Ironsword - Wizards & Warriors 2 (E) [!].nes,7,$2FFBE: PLA reads page 1
 Europe/Ironsword - Wizards & Warriors 2 (E) [!].nes,7,$3FFBE: PLA reads page 1
 Europe/Ironsword - Wizards & Warriors 2 (E) [!].nes,7,$4FFBE: PLA reads page 1
@@ -983,6 +982,11 @@ Europe/Ironsword - Wizards & Warriors 2 (E) [!].nes,7,jump to $5FFFF via interpr
 Europe/Ironsword - Wizards & Warriors 2 (E) [!].nes,7,jump to $6FFFF via interpreter (INC)
 Europe/Ironsword - Wizards & Warriors 2 (E) [!].nes,7,jump to $7FFFF via interpreter (SBC)
 Europe/Ironsword - Wizards & Warriors 2 (E) [!].nes,7,"limitation: jump to $A0000, which was not traced as code (no verified fallback)"
+Europe/Isolated Warrior (E).nes,4,$F515: PLA reads page 1
+Europe/Isolated Warrior (E).nes,4,$F517: PLA reads page 1
+Europe/Isolated Warrior (E).nes,4,$F53B: PLA reads page 1
+Europe/Isolated Warrior (E).nes,4,$FBEE: PLA reads page 1
+Europe/Isolated Warrior (E).nes,4,$FBF0: PLA reads page 1
 Europe/Isolated Warrior (E).nes,4,MMC3 PRG mode 1: mapper-aware runtime dispatch after control writes
 Europe/Jackie Chan's Action Kung Fu (E) [!].nes,4,$79AC8: PLA reads page 1
 Europe/Jackie Chan's Action Kung Fu (E) [!].nes,4,$EBB25: PLA reads page 1
@@ -1011,7 +1015,6 @@ Europe/James Bond Jr (E).nes,4,overlapping instruction at $F790 (interpreter ent
 "Europe/Jungle Book, The (E) [!].nes",4,$EC7F: PLA reads page 1
 "Europe/Jungle Book, The (E) [!].nes",4,$EC81: PLA reads page 1
 "Europe/Jungle Book, The (E) [!].nes",4,MMC3 PRG mode 1: mapper-aware runtime dispatch after control writes
-"Europe/Jungle Book, The (E) [!].nes",4,inconsistent stack depth at $EC50 (0 vs 2) (pull via page 1)
 "Europe/Jungle Book, The (E) [!].nes",4,jump to $88E20 via interpreter (JMP)
 "Europe/Jungle Book, The (E) [!].nes",4,overlapping instruction at $88E20 (interpreter entry)
 Europe/Kick Off (E).nes,2,$796BC: PLA reads page 1
@@ -1135,8 +1138,10 @@ Europe/Little Nemo - The Dream Master (E).nes,4,$FACC: PLA reads page 1
 Europe/Little Nemo - The Dream Master (E).nes,4,$FAEA: PLA reads page 1
 Europe/Little Nemo - The Dream Master (E).nes,4,$FB0F: PLA reads page 1
 Europe/Little Nemo - The Dream Master (E).nes,4,$FB2D: PLA reads page 1
+Europe/Little Nemo - The Dream Master (E).nes,4,$FB90: PLA reads page 1
 Europe/Little Nemo - The Dream Master (E).nes,4,$FB9A: PLA reads page 1
 Europe/Little Nemo - The Dream Master (E).nes,4,$FBDE: PLA reads page 1
+Europe/Little Nemo - The Dream Master (E).nes,4,$FC0A: PLA reads page 1
 Europe/Little Nemo - The Dream Master (E).nes,4,$FC13: PLA reads page 1
 Europe/Little Nemo - The Dream Master (E).nes,4,MMC3 PRG mode 1: mapper-aware runtime dispatch after control writes
 Europe/Little Nemo - The Dream Master (E).nes,4,inconsistent stack depth at $D8269 (0 vs 1) (pull via page 1)
@@ -1861,10 +1866,6 @@ Europe/Shatterhand (E) [!].nes,4,overlapping instruction at $7A1BF (interpreter 
 Europe/Shatterhand (E) [!].nes,4,overlapping instruction at $9A108 (interpreter entry)
 Europe/Shatterhand (E) [!].nes,4,overlapping instruction at $9A5A8 (interpreter entry)
 Europe/Silent Service (E).nes,2,$58067: PLA reads page 1
-Europe/Silent Service (E).nes,2,$ED80: PLA reads page 1
-Europe/Silent Service (E).nes,2,$ED82: PLA reads page 1
-Europe/Silent Service (E).nes,2,$ED84: PLA reads page 1
-Europe/Silent Service (E).nes,2,$ED8F: PLA reads page 1
 Europe/Silent Service (E).nes,2,inconsistent stack depth at $38A12 (1 vs 0) (return via page 1)
 Europe/Silent Service (E).nes,2,inconsistent stack depth at $38A87 (1 vs 0) (pull via page 1)
 Europe/Silent Service (E).nes,2,inconsistent stack depth at $58067 (0 vs 1) (pull via page 1)
@@ -1886,6 +1887,10 @@ Europe/Silent Service (E).nes,2,overlapping instruction at $48143 (interpreter e
 Europe/Skate or Die! (E) [!].nes,2,jump to $F0C1 via interpreter (BEQ)
 Europe/Skate or Die! (E) [!].nes,2,limitation: overlapping instruction at $F0BF
 Europe/Skate or Die! (E) [!].nes,2,overlapping instruction at $F0C1 (interpreter entry)
+Europe/Smash TV (E) [!].nes,4,$E17A: PLA reads page 1
+Europe/Smash TV (E) [!].nes,4,$E181: PLA reads page 1
+Europe/Smash TV (E) [!].nes,4,$E183: PLA reads page 1
+Europe/Smash TV (E) [!].nes,4,$E185: PLA reads page 1
 Europe/Smash TV (E) [!].nes,4,"JSR $2020 at $C0BA (path from $C0BA) (data, not code)"
 Europe/Smash TV (E) [!].nes,4,"JSR $2E52 at $49AD4 (path from $49AD4) (data, not code)"
 Europe/Smash TV (E) [!].nes,4,"JSR $4320 at $DE74 (path from $DE74) (data, not code)"
@@ -1935,7 +1940,6 @@ Europe/Snake's Revenge (E) [!].nes,1,overlapping instruction at $6B00A (interpre
 Europe/Snake's Revenge (E) [!].nes,1,overlapping instruction at $6B097 (interpreter entry)
 Europe/Snake's Revenge (E) [!].nes,1,overlapping instruction at $6B212 (interpreter entry)
 Europe/Solar Jetman - Hunt for the Golden Warpship (E).nes,7,$1FA56: PLA reads page 1
-Europe/Solar Jetman - Hunt for the Golden Warpship (E).nes,7,$1FFAA: PLA reads page 1
 Europe/Solar Jetman - Hunt for the Golden Warpship (E).nes,7,$2FFAA: PLA reads page 1
 Europe/Solar Jetman - Hunt for the Golden Warpship (E).nes,7,$3FFAA: PLA reads page 1
 Europe/Solar Jetman - Hunt for the Golden Warpship (E).nes,7,$4FFAA: PLA reads page 1
@@ -3171,6 +3175,16 @@ USA/Alfred Chicken (U).nes,2,jump to $E904 via interpreter (ROL)
 USA/Alfred Chicken (U).nes,2,overlapping instruction at $69010 (interpreter entry)
 USA/Alfred Chicken (U).nes,2,overlapping instruction at $E900 (interpreter entry)
 USA/Alfred Chicken (U).nes,2,overlapping instruction at $E904 (interpreter entry)
+USA/Alien 3 (U).nes,4,$B95D2: PLA reads page 1
+USA/Alien 3 (U).nes,4,$B95D4: PLA reads page 1
+USA/Alien 3 (U).nes,4,$B95D6: PLA reads page 1
+USA/Alien 3 (U).nes,4,$B98BE: PLA reads page 1
+USA/Alien 3 (U).nes,4,$B98C0: PLA reads page 1
+USA/Alien 3 (U).nes,4,$B98C2: PLA reads page 1
+USA/Alien 3 (U).nes,4,$E86E: PLA reads page 1
+USA/Alien 3 (U).nes,4,$E903: PLA reads page 1
+USA/Alien 3 (U).nes,4,$E905: PLA reads page 1
+USA/Alien 3 (U).nes,4,$E907: PLA reads page 1
 USA/Alien 3 (U).nes,4,inconsistent stack depth at $B89B6 (-4 vs 0) (return via page 1)
 USA/Alien 3 (U).nes,4,invalid opcode $5C at $EA4F3 (path from $EA4F1) (interpreter entry)
 USA/Alien 3 (U).nes,4,jump to $EA4F3 via interpreter (NOP)
@@ -3279,10 +3293,7 @@ USA/Baby Boomer (U).nes,11,$19287: PLA reads page 1
 USA/Baby Boomer (U).nes,11,invalid opcode $B3 at $2850E (path from $2850E) (interpreter entry)
 USA/Baby Boomer (U).nes,11,jump to $1FDD8 via interpreter (ORA)
 USA/Baby Boomer (U).nes,11,overlapping instruction at $1FDD8 (interpreter entry)
-USA/Back to the Future (U).nes,3,$987C: PLA reads page 1
-USA/Back to the Future (U).nes,3,$987E: PLA reads page 1
-USA/Back to the Future (U).nes,3,$9880: PLA reads page 1
-USA/Back to the Future (U).nes,3,inconsistent stack depth at $987C (0 vs 3) (pull via page 1)
+USA/Back to the Future (U).nes,3,limitation: inconsistent stack depth at $987C (0 vs 3)
 USA/Back to the Future 2 & 3 (U).nes,1,$C8F3: PLA reads page 1
 USA/Back to the Future 2 & 3 (U).nes,1,$C8FB: PLA reads page 1
 USA/Back to the Future 2 & 3 (U).nes,1,$C8FF: PLA reads page 1
@@ -4504,10 +4515,7 @@ USA/Boulder Dash (U).nes,1,inconsistent stack depth at $188A4 (0 vs -6) (return 
 "USA/Boy and His Blob - Trouble on Blobolonia, A (U).nes",1,inconsistent stack depth at $CA74 (2 vs 0) (pull via page 1)
 "USA/Boy and His Blob - Trouble on Blobolonia, A (U).nes",1,inconsistent stack depth at $CA8B (0 vs 1) (return via page 1)
 "USA/Boy and His Blob - Trouble on Blobolonia, A (U).nes",1,overlapping instruction at $18003 (interpreter entry)
-USA/Bram Stoker's Dracula (U).nes,4,$99292: PLA reads page 1
 USA/Bram Stoker's Dracula (U).nes,4,inconsistent stack depth at $EB233 (-4 vs 0) (return via page 1)
-USA/Bram Stoker's Dracula (U).nes,4,jump to $9928D via interpreter (LDA)
-USA/Bram Stoker's Dracula (U).nes,4,overlapping instruction at $9928D (interpreter entry)
 USA/Break Time (U).nes,1,$D035: PLA reads page 1
 USA/Break Time (U).nes,1,$D03E: PLA reads page 1
 USA/Break Time (U).nes,1,invalid opcode $0F at $19028 (path from $19028) (interpreter entry)
@@ -4652,11 +4660,15 @@ USA/Burai Fighter (U).nes,4,$CF7F: bank mapped at this call into $8000-$BFFF not
 USA/Burai Fighter (U).nes,4,$CFB9: bank mapped at this call into $8000-$BFFF not known; not traced (resolved at run time via interpreter)
 USA/Burai Fighter (U).nes,4,$D0DC: bank mapped at this call into $8000-$BFFF not known; not traced (resolved at run time via interpreter)
 USA/Burai Fighter (U).nes,4,$D7D7: bank mapped at this call into $8000-$BFFF not known; not traced (resolved at run time via interpreter)
+USA/Burai Fighter (U).nes,4,$FCDE: PLA reads page 1
 USA/Burai Fighter (U).nes,4,$FD74: PLA reads page 1
 USA/Burai Fighter (U).nes,4,$FD76: PLA reads page 1
 USA/Burai Fighter (U).nes,4,$FD78: PLA reads page 1
+USA/Burai Fighter (U).nes,4,$FF55: PLA reads page 1
+USA/Burai Fighter (U).nes,4,$FF57: PLA reads page 1
+USA/Burai Fighter (U).nes,4,$FF92: PLA reads page 1
+USA/Burai Fighter (U).nes,4,$FF98: PLA reads page 1
 USA/Burai Fighter (U).nes,4,MMC3 PRG mode 1: mapper-aware runtime dispatch after control writes
-USA/Burai Fighter (U).nes,4,inconsistent stack depth at $FD74 (0 vs 3) (pull via page 1)
 USA/Cabal (U) [a1].nes,7,$1B167: PLA reads page 1
 USA/Cabal (U) [a1].nes,7,$1B171: PLA reads page 1
 USA/Cabal (U) [a1].nes,7,$1B179: PLA reads page 1
@@ -4973,9 +4985,7 @@ USA/Casino Kid (U).nes,2,$D657: PLA reads page 1
 USA/Casino Kid (U).nes,2,$D66C: PLA reads page 1
 USA/Casino Kid (U).nes,2,$DFED: PLA reads page 1
 USA/Casino Kid (U).nes,2,$E028: PLA reads page 1
-USA/Casino Kid (U).nes,2,$E68C: PLA reads page 1
-USA/Casino Kid (U).nes,2,$E68E: PLA reads page 1
-USA/Casino Kid (U).nes,2,$E690: PLA reads page 1
+USA/Casino Kid (U).nes,2,$E15F: PLA reads page 1
 USA/Casino Kid (U).nes,2,inconsistent stack depth at $7A092 (2 vs 0) (return via page 1)
 USA/Casino Kid (U).nes,2,inconsistent stack depth at $7A0A2 (2 vs 0) (return via page 1)
 USA/Casino Kid (U).nes,2,inconsistent stack depth at $7A0B7 (2 vs 0) (return via page 1)
@@ -5027,6 +5037,7 @@ USA/Casino Kid 2 (U).nes,2,$D96E: PLA reads page 1
 USA/Casino Kid 2 (U).nes,2,$D983: PLA reads page 1
 USA/Casino Kid 2 (U).nes,2,$E43B: PLA reads page 1
 USA/Casino Kid 2 (U).nes,2,$E476: PLA reads page 1
+USA/Casino Kid 2 (U).nes,2,$E5B3: PLA reads page 1
 USA/Casino Kid 2 (U).nes,2,inconsistent stack depth at $D95D (0 vs 1) (pull via page 1)
 USA/Casino Kid 2 (U).nes,2,inconsistent stack depth at $D983 (-2 vs -3) (pull via page 1)
 USA/Casino Kid 2 (U).nes,2,inconsistent stack depth at $E43B (0 vs 2) (pull via page 1)
@@ -5314,9 +5325,6 @@ USA/Cobra Triangle (U).nes,7,invalid opcode $FF at $4A54E (path from $4A530) (in
 USA/Cobra Triangle (U).nes,7,jump to $4A54E via interpreter (ISC)
 USA/Cobra Triangle (U).nes,7,jump to $4B218 via interpreter (NOP)
 USA/Code Name Viper (U).nes,4,MMC3 PRG mode 1: mapper-aware runtime dispatch after control writes
-USA/Color A Dinosaur (U).nes,2,$C1B0: PLA reads page 1
-USA/Color A Dinosaur (U).nes,2,$C1B2: PLA reads page 1
-USA/Color A Dinosaur (U).nes,2,$C1B4: PLA reads page 1
 USA/Commando (U).nes,2,$185B5: PLA reads page 1
 USA/Commando (U).nes,2,$185B8: PLA reads page 1
 USA/Commando (U).nes,2,$C38C: PLA reads page 1
@@ -7386,8 +7394,24 @@ USA/Ghoul School (U).nes,1,overlapping instruction at $48873 (interpreter entry)
 USA/GI Joe (U).nes,4,$8805A: PLA reads page 1
 USA/GI Joe (U).nes,4,$CF28: PLA reads page 1
 USA/GI Joe (U).nes,4,$E4CB: PLA reads page 1
+USA/GI Joe (U).nes,4,$F43F: PLA reads page 1
+USA/GI Joe (U).nes,4,$F441: PLA reads page 1
+USA/GI Joe (U).nes,4,$F443: PLA reads page 1
+USA/GI Joe (U).nes,4,$F544: PLA reads page 1
+USA/GI Joe (U).nes,4,$F550: PLA reads page 1
+USA/GI Joe (U).nes,4,$F5BA: PLA reads page 1
+USA/GI Joe (U).nes,4,$F5D3: PLA reads page 1
+USA/GI Joe (U).nes,4,$F608: PLA reads page 1
+USA/GI Joe (U).nes,4,$F639: PLA reads page 1
+USA/GI Joe (U).nes,4,$F63B: PLA reads page 1
+USA/GI Joe (U).nes,4,$F65C: PLA reads page 1
+USA/GI Joe (U).nes,4,$F809: PLA reads page 1
 USA/GI Joe (U).nes,4,$F81A: PLA reads page 1
+USA/GI Joe (U).nes,4,$F8F4: PLA reads page 1
+USA/GI Joe (U).nes,4,$F8F6: PLA reads page 1
 USA/GI Joe (U).nes,4,$FC70: PLA reads page 1
+USA/GI Joe (U).nes,4,$FE55: PLA reads page 1
+USA/GI Joe (U).nes,4,$FE62: PLA reads page 1
 USA/GI Joe (U).nes,4,MMC3 PRG mode 1: mapper-aware runtime dispatch after control writes
 USA/GI Joe (U).nes,4,access to $4330 (open bus: no device on this board)
 USA/GI Joe (U).nes,4,inconsistent stack depth at $8805A (0 vs 1) (pull via page 1)
@@ -7396,6 +7420,7 @@ USA/GI Joe (U).nes,4,inconsistent stack depth at $FC70 (0 vs 1) (pull via page 1
 USA/GI Joe (U).nes,4,jump to $8A903 via interpreter (LDA)
 USA/GI Joe (U).nes,4,jump to $B9730 via interpreter (JSR)
 USA/GI Joe (U).nes,4,jump to $C80CC via interpreter (JMP)
+USA/GI Joe (U).nes,4,limitation: overlapping instruction at $C8083
 USA/GI Joe (U).nes,4,overlapping instruction at $8A903 (interpreter entry)
 USA/GI Joe (U).nes,4,overlapping instruction at $B9730 (interpreter entry)
 USA/GI Joe (U).nes,4,overlapping instruction at $C80CC (interpreter entry)
@@ -7990,7 +8015,6 @@ USA/Infiltrator (U).nes,4,$FF23: PLA reads page 1
 USA/Infiltrator (U).nes,4,$FF26: PLA reads page 1
 USA/Infiltrator (U).nes,4,$FF2D: PLA reads page 1
 USA/Iron Tank (U).nes,1,"legacy header signature, assuming mapper 1 from byte 6 (bytes 7-15 ignored)"
-USA/Ironsword - Wizards & Warriors 2 (U).nes,7,$1FFBE: PLA reads page 1
 USA/Ironsword - Wizards & Warriors 2 (U).nes,7,$2FFBE: PLA reads page 1
 USA/Ironsword - Wizards & Warriors 2 (U).nes,7,$3FFBE: PLA reads page 1
 USA/Ironsword - Wizards & Warriors 2 (U).nes,7,$4FFBE: PLA reads page 1
@@ -8012,7 +8036,12 @@ USA/Ironsword - Wizards & Warriors 2 (U).nes,7,jump to $5FFFF via interpreter (I
 USA/Ironsword - Wizards & Warriors 2 (U).nes,7,jump to $6FFFF via interpreter (INC)
 USA/Ironsword - Wizards & Warriors 2 (U).nes,7,jump to $7FFFF via interpreter (SBC)
 USA/Ironsword - Wizards & Warriors 2 (U).nes,7,"limitation: jump to $A0000, which was not traced as code (no verified fallback)"
+USA/Isolated Warrior (U).nes,4,$F56A: PLA reads page 1
+USA/Isolated Warrior (U).nes,4,$F56C: PLA reads page 1
+USA/Isolated Warrior (U).nes,4,$F590: PLA reads page 1
 USA/Isolated Warrior (U).nes,4,$FC10: PLA reads page 1
+USA/Isolated Warrior (U).nes,4,$FC43: PLA reads page 1
+USA/Isolated Warrior (U).nes,4,$FC45: PLA reads page 1
 USA/Isolated Warrior (U).nes,4,$FE0B: PLA reads page 1
 USA/Isolated Warrior (U).nes,4,$FE0D: PLA reads page 1
 USA/Isolated Warrior (U).nes,4,$FFCA: PLA reads page 1
@@ -8285,7 +8314,6 @@ USA/Joypad Test Cartridge (U).nes,0,inconsistent stack depth at $CDED (2 vs 4) (
 "USA/Jungle Book, The (U).nes",4,$EC81: PLA reads page 1
 "USA/Jungle Book, The (U).nes",4,$EC83: PLA reads page 1
 "USA/Jungle Book, The (U).nes",4,MMC3 PRG mode 1: mapper-aware runtime dispatch after control writes
-"USA/Jungle Book, The (U).nes",4,inconsistent stack depth at $EC52 (0 vs 2) (pull via page 1)
 "USA/Jungle Book, The (U).nes",4,jump to $88E20 via interpreter (JMP)
 "USA/Jungle Book, The (U).nes",4,overlapping instruction at $88E20 (interpreter entry)
 USA/Jurassic Park (U).nes,4,$D206: bank mapped at this call into $8000-$BFFF not known; not traced (resolved at run time via interpreter)
@@ -8997,6 +9025,9 @@ USA/Last Action Hero (U) [!].nes,4,$E58D: bank mapped at this call into $8000-$B
 USA/Last Action Hero (U) [!].nes,4,$E590: bank mapped at this call into $8000-$BFFF not known; not traced (resolved at run time via interpreter)
 USA/Last Action Hero (U) [!].nes,4,$E828: bank mapped at this call into $8000-$BFFF not known; not traced (resolved at run time via interpreter)
 USA/Last Action Hero (U) [!].nes,4,$F4D6: bank mapped at this call into $8000-$BFFF not known; not traced (resolved at run time via interpreter)
+USA/Last Action Hero (U) [!].nes,4,$F839: PLA reads page 1
+USA/Last Action Hero (U) [!].nes,4,$F885: PLA reads page 1
+USA/Last Action Hero (U) [!].nes,4,$F8CB: PLA reads page 1
 USA/Last Action Hero (U) [!].nes,4,MMC3 PRG mode 1: mapper-aware runtime dispatch after control writes
 USA/Last Action Hero (U) [!].nes,4,inconsistent stack depth at $D119 (1 vs 0) (return via page 1)
 USA/Last Action Hero (U) [!].nes,4,invalid opcode $07 at $D59F (path from $D59D) (interpreter entry)
@@ -9477,8 +9508,10 @@ USA/Little Nemo - The Dream Master (U).nes,4,$FAD1: PLA reads page 1
 USA/Little Nemo - The Dream Master (U).nes,4,$FAEF: PLA reads page 1
 USA/Little Nemo - The Dream Master (U).nes,4,$FB14: PLA reads page 1
 USA/Little Nemo - The Dream Master (U).nes,4,$FB32: PLA reads page 1
+USA/Little Nemo - The Dream Master (U).nes,4,$FB95: PLA reads page 1
 USA/Little Nemo - The Dream Master (U).nes,4,$FB9F: PLA reads page 1
 USA/Little Nemo - The Dream Master (U).nes,4,$FBE3: PLA reads page 1
+USA/Little Nemo - The Dream Master (U).nes,4,$FC0F: PLA reads page 1
 USA/Little Nemo - The Dream Master (U).nes,4,$FC18: PLA reads page 1
 USA/Little Nemo - The Dream Master (U).nes,4,MMC3 PRG mode 1: mapper-aware runtime dispatch after control writes
 USA/Little Nemo - The Dream Master (U).nes,4,inconsistent stack depth at $D8251 (0 vs 1) (pull via page 1)
@@ -10371,14 +10404,22 @@ USA/Mig-29 Soviet Fighter (U).nes,71,inconsistent stack depth at $F1D9 (0 vs 2) 
 USA/Mig-29 Soviet Fighter (U).nes,71,inconsistent stack depth at $F232 (-1 vs 9) (loop pushing on every pass)
 USA/Mig-29 Soviet Fighter (U).nes,71,inconsistent stack depth at $F239 (0 vs 2) (pull via page 1)
 USA/Mig-29 Soviet Fighter (U).nes,71,limitation: overlapping instruction at $6B393
+USA/Might and Magic (U).nes,4,$DBDD: PLA reads page 1
+USA/Might and Magic (U).nes,4,$DBDF: PLA reads page 1
+USA/Might and Magic (U).nes,4,$DBE1: PLA reads page 1
+USA/Might and Magic (U).nes,4,$DC3C: PLA reads page 1
+USA/Might and Magic (U).nes,4,$DC3E: PLA reads page 1
+USA/Might and Magic (U).nes,4,$DC40: PLA reads page 1
 USA/Might and Magic (U).nes,4,access to $5144 (open bus: no device on this board)
 USA/Might and Magic (U).nes,4,inconsistent stack depth at $E582 (5 vs 10) (loop pushing on every pass)
 USA/Might and Magic (U).nes,4,inconsistent stack depth at $E5E8 (6 vs 1) (pull via page 1)
 USA/Might and Magic (U).nes,4,inconsistent stack depth at $E600 (5 vs 4) (return via page 1)
 USA/Might and Magic (U).nes,4,invalid opcode $03 at $17A8C9 (path from $17A8C9) (interpreter entry)
+USA/Might and Magic (U).nes,4,jump to $108502 via interpreter (JMP)
 USA/Might and Magic (U).nes,4,jump to $17A8C9 via interpreter (SLO)
 USA/Might and Magic (U).nes,4,jump to $17A9F3 via interpreter (JSR)
 USA/Might and Magic (U).nes,4,jump to $CA9F3 via interpreter (LDA)
+USA/Might and Magic (U).nes,4,overlapping instruction at $108502 (interpreter entry)
 USA/Might and Magic (U).nes,4,overlapping instruction at $17A9F3 (interpreter entry)
 USA/Might and Magic (U).nes,4,overlapping instruction at $CA9F3 (interpreter entry)
 USA/Mighty Bomb Jack (U).nes,3,$8B91: PLA reads page 1
@@ -11145,10 +11186,6 @@ USA/Power Blade 2 (U).nes,4,jump to $F4D0 via interpreter (ORA)
 USA/Power Blade 2 (U).nes,4,limitation: overlapping instruction at $9AE1D
 USA/Power Blade 2 (U).nes,4,overlapping instruction at $F4D0 (interpreter entry)
 USA/Power Punch 2 (U).nes,4,$38C70: PLA reads page 1
-USA/Power Punch 2 (U).nes,4,$E0EE: PLA reads page 1
-USA/Power Punch 2 (U).nes,4,$E0F4: PLA reads page 1
-USA/Power Punch 2 (U).nes,4,$E0F6: PLA reads page 1
-USA/Power Punch 2 (U).nes,4,$E0F8: PLA reads page 1
 USA/Power Punch 2 (U).nes,4,$E67C: bank mapped at this call into $8000-$BFFF not known; not traced (resolved at run time via interpreter)
 USA/Power Punch 2 (U).nes,4,$E68A: bank mapped at this call into $8000-$BFFF not known; not traced (resolved at run time via interpreter)
 USA/Power Punch 2 (U).nes,4,$E77C: bank mapped at this call into $8000-$BFFF not known; not traced (resolved at run time via interpreter)
@@ -11218,6 +11255,10 @@ USA/Pro Action Replay (Rev B) (U) [!].nes,0,jump to $9A0A via interpreter (JMP)
 USA/Pro Wrestling (U).nes,2,invalid opcode $FF at $FFFF (path from $FFFF) (interpreter entry)
 USA/Pro Wrestling (U).nes,2,jump to $FFFF via interpreter (ISC)
 USA/Pro Wrestling (U).nes,2,limitation: $FFF0: BRK with unverified interrupt vector
+"USA/Punisher, The (U).nes",4,$E724: PLA reads page 1
+"USA/Punisher, The (U).nes",4,$E72B: PLA reads page 1
+"USA/Punisher, The (U).nes",4,$E72D: PLA reads page 1
+"USA/Punisher, The (U).nes",4,$E72F: PLA reads page 1
 "USA/Punisher, The (U).nes",4,MMC3 PRG mode 1: mapper-aware runtime dispatch after control writes
 "USA/Punisher, The (U).nes",4,"invalid opcode $02 at $C9232 (path from $C9230) (JAM: data, not code)"
 "USA/Punisher, The (U).nes",4,invalid opcode $03 at $C99C7 (path from $C99C3) (interpreter entry)
@@ -11847,6 +11888,11 @@ USA/SCAT - Special Cybernetic Attack Team (U).nes,1,overlapping instruction at $
 USA/SCAT - Special Cybernetic Attack Team (U).nes,1,overlapping instruction at $D005 (interpreter entry)
 USA/Secret Scout (U).nes,11,invalid opcode $77 at $280BC (path from $280B8) (interpreter entry)
 USA/Secret Scout (U).nes,11,jump to $280BC via interpreter (RRA)
+USA/Sesame Street 123 (U).nes,1,$FF88: PLA reads page 1
+USA/Sesame Street 123 (U).nes,1,$FF9D: PLA reads page 1
+USA/Sesame Street 123 (U).nes,1,$FFAD: PLA reads page 1
+USA/Sesame Street 123 (U).nes,1,$FFAF: PLA reads page 1
+USA/Sesame Street 123 (U).nes,1,$FFB1: PLA reads page 1
 USA/Sesame Street 123 (U).nes,1,inconsistent stack depth at $ECAD (2 vs 0) (return via page 1)
 USA/Sesame Street ABC (U) [a1].nes,1,"legacy header signature, assuming mapper 1 from byte 6 (bytes 7-15 ignored)"
 USA/Sesame Street ABC (U) [a2].nes,1,"legacy header signature, assuming mapper 1 from byte 6 (bytes 7-15 ignored)"
@@ -12054,10 +12100,6 @@ USA/Side Pocket (U).nes,2,"legacy header signature, assuming mapper 2 from byte 
 USA/Silent Assault (U).nes,11,$2FE41: PLA reads page 1
 USA/Silent Assault (U).nes,11,inconsistent stack depth at $2FE41 (0 vs 1) (pull via page 1)
 USA/Silent Service (U) [a1].nes,2,$58067: PLA reads page 1
-USA/Silent Service (U) [a1].nes,2,$EDC0: PLA reads page 1
-USA/Silent Service (U) [a1].nes,2,$EDC2: PLA reads page 1
-USA/Silent Service (U) [a1].nes,2,$EDC4: PLA reads page 1
-USA/Silent Service (U) [a1].nes,2,$EDCF: PLA reads page 1
 USA/Silent Service (U) [a1].nes,2,inconsistent stack depth at $38A12 (1 vs 0) (return via page 1)
 USA/Silent Service (U) [a1].nes,2,inconsistent stack depth at $38A87 (1 vs 0) (pull via page 1)
 USA/Silent Service (U) [a1].nes,2,inconsistent stack depth at $58067 (0 vs 1) (pull via page 1)
@@ -12068,10 +12110,6 @@ USA/Silent Service (U) [a1].nes,2,jump to $48143 via interpreter (LDY)
 USA/Silent Service (U) [a1].nes,2,jump to $48146 via interpreter (RLA)
 USA/Silent Service (U) [a1].nes,2,overlapping instruction at $48143 (interpreter entry)
 USA/Silent Service (U).nes,2,$58067: PLA reads page 1
-USA/Silent Service (U).nes,2,$EDC0: PLA reads page 1
-USA/Silent Service (U).nes,2,$EDC2: PLA reads page 1
-USA/Silent Service (U).nes,2,$EDC4: PLA reads page 1
-USA/Silent Service (U).nes,2,$EDCF: PLA reads page 1
 USA/Silent Service (U).nes,2,inconsistent stack depth at $38A12 (1 vs 0) (return via page 1)
 USA/Silent Service (U).nes,2,inconsistent stack depth at $38A87 (1 vs 0) (pull via page 1)
 USA/Silent Service (U).nes,2,inconsistent stack depth at $58067 (0 vs 1) (pull via page 1)
@@ -12231,6 +12269,10 @@ USA/Ski or Die (U).nes,1,"legacy header signature, assuming mapper 1 from byte 6
 USA/Ski or Die (U).nes,1,overlapping instruction at $1859F (interpreter entry)
 USA/Sky Shark (U).nes,1,$D07C: PLA reads page 1
 USA/Sky Shark (U).nes,1,$D083: PLA reads page 1
+USA/Smash TV (U) [!].nes,4,$E17A: PLA reads page 1
+USA/Smash TV (U) [!].nes,4,$E181: PLA reads page 1
+USA/Smash TV (U) [!].nes,4,$E183: PLA reads page 1
+USA/Smash TV (U) [!].nes,4,$E185: PLA reads page 1
 USA/Smash TV (U) [!].nes,4,"JSR $2020 at $C0BA (path from $C0BA) (data, not code)"
 USA/Smash TV (U) [!].nes,4,"JSR $2E52 at $49AD4 (path from $49AD4) (data, not code)"
 USA/Smash TV (U) [!].nes,4,"JSR $4320 at $DE74 (path from $DE74) (data, not code)"
@@ -12478,7 +12520,6 @@ USA/Snoopy's Silly Sports Spectacular (U).nes,1,overlapping instruction at $29F5
 USA/Snoopy's Silly Sports Spectacular (U).nes,1,overlapping instruction at $29F56 (interpreter entry)
 USA/Snoopy's Silly Sports Spectacular (U).nes,1,overlapping instruction at $29F5A (interpreter entry)
 USA/Solar Jetman - Hunt for the Golden Warpship (U).nes,7,$1F44B: PLA reads page 1
-USA/Solar Jetman - Hunt for the Golden Warpship (U).nes,7,$1FFAA: PLA reads page 1
 USA/Solar Jetman - Hunt for the Golden Warpship (U).nes,7,$2FFAA: PLA reads page 1
 USA/Solar Jetman - Hunt for the Golden Warpship (U).nes,7,$3FFAA: PLA reads page 1
 USA/Solar Jetman - Hunt for the Golden Warpship (U).nes,7,$4FFAA: PLA reads page 1
@@ -12659,6 +12700,11 @@ USA/Solstice (U).nes,7,overlapping instruction at $382B2 (interpreter entry)
 USA/Spider-Man - Return of the Sinister Six (U) [!].nes,4,$C0A2: PLA reads page 1
 USA/Spider-Man - Return of the Sinister Six (U) [!].nes,4,$C0A4: PLA reads page 1
 USA/Spider-Man - Return of the Sinister Six (U) [!].nes,4,$C0A6: PLA reads page 1
+USA/Spider-Man - Return of the Sinister Six (U) [!].nes,4,$C17D: PLA reads page 1
+USA/Spider-Man - Return of the Sinister Six (U) [!].nes,4,$C17F: PLA reads page 1
+USA/Spider-Man - Return of the Sinister Six (U) [!].nes,4,$C181: PLA reads page 1
+USA/Spider-Man - Return of the Sinister Six (U) [!].nes,4,$C193: PLA reads page 1
+USA/Spider-Man - Return of the Sinister Six (U) [!].nes,4,$C195: PLA reads page 1
 USA/Spider-Man - Return of the Sinister Six (U) [!].nes,4,$C250: bank mapped at this call into $8000-$BFFF not known; not traced (resolved at run time via interpreter)
 USA/Spider-Man - Return of the Sinister Six (U) [!].nes,4,$DAB0: PLA reads page 1
 USA/Spider-Man - Return of the Sinister Six (U) [!].nes,4,inconsistent stack depth at $C0A2 (0 vs 3) (pull via page 1)
@@ -12836,6 +12882,12 @@ USA/Star Trek - 25th Anniversary (U).nes,4,$A8E33: PLA reads page 1
 USA/Star Trek - 25th Anniversary (U).nes,4,$A8E36: PLA reads page 1
 USA/Star Trek - 25th Anniversary (U).nes,4,$A8E39: PLA reads page 1
 USA/Star Trek - 25th Anniversary (U).nes,4,$A95F1: PLA reads page 1
+USA/Star Trek - 25th Anniversary (U).nes,4,$AA192: PLA reads page 1
+USA/Star Trek - 25th Anniversary (U).nes,4,$AA194: PLA reads page 1
+USA/Star Trek - 25th Anniversary (U).nes,4,$AA196: PLA reads page 1
+USA/Star Trek - 25th Anniversary (U).nes,4,$AA47F: PLA reads page 1
+USA/Star Trek - 25th Anniversary (U).nes,4,$AA481: PLA reads page 1
+USA/Star Trek - 25th Anniversary (U).nes,4,$AA483: PLA reads page 1
 USA/Star Trek - 25th Anniversary (U).nes,4,$AABB0: PLA reads page 1
 USA/Star Trek - 25th Anniversary (U).nes,4,$AABB7: PLA reads page 1
 USA/Star Trek - 25th Anniversary (U).nes,4,MMC3 PRG mode 1: mapper-aware runtime dispatch after control writes
@@ -13712,6 +13764,9 @@ USA/Tecmo NBA Basketball (U).nes,4,$E362: PLA reads page 1
 USA/Tecmo NBA Basketball (U).nes,4,$E36C: PLA reads page 1
 USA/Tecmo NBA Basketball (U).nes,4,$E36E: PLA reads page 1
 USA/Tecmo NBA Basketball (U).nes,4,$E370: PLA reads page 1
+USA/Tecmo NBA Basketball (U).nes,4,$FE1D: PLA reads page 1
+USA/Tecmo NBA Basketball (U).nes,4,$FE1F: PLA reads page 1
+USA/Tecmo NBA Basketball (U).nes,4,$FF54: PLA reads page 1
 USA/Tecmo NBA Basketball (U).nes,4,inconsistent stack depth at $E388 (2 vs 6) (return via page 1)
 USA/Tecmo NBA Basketball (U).nes,4,jump to $4BF26 via interpreter (STA)
 USA/Tecmo NBA Basketball (U).nes,4,overlapping instruction at $4BF26 (interpreter entry)
@@ -14060,6 +14115,9 @@ USA/Terminator 2 - Judgement Day (U).nes,4,inconsistent stack depth at $98ADD (0
 "USA/Terminator, The (U).nes",4,$C151: PLA reads page 1
 "USA/Terminator, The (U).nes",4,$C153: PLA reads page 1
 "USA/Terminator, The (U).nes",4,$C155: PLA reads page 1
+"USA/Terminator, The (U).nes",4,$C1E2: PLA reads page 1
+"USA/Terminator, The (U).nes",4,$C1E4: PLA reads page 1
+"USA/Terminator, The (U).nes",4,$C1E6: PLA reads page 1
 "USA/Terminator, The (U).nes",4,$DD92: PLA reads page 1
 "USA/Terminator, The (U).nes",4,$E484: PLA reads page 1
 "USA/Terminator, The (U).nes",4,$E487: PLA reads page 1
@@ -14519,6 +14577,10 @@ USA/Tiny Toon Adventures Cartoon Workshop (U).nes,4,invalid opcode $33 at $88400
 USA/Tiny Toon Adventures Cartoon Workshop (U).nes,4,jump to $88400 via interpreter (RLA)
 USA/To The Earth (U).nes,4,$FB96: PLA reads page 1
 USA/Toki (U).nes,4,$C98E3: PLA reads page 1
+USA/Toki (U).nes,4,$FDFF: PLA reads page 1
+USA/Toki (U).nes,4,$FE01: PLA reads page 1
+USA/Toki (U).nes,4,$FE90: PLA reads page 1
+USA/Toki (U).nes,4,$FE92: PLA reads page 1
 USA/Toki (U).nes,4,MMC3 PRG mode 1: mapper-aware runtime dispatch after control writes
 USA/Toki (U).nes,4,invalid opcode $03 at $B83EA (path from $B83EA) (interpreter entry)
 USA/Toki (U).nes,4,invalid opcode $1B at $DA258 (path from $DA256) (interpreter entry)
@@ -15741,7 +15803,6 @@ USA/Wizards & Warriors (U).nes,7,jump to $2FFFF via interpreter (ISC)
 USA/Wizards & Warriors (U).nes,7,jump to $3FFFF via interpreter (ISC)
 USA/Wizards & Warriors (U).nes,7,jump to $4FFFF via interpreter (ISC)
 USA/Wizards & Warriors 3 (U).nes,7,$1FAB4: PLA reads page 1
-USA/Wizards & Warriors 3 (U).nes,7,$1FFA3: PLA reads page 1
 USA/Wizards & Warriors 3 (U).nes,7,$2FFA3: PLA reads page 1
 USA/Wizards & Warriors 3 (U).nes,7,$3FFA3: PLA reads page 1
 USA/Wizards & Warriors 3 (U).nes,7,$4FFA3: PLA reads page 1
