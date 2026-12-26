@@ -735,7 +735,7 @@ em_out: pop ix
 ; The pair is the case's return address only when the RTS runs at the case's
 ; own level (eng_chk): then it returns through it, as rts_eng.
 rts_pop:
-        jp rts_eng
+        jr rts_eng
 rts_trace:                      ; debug (NES2MSX_RTSTRACE): break here, the caller is the RTS
         ret
 eng_find:
@@ -882,7 +882,7 @@ spin_wait:
         ld (poll_seen), a       ; leaves the wait
         ld a, (unw_a)
         ld d, a
-        jp rts_eng              ; the RTS of the routine, or of a dispatcher case
+        jr rts_eng              ; the RTS of the routine, or of a dispatcher case
 endif
 
 if FAITHFUL
@@ -913,6 +913,15 @@ idle_poll:
         di
         push af
 ip_in:
+if IRQ_WAIT
+        ld a, (irq_due)         ; the frame's IRQs, once the wait has looked at
+        or a                    ; what the NMI left
+        jr z, ip_noirq
+        dec a
+        jp z, nl_go
+        ld (irq_due), a
+ip_noirq:
+endif
 if FAITHFUL
         ld (idle_pc), hl
 endif
@@ -954,6 +963,11 @@ endif
 idle_end:
         di
         push af
+if IRQ_WAIT
+        ld a, (irq_due)
+        or a
+        jr nz, nl_go
+endif
         xor a
 ie_st:  ld (poll_seen), a
         pop af
@@ -1028,6 +1042,15 @@ endif
         ld a, (win_seg)
         push af
         ld (isr_sp), sp
+if IRQ_WAIT
+        ld a, (irq_due)
+        or a
+        jr z, nl_noirq
+        call irq_run
+        xor a
+        ld (poll_seen), a
+nl_noirq:
+endif
         ld hl, nmi_pend         ; a vblank before the di may have run them:
         ld a, (hl)              ; dec from 0 would run 255 NMIs
         or a
@@ -1103,10 +1126,10 @@ rj_bad: ld a, h
         ld h, a
 if INTERP
         pop af                  ; anything else: the interpreter runs the RAM code
-        jp dyn_call
+        jr dyn_call
 else
         ld (bad_addr), hl
-        jp crash
+        jr crash
 endif
 endif
 
@@ -1126,7 +1149,7 @@ dyn_call:
         di
         ex af, af'
         call dyn_find
-        jp far_call
+        jr far_call
 endif
 
 ; HL = NES address -> A = code bank, HL = Z80 address. The lookup table
@@ -1166,7 +1189,7 @@ df_m1_mode2:
         ld e, a
         jr df_fixed
 df_m1_fixedlo:
-        ld e, $FF               ; $8000-$BFFF is fixed to bank 0
+        ld e, 0                 ; $8000-$BFFF is fixed to bank 0
         jr df_fixed
 df_m1_mode3:
         jr df_m1_nonprg
@@ -1206,7 +1229,7 @@ endif
 if MMC3
         jr df_fixed
 df_m3_fixedlo:
-        ld e, $FF               ; avoid matching code traced in bank 0
+        ld e, PRG_MASK - 1      ; $8000 is fixed to the last bank but one
         jr df_fixed
 df_m3_r6:
         ld a, (nes_bank)
@@ -1217,11 +1240,19 @@ df_fixed:
         ld d, h                 ; D = high byte
         ld a, (win_seg)
         push af
+if DYN_SPLIT = 2
+        ld a, l                 ; four tables, by the top two bits of the low byte
+        rlca
+        rlca
+        and 3
+        add a, DSEG_DYN
+else
         ld a, DSEG_DYN
 if DYN_SPLIT
         bit 7, l                ; low byte >= $80: second table (DSEG_DYN + 1)
         jr z, $+3
         inc a
+endif
 endif
         ld (win_seg), a
         out (MAP_P2), a
@@ -1290,7 +1321,7 @@ if INTERP
         ld hl, interp_entry
         ret
 else
-        jp crash
+        jr crash
 endif
 
 if FAITHFUL
@@ -1310,7 +1341,7 @@ rts_jump:
         ex de, hl
         pop de
         ex af, af'
-        jp dyn_jump
+        jr dyn_jump
 
 ; RTS of a dispatcher case that expects its return address pushed by the caller
 ; (PHA/PHA, JSR dispatcher; eng_s6 marks that). A case reached by a plain
@@ -1321,7 +1352,7 @@ rts_jump:
 rts_eng:
         ex af, af'
         call eng_find           ; Z: HL = the mark (cleared)
-        jp nz, re_plain
+        jr nz, re_plain
         push de
         ex de, hl
         ld hl, 2
@@ -1329,9 +1360,9 @@ rts_eng:
         ex de, hl               ; DE = Z80 SP at this RTS
         call eng_chk
         pop de
-        jp nz, re_plain
+        jr nz, re_plain
         ex af, af'
-        jp rts_sw
+        jr rts_sw
 endif
 
 ; rts_sw inside an interrupt handler. An RTS that reads above the handler's
@@ -1348,7 +1379,7 @@ else
         sub 2                   ; the RTS reads s6+1 and s6+2
         ld hl, ir_s6
         cp (hl)
-        jp c, rs_main           ; within the handler's own stack
+        jr c, rs_main           ; within the handler's own stack
 endif
         ex af, af'
 if FAITHFUL
@@ -1527,7 +1558,7 @@ rr_next:
 rr_hit: pop de
         ld sp, hl
         ex af, af'
-        jp rts_sw
+        jr rts_sw
 
 endif
 if FAITHFUL
@@ -1625,7 +1656,7 @@ tx_own: ld (rs_sub + 1), a
         or a                    ; bytes with PLA (Tiny Toon 2 $CCDB, Zen), or
         jr nz, tx_bor           ; changes task: its RTI or RTS tells
         pop af
-        jp go_main              ; the frame is gone
+        jr go_main              ; the frame is gone
 tx_bor: ld a, c                 ; not its own stack: ir_lo stays for the way back
         ld (rs_sub + 1), a      ; (Bases Loaded 4 $C4CF)
 tx_set: ld a, c
@@ -1725,7 +1756,7 @@ rts_sw:
         di
         ld a, (in_nmi)
         or a
-        jp nz, rs_inint
+        jr nz, rs_inint
 rs_main:
         push de
         ld hl, (s6_ptr)
@@ -1839,7 +1870,7 @@ rs_dead:
 rs_far: ld hl, (fc_tgt)
         inc hl
         ex af, af'
-        jp dyn_jump
+        jr dyn_jump
 
 ; A translated RTS ran with no Z80 frame left (its routine was entered by a
 ; jump: a bank-switch continuation, dyn_jump): return like the 6502, to the
@@ -1857,7 +1888,7 @@ rts_empty:
         ex de, hl
         inc hl
         pop de
-        jp dyn_jump
+        jr dyn_jump
 
 ; HL -> a Z80 frame. Z when it is the one a translated JSR (or js_ret) pushed
 ; with return address (fc_tgt). AF, DE, HL clobbered.
@@ -1892,7 +1923,7 @@ rs_test:
 rs_near:
         call rs_interp
         ret z
-        jp rs_match
+        jr rs_match
 
 ; DE = top Z80 return address, HL points after it. Z when js_far's (under
 ; xret) saved IY matches the NES return address, so the native interpreter
@@ -2158,7 +2189,7 @@ rti_pc: ld a, (s6_ptr)
         jr nz, rti_far
         ld a, (tail_ok)         ; that code came back once (ctx_go): it is still
         or a                    ; part of the interrupt, and the next NMI waits
-        jp nz, rti_jmp          ; for it (the sound driver of Mega Man 3-5)
+        jr nz, rti_jmp          ; for it (the sound driver of Mega Man 3-5)
         ld a, (ctx_n)
         ld (tail_h), a
 rti_far:
@@ -2218,6 +2249,11 @@ plp_nz: pop af
 ; Unrecoverable: backdrop red, halt. bad_addr holds the NES address.
 crash:
         di
+if INTERP
+        ld a, INTERP_BANK
+        call set_bank
+        jp crash_b
+else
         ld a, 14
         out (V_REGS), a
         xor a
@@ -2233,6 +2269,7 @@ crash:
 crash_l:
         halt
         jr crash_l
+endif
 
 ; ---------------------------------------------------------------------------
 ; Memory access helpers for addresses only known at run time.
@@ -2492,7 +2529,7 @@ endif
         ld (s0_state), a
         ld (split_on), a
         ld (isr_sp), sp         ; int_run finds the interrupted registers here
-if MMC3 + MMC1 + AXROM
+if MMC3 + MMC1
         ld a, (mir_dirty)       ; the mapper changed the mirroring: rebuild the map
         or a
         jr z, isr_mir
@@ -2566,6 +2603,17 @@ isr_off:                        ; the program gets 3 frames to reach its first
         ld (hl), a
 endif
 isr_now:
+if FAITHFUL
+        ld hl, 24               ; (SP = isr_sp) the code a handler has just left for
+        add hl, sp              ; did not run at all yet: this vblank came in that
+        ld e, (hl)              ; handler, and the sound driver of Mega Man 3 first
+        inc hl                  ; takes the PC to go back to from $7C, set by the NMI
+        ld d, (hl)
+        ld hl, rti_new
+        or a
+        sbc hl, de
+        jr z, isr_apu
+endif
 if LOW_S
         ld hl, low_s            ; S near 0: the program builds or reads data on
         ld a, (s6_ptr)          ; the stack page, and the NMI's pushes would wrap
@@ -2697,13 +2745,24 @@ if LOW_S
 low_s:  db 0                    ; vblanks before an NMI may be left out again (isr)
 endif
 isr_nmi:
+if AXROM
+        ld a, (ax_page)         ; the page the program ends its frame on: a split may
+        ld hl, ax_shown         ; show both in each (Digger T. Rock), and a vblank amid
+        cp (hl)                 ; its work finds either (Ironsword)
+        call nz, nt_refresh_all
+endif
+if IRQ_WAIT
+        ld a, (irq_due)
+        or a
+        call nz, irq_run        ; the program did not get to its wait again
+endif
 if FAITHFUL
         ld hl, 8 * 256          ; a new share, also while the NMI is off: the game
         ld (ij_n), hl           ; may turn it on well ahead of its wait (Days of
 endif                           ; Thunder, Skate or Die 2)
         ld a, (ppu_ctrl)
         bit 7, a
-        jp z, isr_nonmi
+        jr z, isr_nonmi
 if CHR_ROM_SWITCHED
 if MMC3_CHR
 else
@@ -2727,6 +2786,10 @@ if MMC1
 endif
         ld a, (s6_ptr)
         push af
+if FAITHFUL
+        xor a                   ; an IRQ leaves it: one that waited for the end of
+        ld (tail_h), a          ; the handler runs first (Mega Man 3 prototype)
+endif
         ld hl, call_nmi
         call int_run
         pop af
@@ -2803,6 +2866,15 @@ endif
 if CHR_ROM_SWITCHED
         ld hl, zone_first
         call vid_go
+endif
+if IRQ_WAIT
+        ld a, (idle_fr)         ; a program that waits looks first: twice, it may
+        add a, a                ; be past the read already
+        ld (irq_due), a
+        ret nz
+irq_run:
+        xor a
+        ld (irq_due), a
 endif
 if MMC3
         ld a, 1                 ; the scanline IRQs of the coming frame
@@ -2886,7 +2958,6 @@ if FAITHFUL
         ld (rs_cp + 1), a
         xor a
         ld (tx_sv + 1), a
-        ld (tail_h), a
 endif
         ld hl, (bstk)
         push hl
@@ -3005,7 +3076,7 @@ if FAITHFUL
 else
 nmi_dfr:
         ld hl, 0                ; the deferred NMI body (isr_nmi)
-        jp dyn_call
+        jr dyn_call
 endif
 pass_n: db 0                    ; idle points passed with idle_age run out
 isr_sp: dw 0                    ; SP in the vblank isr after its pushes

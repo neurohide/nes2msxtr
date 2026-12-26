@@ -145,14 +145,7 @@ if AXROM * PRG32
         rrca
         rrca
         rrca
-        push hl
-        ld hl, ax_page
-        cp (hl)
-        jr z, ax_same
-        ld (hl), a
-        ld a, 1
-        ld (mir_dirty), a
-ax_same: pop hl
+        ld (ax_page), a
 endif
 if UXROM + MMC1 + PRG32
         ld a, l
@@ -198,6 +191,7 @@ chr8_bank: db 0
 endif
 if AXROM
 ax_page: db 0
+ax_shown: db 0                  ; the page the map is drawn with
 endif
 if PRG32
 ; B = translated window, HL = NES continuation.
@@ -323,7 +317,7 @@ endif
         jr c, m1_rst
         xor 3                   ; 2 vertical -> 1, 3 horizontal -> 0
         ld (mir_v), a
-        jp m1_rst
+        jr m1_rst
 
 ; Update the two 16K read windows for the MMC1 PRG mode and bank register.
 m1_map:
@@ -639,7 +633,7 @@ if AXROM * UXROM
 else
         ld hl, (wr_val)
 endif
-        jp mapper_w
+        jr mapper_w
 endif
 if AXROM * UXROM
 ; Fire Hawk's $9000, L = value: bit 4 selects the nametable.
@@ -650,12 +644,7 @@ fh_go:  ld a, l
         rrca
         rrca
         and 1
-        ld hl, ax_page
-        cp (hl)
-        jr z, fh_ret
-        ld (hl), a
-        ld a, 1
-        ld (mir_dirty), a
+        ld (ax_page), a
 fh_ret: pop af
         ret
 endif
@@ -828,72 +817,13 @@ irq_one:
         ld a, (irq_over)        ; cli_irq has recorded it
         or a
         ret nz
+if CHR_ROM_SWITCHED
 irq_rec:
-        ld a, (irq_line)        ; what an IRQ near the top turns on is for most of
-        cp 64                   ; the picture (Jungle Book: sprites from line 14 on)
-        jr nc, ir_mid
-        ld a, (ppu_mask)
-        ld l, a
-        and $18
-        jr z, ir_mid
-        ld a, l
-        ld (mask_top), a
-ir_mid:
-if MMC3_CHR
-        ld hl, zone_irq
-        call vid_go
-endif
-        ld a, (irq_n)
-        cp 4
-        ret nc
-        ld a, (irq_line)        ; the line interrupt one line early, as
-        dec a                   ; the scroll write lands a line late
-        sub CROP
-        ret c
-        ret z
-        cp 211
-        ret nc
-        ld b, a                 ; V9990 line
-        ld a, (irq_n)
-        ld c, a
-        add a, a
-        add a, c
-        add a, a
-        ld hl, irq_nxt
-        add a, l
-        ld l, a
-        adc a, h
-        sub l
-        ld h, a
-        ld (hl), b
-        inc hl
-        push hl
-        ld hl, vregs            ; calc_scroll's output is ppu_apply's
-        ld de, irq_sv
-        ld bc, 4
-        ldir
-if MMC3_CHR
-        ld hl, irq_pos
-        call vid_go
+        ld hl, irq_note
+        jp vid_go
 else
-        call irq_pos
+        jp irq_rec
 endif
-        ld a, (irq_vset)
-        ld c, a
-        pop hl
-        ld (hl), c
-        inc hl
-        ex de, hl
-        ld hl, vregs
-        ld bc, 4
-        ldir
-        ld hl, irq_sv
-        ld de, vregs
-        ld bc, 4
-        ldir
-        ld hl, irq_n
-        inc (hl)
-        ret
 
 if FAITHFUL
 ; A handler waits after a CLI: the frame's next IRQ comes in there and may
@@ -929,6 +859,9 @@ ci_out: pop af
         ret
 endif
 irq_over:   db 0                ; cli_irq ran the rest of the frame's IRQs
+if IRQ_WAIT
+irq_due:    db 0                ; the frame's IRQs are still to run: after so many
+endif                           ; passes of the main program's wait
 irq_cnt:    db 0                ; the MMC3 counter
 irq_n:      db 0                ; splits recorded for the coming frame
 irq_rdy:    db 1                ; that list is complete

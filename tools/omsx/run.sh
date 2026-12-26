@@ -5,6 +5,8 @@
 # 2: Start every 4 s up to 40 s first, for games with an intro and menus);
 # NES2MSX_POKE="32=09,30=02" keeps NES RAM bytes at those values (hex).
 # NES2MSX_SCRIPT: another openMSX script to load in a hidden run (level_check.py).
+# On macOS it runs hidden: no window, Dock icon, focus or sound. NES2MSX_HIDDEN=0
+# shows it, 1 makes a hidden run that is not possible an error.
 ROM="$1"; OUT="$2"; SECS="${3:-12}"
 if [ -z "$OPENMSX" ]; then     # the macOS app, else openmsx on the PATH
     OPENMSX=/Applications/openMSX.app/Contents/MacOS/openmsx
@@ -13,15 +15,31 @@ fi
 HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/ramext.sh"
 mkdir -p "$OUT"
-if [ "$NES2MSX_HIDDEN" = 1 ]; then
-    APP="${OPENMSX%/Contents/MacOS/openmsx}"
-    if [ "$(uname -s)" != Darwin ] || [ "$APP" = "$OPENMSX" ] || [ ! -d "$APP" ]; then
+APP="${OPENMSX%/Contents/MacOS/openmsx}"
+if [ "$(uname -s)" != Darwin ] || [ "$APP" = "$OPENMSX" ] || [ ! -d "$APP" ]; then
+    if [ "$NES2MSX_HIDDEN" = 1 ]; then
         echo "Hidden capture requires a macOS openMSX app bundle" >&2
         exit 1
     fi
+    NES2MSX_HIDDEN=0
+fi
+if [ "${NES2MSX_HIDDEN:-1}" = 1 ]; then
+    # an agent copy of the app (LSUIElement: no Dock icon, never in front)
+    AGENT="${TMPDIR:-/tmp}/nes2msxtr-openmsx-$(stat -f %m "$OPENMSX").app"
+    if [ ! -d "$AGENT" ]; then
+        NEW="$(mktemp -d "${TMPDIR:-/tmp}/nes2msxtr-openmsx.XXXXXX")/a.app"
+        mkdir -p "$NEW/Contents/MacOS"
+        cp "$APP/Contents/Info.plist" "$NEW/Contents/"
+        ln -s "$APP/Contents/Resources" "$NEW/Contents/Resources"
+        cp "$OPENMSX" "$NEW/Contents/MacOS/openmsx"
+        plutil -replace LSUIElement -bool true "$NEW/Contents/Info.plist"
+        plutil -replace CFBundleIdentifier -string local.nes2msxtr.openmsx "$NEW/Contents/Info.plist"
+        codesign -f -s - "$NEW" 2>/dev/null
+        [ -d "$AGENT" ] || mv "$NEW" "$AGENT"
+    fi
     OUT="$(cd "$OUT" && pwd)"
     ROM="$(cd "$(dirname "$ROM")" && pwd)/$(basename "$ROM")"
-    open -gjWn -a "$APP" --env "NES2MSX_OUT=$OUT" --env "NES2MSX_SECS=$SECS" \
+    open -gjWn -a "$AGENT" --env SDL_MAC_BACKGROUND_APP=1 --env "NES2MSX_OUT=$OUT" --env "NES2MSX_SECS=$SECS" \
         --env "NES2MSX_SCREEN_TIMES=$NES2MSX_SCREEN_TIMES" --env "NES2MSX_PID_FILE=$OUT/omsx.pid" \
         --env "NES2MSX_PLAY=$NES2MSX_PLAY" \
         --stdout "$OUT/omsx.log" --stderr "$OUT/omsx.err" \

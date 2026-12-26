@@ -4,18 +4,22 @@ import unittest
 from types import SimpleNamespace
 
 import nestrace
-from artifacts import dmc_irq
-from nes2msxtr import Translator
+from artifacts import dmc_irq, handle_window, irq_wait
+from nes2msxtr import Translator, ram_size
 from rominfo import read_cartridge
 
 
-def trace(parts, kind="nrom", size=0x8000):
+def prg(parts, size=0x8000):
     """parts: {offset in the PRG: hex bytes}"""
-    prg = bytearray(size)
+    data = bytearray(size)
     for off, text in {size - 6: "00 c1 00 c0 00 c1", size - 0x3F00: "40", **parts}.items():
         raw = bytes.fromhex(text)
-        prg[off:off + len(raw)] = raw
-    return nestrace.trace(prg, kind, ())
+        data[off:off + len(raw)] = raw
+    return data
+
+
+def trace(parts, kind="nrom", size=0x8000):
+    return nestrace.trace(prg(parts, size), kind, ())
 
 
 def native(p):
@@ -68,6 +72,147 @@ class Waits(unittest.TestCase):
         n = native(trace({0x4000: body}))
         self.assertFalse(any("call cli_irq" in lines for lines in n.values()))
 
+    def test_counted_wait_under_an_mmc3_nmi(self): # JSR; LDY #$1D / CMP $8A / BNE out / DEY / BNE back / JMP back
+        parts = {0x1c000: "4c 00 c0", 0x1c100: "20 00 c2 40", 0x1c200: "a0 1d c5 8a d0 06 88 d0 f9 4c 00 c2 60"}
+        n = native(trace(parts, "mmc3", 0x20000))
+        self.assertTrue(any("call idle_hnd" in lines for lines in n.values()))
+        n = native(trace({a - 0x18000: b for a, b in parts.items()}))
+        self.assertFalse(any("call idle_hnd" in lines for lines in n.values()))
+
+    def test_wait_between_nmi_and_line_irq(self):   # main: LDA $10 / BNE back; the NMI clears $10, the IRQ sets it
+        for irq, seen in (("85 10 40", True), ("85 11 40", False)):
+            p = trace({0x1c000: "a5 10 d0 fc 4c 00 c0", 0x1c100: "85 10 40", 0x1c140: irq, 0x1fffe: "40 c1"}, "mmc3", 0x20000)
+            t = Translator(p, False, force_faithful=True)
+            self.assertEqual(irq_wait(p, t, SimpleNamespace(mmc3=True)), seen)
+
+
+class JumpPointers(unittest.TestCase):
+    """nestrace.ptr_tables: how a JMP (ptr)'s pointer is filled"""
+    CODE = "a9 01 85 20 e6 21 60"       # LDA #1 / STA $20 / INC $21 / RTS
+
+    def found(self, parts, kind="nrom", size=0x8000):
+        return nestrace.ptr_tables(trace(parts, kind, size))
+
+    def test_split_table(self):         # LDA lo,Y / STA $49 / LDA hi,Y / STA $4A / JMP ($0049)
+        code = {0x4300 + 16 * i: self.CODE for i in range(3)}
+        t = self.found({0x4000: "b9 00 c2 85 49 b9 03 c2 85 4a 6c 49 00", 0x4200: "00 10 20 c3 c3 c3", **code})
+        self.assertLessEqual({0xc300, 0xc310, 0xc320}, t)
+
+    def test_table_with_a_bank_column(self):    # LDA T,Y / STA $8000 / LDA T+1,Y / STA $99 / LDA T+2,Y / STA $9A
+        parts = {0x1c000: "b9 00 c2 8d 00 80 b9 01 c2 85 99 b9 02 c2 85 9a 6c 99 00", 0x1c200: "01 00 81 02 10 82 03 20 83"}
+        for b in (1, 2, 3): parts[b * 0x4000 + 0x100 * b + 0x10 * (b - 1)] = self.CODE
+        t = self.found(parts, "uxrom", 0x20000)
+        self.assertLessEqual({nestrace.Mem.banked(0x8000 + 0x100 * b + 0x10 * (b - 1), b) for b in (1, 2, 3)}, t)
+
+    def test_registers_set_by_the_caller(self): # LDX #lo / LDY #hi / JMP S; S: STX $00 / STY $01 / JMP ($0000)
+        t = self.found({0x4000: "a2 00 a0 c3 4c 00 c2", 0x4200: "86 00 84 01 6c 00 00", 0x4300: self.CODE})
+        self.assertIn(0xc300, t)
+
+    def test_row_of_jumps(self):        # JSR $C309 enters a row of ten JMPs
+        row = " ".join(f"4c {16 * i:02x} c4" for i in range(10))
+        t = self.found({0x4000: "20 09 c3 4c 00 c0", 0x4300: row, **{0x4400 + 16 * i: self.CODE for i in range(10)}})
+        self.assertLessEqual({0xc300 + 3 * i for i in range(10)}, t)
+
+    def test_mmc1_mode_written_in_a_loop(self): # LDX #4 / LDA #v / STA $9FFF / LSR / DEX / BPL
+        for v, other in (("0a", True), ("0e", False)):
+            p = trace({0x1c000: f"a2 04 a9 {v} 8d ff 9f 4a ca 10 f9 4c 0b c0"}, "mmc1", 0x20000)
+            self.assertEqual(bool(p.m1mode), other)
+
+    def test_table_run_picks_the_bank(self):   # two tasks in the fixed bank, then a list that only bank 1 has whole
+        parts = {0x1c000: "a5 10 8d 00 80 b9 00 c2 85 49 b9 05 c2 85 4a 6c 49 00", 0x1c200: "00 10 00 10 20 c3 c3 81 81 81",
+                 0x1c300: self.CODE, 0x1c310: self.CODE}
+        for i, banks in enumerate(((1, 2, 3), (1, 3, 4), (1, 4, 2))):
+            for b in banks: parts[b * 0x4000 + 0x100 + 16 * i] = self.CODE
+        t = self.found(parts, "uxrom", 0x20000)
+        self.assertEqual({v for v in t if v >> 16}, {nestrace.Mem.banked(0x8100 + 16 * i, 1) for i in range(3)})
+
+    def test_inline_bank_and_address(self):    # JSR W / bank / address; W returns past the three bytes
+        ret = "68 85 16 68 85 17 a5 16 18 69 03 a8 a5 17 69 00 48 98 48 60"
+        for a, b in (("01 00 81", "02 10 82"), ("00 81 01", "10 82 02")):
+            t = self.found({0x1c000: f"20 00 c2 {a} 20 00 c2 {b} 4c 0c c0", 0x1c200: ret,
+                            0x4100: self.CODE, 0x8210: self.CODE}, "uxrom", 0x20000)
+            self.assertLessEqual({nestrace.Mem.banked(0x8100, 1), nestrace.Mem.banked(0x8210, 2)}, t)
+
+    def test_counted_inline_table(self):       # LDA $10 / JSR W / 4 / two words / the code they return to
+        p = trace({0x4000: "a5 10 20 00 c2 04 00 c3 10 c3 4c 0a c0", 0x4300: self.CODE, 0x4310: self.CODE,
+                   0x4200: "0a 69 02 85 12 84 13 68 85 14 68 85 15 a0 01 b1 14 38 65 14 a8 a5 15 69 00 48 98 48 a4 12 b1 14 "
+                           "85 16 c8 b1 14 85 17 a4 13 6c 16 00"})
+        self.assertIn(0xc00a, p.code)
+        self.assertNotIn(0xc005, p.code)
+        self.assertLessEqual({0xc300, 0xc310}, nestrace.ptr_tables(p))
+
+    def test_jump_into_an_unrolled_loop(self): # LDA #lo / SBC $02 / STA $00 / LDA #hi / SBC $03 / STA $01 / JMP ($0000)
+        t = self.found({0x4000: "38 a9 28 e5 02 85 00 a9 c3 e5 03 85 01 6c 00 00", 0x4300: "68 8d 07 20 " * 10 + "60"})
+        self.assertLessEqual({0xc300 + 4 * i for i in range(10)}, t)
+
+    def test_inline_bytes_read_one_by_one(self): # Wizardry $E161: four bytes, then LDA lo / CLC / ADC #5 / STA lo / JMP (lo)
+        p = trace({0x4000: "20 00 c2 21 aa 0c 04 4c 07 c0", 0x4200: "68 85 0e 68 85 0f 84 0d a0 01 b1 0e 85 21 85 23 c8 b1 0e 85 20 c8 b1 0e 85 24 "
+                   "c8 b1 0e 85 25 a9 00 85 26 a5 0e 18 69 05 85 0e 90 02 e6 0f a4 0d 6c 0e 00"})
+        self.assertEqual(p.inline_cont, {0xc000: 0xc007})
+
+    def test_inline_bytes_skipped_by_a_helper(self):    # Wizardry $EB01: PLA / STA $0E / PLA / JSR $C220 (adds 2) / PHA / LDA $0E / PHA
+        p = trace({0x4000: "20 00 c2 ec 20 4c 05 c0", 0x4200: "85 36 68 85 0e 68 20 20 c2 48 a5 0e 48 a5 36 60",
+                   0x4220: "85 0f a0 01 b1 0e 85 38 a9 02 18 65 0e 85 0e a5 0f 69 00 60"})
+        self.assertEqual(p.inline_cont, {0xc000: 0xc005})
+
+    def test_target_inside_an_instruction_of_one_bank(self):   # JSR $8106 with bank 1 or 2; in bank 1, JSR $8100 reaches a JSR at $8105
+        code = "a5 10 f0 08 a9 01 8d f0 ff 4c 11 c0 a9 02 8d f0 ff 20 06 81 a9 01 8d f0 ff 20 00 81 4c 1c c0"
+        p = trace({0x1c000: code, 0x1fff0: "ff", 0x4100: "a9 01 a9 02 ea 20 1d a9 60 60", 0x691d: "60", 0x8106: self.CODE}, "uxrom", 0x20000)
+        self.assertEqual(p.xbank[0xc011], {1, 2})
+        self.assertIn(nestrace.Mem.banked(0x8105, 1), p.code)
+        self.assertIn(nestrace.Mem.banked(0x8106, 2), p.code)
+
+    def test_bank_set_in_code_only_a_table_reaches(self):   # LDA lo,Y / ... / JMP ($0049) -> LDX #1 / STX $FFF0 / JMP $8100
+        parts = {0x1c000: "b9 00 c2 85 49 b9 03 c2 85 4a 6c 49 00", 0x1c200: "00 10 20 c3 c3 c3", 0x1fff0: "ff", 0x4100: self.CODE,
+                 0x1c300: "a2 01 8e f0 ff 4c 00 81", 0x1c310: self.CODE, 0x1c320: self.CODE}
+        self.assertEqual(nestrace.trace_with_pointers(prg(parts, 0x20000), "uxrom", []).xbank, {0xc305: {1}})
+
+    def test_call_that_an_nmi_ends(self):      # JSR $C200, a loop / LDX #1 / STX $FFF0 / JMP $8100
+        p = trace({0x1c000: "20 00 c2 a2 01 8e f0 ff 4c 00 81", 0x1c200: "e6 1e 4c 00 c2", 0x1fff0: "ff", 0x4100: self.CODE}, "uxrom", 0x20000)
+        self.assertEqual((p.xbank, p.xseen), ({0xc008: None}, {0xc008: {1}}))
+
+    def test_inline_table_in_the_mapped_bank(self):        # LDX #1 / STX $FFF0 / JSR $C200, a dispatcher / $8100, a routine of 60 instructions
+        p = trace({0x1c000: "a2 01 8e f0 ff 20 00 c2 00 81 00 82", 0x1c200: "0a a8 68 85 04 68 85 05 c8 b1 04 85 06 c8 b1 04 85 07 6c 06 00",
+                   0x1fff0: "ff", 0x4100: "e6 20 " * 60 + "60", 0x4200: self.CODE}, "uxrom", 0x20000)
+        self.assertEqual(p.tables[0xc005], [0x28100, 0x28200])
+
+    def test_bank_after_a_call_that_an_nmi_ends(self):     # LDX #1 / STX $FFF0 / JSR $C200, a loop / JMP $8100: 1, or another
+        p = trace({0x1c000: "a2 01 8e f0 ff 20 00 c2 4c 00 81", 0x1c200: "e6 1e 4c 00 c2", 0x1fff0: "ff", 0x4100: self.CODE}, "uxrom", 0x20000)
+        self.assertEqual((p.xbank, p.xseen), ({0xc008: None}, {0xc008: {1}}))
+
+    ENGINE = "0a a8 68 85 04 68 85 05 c8 b1 04 85 06 c8 b1 04 85 07 6c 06 00"
+
+    def test_call_that_lands_in_an_inline_table(self):   # bank 0: a table of four at $8103; $8107 is a routine of the other bank, which the analysis takes for this one
+        case = {a: self.CODE for a in (0x110, 0x118, 0x1a5, 0x128)}
+        p = trace({0x1c000: "a2 00 8e f0 ff 20 00 81 20 07 81 4c 0b c0", 0x1c200: self.ENGINE, 0x1fff0: "ff",
+                   0x100: "20 00 c2 10 81 18 81 a5 81 28 81 60", **case, 0x4107: self.CODE}, "uxrom", 0x20000)
+        self.assertEqual(p.tables[0x18100], [0x18110, 0x18118, 0x181a5, 0x18128])
+
+    def test_inline_table_with_a_bank_for_each_case(self):  # LDA $C100,Y / JSR SetBank / TYA / JSR W: banks 1 and 2
+        p = trace({0x1c000: "b9 00 c1 20 80 c2 98 20 00 c2 00 81 00 82", 0x1c100: "01 02", 0x1c200: self.ENGINE, 0x1c280: "aa 8e f0 ff 60",
+                   0x1fff0: "ff", 0x100: self.CODE, 0x200: self.CODE, 0x4100: "e6 20 " * 60 + "60", 0x8200: "e6 20 " * 60 + "60"}, "uxrom", 0x20000)
+        self.assertEqual(p.tables[0xc007], [0x18100, 0x28100, 0x18200, 0x38200])
+
+    def test_table_with_a_bank_in_each_row(self):   # Knight Rider: rows of six bytes: three, the bank, the address
+        p = trace({0x1c000: "bd 13 c1 20 80 c2 bd 14 c1 85 02 bd 15 c1 85 03 6c 02 00", 0x1c110: "01 02 03 01 00 81 04 05 06 02 00 82 07 08 09 03 00 83",
+                   0x1c280: "a8 99 f0 ff 60", 0x1fff0: "00 01 02 03", 0x4100: self.CODE, 0x8200: self.CODE, 0xc300: self.CODE}, "uxrom", 0x20000)
+        self.assertLessEqual({0x28100, 0x38200, 0x48300}, nestrace.ptr_tables(p) | p.code.keys())
+
+    def test_bank_restored_from_its_copy_in_ram(self):   # Rollerball: LDA $37 / PHA / another bank / PLA / JSR SetBank
+        p = trace({0x1c000: "a9 01 20 00 c2 ad 80 02 20 20 c2 20 00 81 4c 0e c0", 0x1c200: "85 37 aa 8e f0 ff 60",
+                   0x1c220: "a5 37 48 a9 02 20 00 c2 68 20 00 c2 60", 0x1fff0: "ff", 0x4100: self.CODE}, "uxrom", 0x20000)
+        self.assertEqual(p.xbank, {0xc00b: {1}})
+
+    def test_unknown_mmc1_bit(self):     # LDA $10 / five STA $E000; then LDA #1 and five more: bank 1
+        five = "8d 00 e0 4a " * 4 + "8d 00 e0 60"
+        p = trace({0x1c000: "a5 10 20 00 c2 a9 01 20 00 c2 20 00 81 4c 0d c0", 0x1c200: five, 0x4100: self.CODE}, "mmc1", 0x20000)
+        self.assertEqual(p.xbank, {0xc00a: {1}})
+
+    def test_helper_that_pulls_its_own_return(self):       # Rod Land: JSR $C200, which starts JSR $C220 / three bytes; $C220 skips them
+        p = trace({0x4000: "20 00 c2 4c 03 c0", 0x4200: "20 20 c2 01 02 03 60", 0x4220: "68 18 85 0c 69 03 85 0e 68 85 0d 69 00 48 a5 0e 48 60"})
+        self.assertEqual(p.inline_cont, {0xc200: 0xc206})
+        self.assertIn(0xc003, p.code)
+
 
 class Handlers(unittest.TestCase):
     def test_ram_pointer(self):         # NMI: JMP ($0010), set as LDA #lo / STA / LDA #hi / STA
@@ -116,6 +261,43 @@ class Boards(unittest.TestCase):
         self.assertTrue(p.m1flat)
         self.assertFalse(p.m1mode)
         for a in (0x8010, 0x9000): self.assertIn(p.mem.banked(a, 0), p.code)
+
+    def test_mmc3_code_into_the_other_slot(self):   # Rampart $9FFF: bank 14 goes on in bank 13
+        def run(at, code):
+            p = trace({0x1c000: "a9 06 8d 00 80 a9 02 8d 01 80 4c " + f"{at & 255:02x} {at >> 8:02x}",
+                       0x4000 + (at & 0x1fff): code, 0x6000: "ea " * 16 + "60"}, "mmc3", 0x20000)
+            self.assertIn(p.mem.banked(at, 2), p.code)
+            return p, native(p)
+        p, n = run(0x9ffd, "a9 01 ea")
+        self.assertEqual(n[p.mem.banked(0x9fff, 2)][-2:], ["ld hl,40960", "jp dyn_jump"])
+        p, n = run(0x9ffc, "f0 08 60")      # BEQ $A006
+        self.assertEqual(n[p.mem.banked(0x9ffc, 2)][-2:], ["ld hl,40966", "jp dyn_jump"])
+        p, n = run(0x9ffe, "ea 9d")         # the operand is in a bank nobody knows
+        self.assertNotIn(p.mem.banked(0x9fff, 2), p.code)
+
+    def test_code_left_out_for_ram(self):   # JSR $C010, JMP ($10) with a guessed target $C020
+        parts = {0x4000: "20 10 c0 4c 00 c0", 0x4010: "a9 01 60", 0x4020: "a9 02 60"}
+        p = nestrace.trace(prg(parts), "nrom", [0xc020])
+        p.static = {0xc020}
+        order = nestrace.by_certainty(p)
+        self.assertEqual(set(order), set(p.code))
+        self.assertEqual(order[-2:], [0xc020, 0xc022])          # guesses last
+        window = handle_window(p)
+        nestrace.drop(p, {0xc010, 0xc012, *range(window, window + 8)}, set())
+        self.assertNotIn(0xc010, p.code)
+        self.assertIn(0xc010, p.whole.code)
+        self.assertEqual(handle_window(p), window)
+        native(p)
+        p.whole.code[window] = p.code[0xc000]                   # code left out runs there
+        self.assertNotEqual(handle_window(p), window)
+
+    def test_ram_size(self):
+        self.assertEqual(ram_size(400, 3), 512)
+        self.assertEqual(ram_size(416, 12), 512)
+        self.assertEqual(ram_size(448, 3), 512)
+        self.assertEqual(ram_size(480, 3), 1024)
+        self.assertEqual(ram_size(480, 1), 512)
+        self.assertEqual(ram_size(400, 3, 1024), 1024)
 
     def test_mmc1_nmi_in_even_bank(self):
         size = 0x20000

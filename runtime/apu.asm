@@ -281,11 +281,11 @@ dr_go:  ld a, 1
         ld (in_nmi), a
         ld hl, dmc_sp
         or (hl)
-        jp nz, dr_l
+        jr nz, dr_l
         ld a, (split_on)
         ld (hl), a
         or a
-        jp z, dr_l
+        jr z, dr_l
         ld hl, dmc_xy           ; it had the sprite-0 split: the next one may set
         ld de, top_sx           ; up the next frame, so what is below is known now
         ld bc, 3

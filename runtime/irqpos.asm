@@ -1,5 +1,71 @@
+; Record the split of the IRQ at irq_line, for irq_one. Included in the main
+; part, or beside vid.asm where that is there.
+if CHR_ROM_SWITCHED
+irq_note:
+else
+irq_rec:
+endif
+        ld a, (irq_line)        ; what an IRQ near the top turns on is for most of
+        cp 64                   ; the picture (Jungle Book: sprites from line 14 on)
+        jr nc, ir_mid
+        ld a, (ppu_mask)
+        ld l, a
+        and $18
+        jr z, ir_mid
+        ld a, l
+        ld (mask_top), a
+ir_mid:
+if MMC3_CHR
+        call zone_irq
+endif
+        ld a, (irq_n)
+        cp 4
+        ret nc
+        ld a, (irq_line)        ; the line interrupt one line early, as
+        sub CROP + 1            ; the scroll write lands a line late
+        ret c
+        ret z
+        cp 211
+        ret nc
+        ld b, a                 ; V9990 line
+        ld a, (irq_n)
+        ld c, a
+        add a, a
+        add a, c
+        add a, a
+        ld hl, irq_nxt
+        add a, l
+        ld l, a
+        adc a, h
+        sub l
+        ld h, a
+        ld (hl), b
+        inc hl
+        push hl
+        ld hl, vregs            ; calc_scroll's output is ppu_apply's
+        ld de, irq_sv
+        ld bc, 4
+        ldir
+        call irq_pos
+        ld a, (irq_vset)
+        ld c, a
+        pop hl
+        ld (hl), c
+        inc hl
+        ex de, hl
+        ld hl, vregs
+        ld bc, 4
+        ldir
+        ld hl, irq_sv
+        ld de, vregs
+        ld bc, 4
+        ldir
+        ld hl, irq_n
+        inc (hl)
+        ret
+
 ; A split whose handler wrote $2006: the address -> V9990 scroll (vregs), for
-; irq_one. Included in the main part, or beside vid.asm where that is there.
+; irq_rec.
 irq_pos:
         ld a, (irq_vset)
         or a
@@ -79,7 +145,7 @@ ip_v:
 if MMC3_CHR
         ld a, (mir_m)
         or a
-        jp nz, io_mv
+        jr nz, io_mv
         ld a, (reg_sy)          ; horizontal mirroring: the map line, 2 less as
         ld l, a                 ; the V9990 shows it that much further on
         ld h, 0

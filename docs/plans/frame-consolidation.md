@@ -501,3 +501,67 @@ Tema: crash rimasti e prova dei livelli.
   Caper (`$F060`), strada di Al Unser Jr., titolo di Snake Rattle'n Roll. Giochi
   con molto codice mai scoperto sono lenti nei livelli (NASCAR Challenge, Flight of
   the Intruder, Cobra Triangle): `misses-<n>.txt` elenca gli indirizzi.
+
+## Nono giro (2026-12-25): i giochi fermi nei livelli
+
+- **Attesa dell'IRQ di riga dentro l'NMI** (Gauntlet 2 `$FFEF`): il ciclo conta le
+  letture ed esce al cambio. `idle_loops` ora lo riconosce (`self.counted`) e
+  `idle_hnd` lascia finire l'NMI.
+- **Attesa fra l'NMI e l'ultimo IRQ** (Red October `$B385`, `$0584` = 0): gli IRQ
+  giravano subito dopo l'NMI e il programma non vedeva mai lo zero. Con `IRQ_WAIT`
+  girano dopo che ha guardato. Lo spazio viene da `irq_note`, spostato nel
+  segmento video.
+- **Puntatori dei `JMP (ptr)`** (`_pointer_values`), file di `JMP`, parole dopo la
+  `JSR` che sono indirizzi di compiti (`_keeps_inline_word`), trampolino in RAM di
+  Digger T. Rock (`_bank_thunks`).
+- **Modo PRG 1 dell'MMC3 e modo 2 dell'MMC1**: `$8000` è fisso, ma quel codice era
+  sempre interpretato. Il modo dell'MMC1 scritto in un ciclo non era riconosciuto
+  (Kid Niki `$FFD6`).
+- **Pagina dell'AxROM**: la mappa si rifaceva (0,11 s) a ogni cambio di pagina, anche
+  se il gioco tornava su quella già disegnata (Digger T. Rock, a ogni frame). Ora
+  conta solo la pagina con cui il programma finisce il frame (`ax_shown`).
+- **openMSX nascosto** (`tools/omsx/run.sh`): su macOS usa una copia dell'app senza
+  icona nel Dock, che non prende mai il primo piano.
+- **Codice raggiunto solo da tabelle di puntatori**: l'analisi dei banchi partiva
+  solo dai vettori, quindi i salti di quel codice restavano a banco ignoto. Ora
+  passa anche di lì, e dopo le chiamate che solo l'NMI fa tornare (Wizardry
+  `$FCB8`). Istruzioni tradotte: Hammerin' Harry da 5425 a 17852, Wizardry da 3110
+  a 18855, Greg Norman da 12021 a 20751.
+- **Byte in linea contati da una routine di aiuto** (Wizardry `$EB01`, `$E161`).
+- **Tabella dei salti in quattro segmenti**: due non bastavano più a Might and
+  Magic e a Tecmo Super Bowl.
+- **Esito dei tre giochi**: Hammerin' Harry 1,33-1,59 volte il tempo del NES e
+  Wizardry 1,16-1,34; Greg Norman non è fermo, crea il percorso in 3-5 volte il
+  tempo del NES.
+- **Punti di livello con la RAM della cartuccia spenta**: lo stato conteneva solo il
+  bus (11 punti su 152 con quella RAM). `level_check.py` ora la legge direttamente.
+- **Misura sul codice eseguito**: il numero di istruzioni tradotte inganna, perché
+  conta anche codice finto in banchi sbagliati. Ora si confronta il codice
+  tracciato con quello che Mesen esegue davvero (contatori di accesso). Byte
+  eseguiti e non tradotti, su 337 giochi: da 1.201.401 a 653.650.
+- **Regole nuove del tracer** nate da quella misura: banco riletto dalla sua copia in
+  RAM (`_bank_mirrors`), bit ignoto della porta seriale dell'MMC1, tabelle con una
+  colonna per il banco, tabelle in linea che un altro banco chiama a metà.
+- **Istruzione a cavallo di `$9FFF`** (Rampart, crash in un livello): gli operandi
+  erano letti dal banco sbagliato. Ora la esegue l'interprete, e il passaggio da
+  `$8000` ad `$A000` cerca il banco mappato in quel momento.
+- **Driver sonoro interrotto due volte** (Mega Man 3 prototipo, crash in un livello):
+  un IRQ in attesa alla fine dell'NMI azzerava `tail_h`, quindi l'NMI seguente
+  non aspettava il driver e il ritorno al programma andava perso. Ora lo azzera
+  solo l'NMI.
+- **NMI prima che il driver parta** (Mega Man 3 prototipo, altro crash in un
+  livello): un vblank arrivato durante l'handler partiva appena finito, quando il
+  codice a cui l'RTI salta non aveva ancora eseguito nulla. Il driver legge da `$7C`
+  il PC a cui tornare, e il nuovo NMI lo riscriveva. Quell'NMI ora si salta.
+- **Limite di RAM** (`--ram-kb`, 512 per default): con il codice in più 44 giochi
+  superavano i 512K del turboR (Super Mario Bros 3 da 496K a 816K). Il codice meno
+  sicuro resta all'interprete (`by_certainty`, `drop`). Anche 74 degli 81 giochi che
+  già superavano i 512K ora ci stanno, più lenti. `RAM_KB=1024` li fa andare a
+  velocità piena.
+- **Spazio del runtime**: l'MMC3 con CHR RAM aveva 2 byte liberi. Trenta `jp` sono
+  diventati `jr` e lo schermo di `crash` sta nel banco dell'interprete.
+- Resta: a 512K Destiny of an Emperor è circa 3 volte più lento del commit
+  precedente, che stava in 480K (Greg Norman 1,8, Phantom Fighter 1,4). `drop` toglie
+  codice che lì gira. A 1 MB i primi due punti di Destiny tornano a 1,1.
+- Resta: la copia di Greg Norman a `$8062`, che cambia banco a metà routine, è
+  interpretata (circa 1,3 s per percorso).

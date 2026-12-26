@@ -21,6 +21,9 @@ several ROMs at once:
 - **Runtime JIT** on the **Convert** row enables experimental native code
   caching for every selected ROM, including when discovery is off. **Learn jumps**
   uses the same setting. It defaults to on and stays fixed during conversion.
+- **1 MB RAM** builds for a turboR with 1 MB of memory mapper RAM. Big games then
+  run faster, but they don't start with 512K. It defaults to off. The
+  [changelog](../CHANGELOG.md) lists the games that gain most.
 - **Convert**: for each ticked ROM it runs the selected discovery mode, then
   `tools/nes2msxtr.py`, then copies `<name>.rom` to the output folder. It can
   clean the crash traces and openMSX dumps afterwards.

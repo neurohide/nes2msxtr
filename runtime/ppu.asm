@@ -183,7 +183,7 @@ io_r_2002_ahit:
         bit 6, a
         jr z, r2002_af
         pop af
-        jp io_r_2002_s0hit
+        jr io_r_2002_s0hit
 r2002_af:
         pop af
 
@@ -225,10 +225,10 @@ io_r_2002_s0hit:
         push af
         ld a, (split_on)
         or a
-        jp nz, r2002_done
+        jr nz, r2002_done
         ld a, (OAM)
         cp $EF
-        jp nc, r2002_done       ; sprite 0 hidden: no split
+        jr nc, r2002_done       ; sprite 0 hidden: no split
 if MMC3
         call pal_flush
 else
@@ -1289,6 +1289,12 @@ endif
 
 ; Rewrite the V9990 entries for cell (nt_k, nt_off), nt_off < $3C0.
 nt_cell:
+if AXROM
+        ld a, (ax_shown)        ; a write to the page that is not on screen
+        ld hl, nt_k
+        cp (hl)
+        ret nz
+endif
         ld hl, (nt_off)
         ld a, l
         and 31
@@ -1748,6 +1754,7 @@ if CHR_ROM_SWITCHED
 else
 if AXROM
         ld a, (ax_page)
+        ld (ax_shown), a
 else
         xor a
 endif
@@ -2340,7 +2347,7 @@ spu_f1: push hl
         dec l
         dec h
         jr nz, spu_f1
-        jp spu_rd
+        jr spu_rd
 endif
 spu_low8:
         ld a, (sp_tall)         ; an 8x16 pattern may have used the slot

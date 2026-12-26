@@ -127,7 +127,10 @@ local function dump(name, pc, s, p)
   t[#t + 1] = "nt=" .. hex(0, 0x800, M.nesNametableRam)
   t[#t + 1] = "oam=" .. hex(0, 0x100, M.nesSpriteRam)
   if emu.getMemorySize(M.nesChrRam) > 0 then t[#t + 1] = "chr=" .. hex(0, 0x2000, M.nesPpuDebug) end
-  if emu.getMemorySize(M.nesWorkRam) + emu.getMemorySize(M.nesSaveRam) > 0 then
+  local work, save = emu.getMemorySize(M.nesWorkRam), emu.getMemorySize(M.nesSaveRam)
+  if work + save == 0x2000 then     -- the game may have it off (Wizardry - The Knight of Diamonds)
+    t[#t + 1] = "wram=" .. hex(0, 0x2000, work > 0 and M.nesWorkRam or M.nesSaveRam)
+  elseif work + save > 0 then
     t[#t + 1] = "wram=" .. hex(0x6000, 0x2000, M.nesDebug)
   end
   local f = io.open(OUT .. "/" .. name, "w")

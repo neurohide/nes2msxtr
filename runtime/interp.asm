@@ -1330,6 +1330,23 @@ x_mask_write:
         call mem_wr_v
         jp il
 
+crash_b:                        ; the rest of crash
+        ld a, 14
+        out (V_REGS), a
+        xor a
+        out (V_REGD), a
+        ld a, 31
+        out (V_PAL), a
+        xor a
+        out (V_PAL), a
+        out (V_PAL), a
+        ld a, $82
+        ld c, 8
+        call vreg
+crash_l:
+        halt
+        jr crash_l
+
 ; Jam opcode. bad_addr = the opcode's address.
 x_bad:  push iy
         pop hl

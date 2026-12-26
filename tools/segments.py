@@ -48,6 +48,8 @@ def plan_segments(c, P, bank_of, banks, interp, pad_kb):
     # (Translator.mapper_dynamic): dyn_find picks the code for the active mode
     win = lambda t: nestrace.mode_window(P, t & 0xFFFF)
     for a, (n, m, mode, arg) in P.code.items():
+        dyn |= {t for t in [P.inline_cont.get(a, nestrace.nxt(a, n))] + ([nestrace.branch_target(a, arg)] if mode == "rel" else [])
+                if nestrace.crosses(a, t)}      # into the other 8K slot: whatever bank is there
         if win(a): continue
         if m in ("JMP", "JSR") and mode == "abs" and win(arg): dyn.add(P.mem.at(a, arg))
         if win(nestrace.nxt(a, n)): dyn.add(P.inline_cont.get(a, nestrace.nxt(a, n)))
@@ -69,11 +71,12 @@ def plan_segments(c, P, bank_of, banks, interp, pad_kb):
     dyn.sort(key=key)
     dyn_size = 2 * 257 + 5 * len(dyn)
     d_dyn, dyn_org = (d_misc, 0xA000) if dyn_size <= 0x2000 else (add("dyn"), 0x8000)
-    # too big for one segment: entries with low byte >= $80 go in a second one
-    dyn_parts = [dyn] if dyn_size <= 0x4000 else [[a for a in dyn if a & 0x80 == 0], [a for a in dyn if a & 0x80]]
-    if len(dyn_parts) > 1: add("dyn2")
-    if max(2 * 257 + 5 * len(p) for p in dyn_parts) > 0x4000:
-        sys.exit(f"{len(dyn)} computed-jump targets: lookup table too large")
+    # too big for one segment: two or four, by the top bits of the low byte
+    for bits in range(3):
+        dyn_parts = [[a for a in dyn if (a & 0xFF) >> (8 - bits) == i] for i in range(1 << bits)]
+        if max(2 * 257 + 5 * len(p) for p in dyn_parts) <= 0x4000: break
+    else: sys.exit(f"{len(dyn)} computed-jump targets: lookup table too large")
+    for i in range(1, len(dyn_parts)): add(f"dyn{i + 1}")
     nsegs = len(segs)               # copied into mapper RAM at boot
     # Switched CHR ROM stays in the cartridge (ROM bank = segment - SEG_BASE + 1).
     chr_bank0 = 1 + nsegs

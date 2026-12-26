@@ -1310,8 +1310,12 @@ To play:
 - An MSX turboR (FS-A1ST or FS-A1GT) with a **GFX9000** (V9990 at I/O port
   `$60`).
 - Enough RAM in one memory mapper for the game. `report.txt` gives the amount.
-  The A1GT's internal 512K is enough for all three samples. Bigger games run
-  from a RAM expansion cartridge, which the runtime finds at boot.
+  The converter fits a game into the A1GT's internal 512K whenever it can. A few
+  games need more and run from a RAM expansion cartridge, which the runtime
+  finds at boot.
+- With 1 MB of mapper RAM, convert big games with `--ram-kb 1024` (**1 MB RAM** in
+  the app, `RAM_KB=1024` for `make`): they run faster. The
+  [changelog](CHANGELOG.md) lists the games this is recommended for.
 - Or [openMSX](https://openmsx.org/) with the FS-A1GT system ROMs. `make run`
   starts it with a GFX9000, and with a RAM expansion when the game needs one.
 

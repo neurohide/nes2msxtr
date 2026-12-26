@@ -33,7 +33,7 @@ make discover ROM=doubledragonii DISCOVER_PLAY=2 DISCOVER_POKES="432=09;432=09,4
                                # when the sprites stand still, and walks up and
                                # down too; here Double Dragon II with infinite
                                # lives ($0432) on each difficulty ($0422)
-make test                      # end-to-end check with the bundled test ROMs
+make test                      # end-to-end check with the bundled test ROMs (openMSX runs hidden)
 python3 tools/level_check.py path/to/game.nes build/game out_dir
                                # play points deep in the game (see Level test)
 ```
@@ -184,6 +184,20 @@ stop because mapper-aware execution requires the interpreter.
 - Each table is walked entry by entry while the target still looks like code.
   The walk stops at an invalid opcode, `BRK`, an address outside ROM, or bytes
   already traced as code.
+- The pointer of a `JMP (ptr)` is also followed back from every store into it
+  (`_pointer_values`): registers loaded by the callers, a copy from another
+  pointer, tables indexed from `$80`, and tables with a column for the target's
+  bank (Hunt for Red October `$E06D`).
+- Where a table's bank is unknown, a run of ascending addresses is taken as one
+  bank's list, if only one bank has code at all of them (Hammerin' Harry
+  `$C030`). A table may also start at the value its index is compared with.
+- A row of eight or more `JMP`s counts as reached when traced code enters one of
+  them. Other banks usually enter the rest.
+- Some routines keep the word after their `JSR` as the address of a task or
+  handler to run later (Gauntlet 2 and ten more games share that library). The
+  tracer follows those words too. Three bytes after a `JSR` may be a bank and an
+  address, in either order, and a dispatcher may have the length of its table
+  before it (Wizardry - The Knight of Diamonds `$F8DF`, `$EC15`).
 - At run time `PHA`/`PHA`/`RTS` and `JMP (ptr)` look the address up in that
   list. An address that was never found stops the machine with a red backdrop,
   and the NES address is left in `bad_addr`.
@@ -198,6 +212,22 @@ stop because mapper-aware execution requires the interpreter.
   banks that may be mapped, and the few RAM bytes that bank-switching code
   loads. A store to ROM selects a bank. A switch routine like
   `LDA tbl,Y / STA tbl,Y` is analysed once for each caller's `LDY #n`.
+- Code that only a pointer table reaches is analysed after that, from an unknown
+  state, and so is what follows a call that never returns by itself: some wait
+  routines loop until the NMI handler restores the stack and returns for them.
+  This adds banks and never takes back what the vectors showed.
+- A bank known on one path to a call and unknown on another still gives a
+  target. A target in one of several banks is dropped if other code runs into it.
+- Some games keep the number of the mapped bank in RAM and restore it from there
+  (`_bank_mirrors`: Rollerball `$037B`). A read of such an address gives the bank
+  the tracer knows is mapped. A value unknown to the tracer still counts as a bit
+  of the MMC1's serial port, so the later bits stay in line.
+- An inline table after a `JSR` may have a column with the bank of each case (Ski
+  or Die `$E582`), and so may the rows of a pointer table (Knight Rider).
+- MMC3 code that runs or branches from the `$8000` slot into the `$A000` one goes
+  through the lookup of the bank mapped there. An instruction with its operand
+  across that border is left to the interpreter (Rampart `$9FFF`: bank 14 goes on
+  in bank 13).
 - At run time, a store to ROM goes to `mapper_w`, which maps the PRG
   segment. A fixed-bank call into the switchable half looks up the address
   and the bank mapped now (`dyn_call`). Banked code reads its own bank's
@@ -225,7 +255,9 @@ stop because mapper-aware execution requires the interpreter.
 
 **MMC3:**
 - PRG mode 0 maps R6 at `$8000` and R7 at `$A000`; mode 1 maps R6
-  at `$C000`, R7 at `$A000`, and fixes the outer 8K banks.
+  at `$C000`, R7 at `$A000`, and fixes the outer 8K banks. In mode 1 the code
+  at `$8000` is traced and looked up in the last bank but one. The MMC1's mode 2
+  works the same way, with bank 0 at `$8000`.
   Banked code is traced per 8K bank, and the bank analysis keeps a tuple of
   the banks in both slots, so code at `$8000` calling into `$A000` (and
   fixed code calling either) gets the right bank. Where the other slot isn't
@@ -363,7 +395,13 @@ others are dropped.
 An NMI handler can wait too, for another NMI or for a flag that an MMC3
 scanline IRQ sets (Bucky O'Hare). Both run only after the handler, so a
 handler that waits becomes the main program. Its `RTI` resumes the program it
-interrupted.
+interrupted. A loop that counts its reads and leaves at a change is such a wait
+as well (Gauntlet 2 `$FFEF`).
+
+A main program may wait for a value that holds only from the NMI to the frame's
+last scanline IRQ (Hunt for Red October `$B385`). Where both handlers write the
+polled byte (`IRQ_WAIT`), the IRQs run after the program has looked at it twice
+or has left the loop, or at the next NMI at the latest.
 
 **Sound:**
 - Pulse 1 → PSG A, pulse 2 → PSG B, triangle → PSG C. Noise is mixed into C.
@@ -403,7 +441,10 @@ A fault that needs what happened before the point is not found. A few stops come
 from the transplant itself (Mega Man 3 prototype: the runtime had not yet seen
 the game return to its main loop), so confirm a stop in normal play. Files whose
 header names a board other than Mesen's (Alien Syndrome) are not tested, and
-points of a game that Mesen itself cannot run (Fire Hawk) mean nothing.
+points of a game that Mesen itself cannot run (Fire Hawk) mean nothing. A
+freeze reported after 20 s can also be a long computation: Greg Norman's Golf
+Power reads no joypad while it creates a course, which takes 3 to 5 times as long
+as on the NES.
 
 ## Status
 
@@ -496,6 +537,11 @@ These are reported in `report.txt` where detectable:
   merged.
 - RAM: about 160K for a small game. Each extra 32K code bank needs 32K more. A1ST
   (256K) fits about 4 code banks, A1GT (512K) about 12. More runs from a RAM
-  expansion (up to 4080K, in one memory mapper).
+  expansion (up to 4080K, in one memory mapper). The converter aims at 512K, or
+  at `--ram-kb`. When the code doesn't fit, `by_certainty` puts it in order: what
+  the vectors reach through known banks first, routine by routine, then what
+  hangs on a guessed bank or pointer table. The end of that list is left to the
+  interpreter, and `report.txt` says how many instructions that is. A game with
+  room for fewer than two code banks gets the next larger size.
 - R800 speed hasn't been profiled on real hardware yet. If a game's NMI runs past a
   frame, that frame is skipped.

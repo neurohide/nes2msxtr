@@ -160,21 +160,31 @@ class Translator:
         """Heads of the main loop's waits for the NMI: a backward branch over
         at most 4 instructions that only read RAM, like LDA frame / CMP #2 /
         BCC back. Translated code calls idle_poll there
-        and idle_end where the loop falls through (see io_w_4014).
-        -> (heads, exits)"""
+        and idle_end where the loop falls through (see io_w_4014). In an MMC3
+        game a routine of the NMI handler may count the reads and leave at a
+        change: it waits for the line IRQ (Gauntlet 2 $FFEF: CMP $8A / BNE out
+        / DEY / BNE; self.counted). -> (heads, exits)"""
         code, heads, exits = self.P.code, set(), set()
+        self.counted = set()
         for a, (n, m, mode, arg) in code.items():
             if mode != "rel" or a in self.P.nmi_body and not self.faithful: continue
             t = nestrace.branch_target(a, arg)
             if t is None or t > a or t not in code: continue
             b, k, ok = t, 0, True
+            counted = self.faithful and self.P.mem.mmc3 and code[t][1] in self.POLL_OPS and code[t][2] == "zp"
             while b != a and ok:
                 bn, bm, bmode, barg = code.get(b, (0, None, None, None))
-                ok = bm in self.POLL_OPS and (bmode in ("imm", "zp") or (bmode == "abs" and barg < 0x800))
+                ok = bm in self.POLL_OPS and (bmode in ("imm", "zp") or (bmode == "abs" and barg < 0x800)) \
+                    or counted and (bm in ("DEX", "DEY") and code[t][1] != "CP" + bm[2] or bm in ("BNE", "BEQ") and (nestrace.branch_target(b, barg) or 0) > a)
                 k += 1; b = nestrace.nxt(b, bn)
                 ok = ok and k <= 4 and b in code
+            inner = [x for x in range(t, a) if x in code]
+            leaves = {nestrace.branch_target(x, code[x][3]) for x in inner if code[x][2] == "rel"}
+            if any(code[x][1] in ("DEX", "DEY") for x in inner) and not leaves: ok = False    # a delay
             if ok and t != a:
                 heads.add(t)
+                if leaves:
+                    self.counted.add(t); exits |= leaves & code.keys()
                 if a not in self.P.nofall: exits.add(nestrace.nxt(a, n))
         return heads, exits - heads
 
@@ -775,7 +785,7 @@ class Translator:
                     self.zs = True
                 elif zs:
                     self.zs = True
-                edge = self.rts_edge(a, t)
+                edge = [f"ld hl,{t & 0xFFFF}", "jp dyn_jump"] if nestrace.crosses(a, t) else self.rts_edge(a, t)
                 if edge:
                     inv = {"z": "nz", "nz": "z", "c": "nc", "nc": "c", "m": "p", "p": "m"}[cc]
                     L += [f"jp {inv},$+{3 + sum(zsize(x) for x in edge)}"] + edge
@@ -891,7 +901,7 @@ class Translator:
                 continue
             if a in self.entries or a != prev_end: self.zs = False
             lines, ft = self.insn(a)
-            if a in self.polls: lines = [f"ld hl,{a & 0xFFFF}", "call idle_hnd" if a in self.P.nmi_body else "call idle_poll"] + lines
+            if a in self.polls: lines = [f"ld hl,{a & 0xFFFF}", "call idle_hnd" if a in self.P.nmi_body or a in self.counted else "call idle_poll"] + lines
             elif a in self.vbl_polls: lines = [f"ld hl,{a & 0xFFFF}", "call idle_vbl"] + lines
             elif a in self.irq_waits: lines = ["call cli_irq"] + lines
             elif a in self.poll_exits: lines = ["call idle_end"] + lines
@@ -904,7 +914,8 @@ class Translator:
                 # Re-enter through the active-bank lookup at the next PC.
                 lines += [f"ld hl,{pc & 0xFFFF}", "jp dyn_jump"]
                 ft = False
-            elif ft and self.mapper_dynamic(self.P.inline_cont.get(a, nestrace.nxt(a, nd)) & 0xFFFF):
+            elif ft and (self.mapper_dynamic(self.P.inline_cont.get(a, nestrace.nxt(a, nd)) & 0xFFFF)
+                         or nestrace.crosses(a, self.P.inline_cont.get(a, nestrace.nxt(a, nd)))):
                 pc = self.P.inline_cont.get(a, nestrace.nxt(a, nd))
                 lines += [f"ld hl,{pc & 0xFFFF}", "jp dyn_jump"]
                 ft = False

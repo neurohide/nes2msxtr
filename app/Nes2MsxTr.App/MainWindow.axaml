@@ -211,12 +211,14 @@
           <TextBox Name="PokesBox" Width="210" Watermark="32=09,30=00;32=09,30=01"
                    ToolTip.Tip="Optional DISCOVER_POKES: semicolon-separated runs, hex address=value pairs."/>
         </WrapPanel>
-        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
           <ProgressBar Name="Progress" VerticalAlignment="Center" Minimum="0" Maximum="1"/>
           <CheckBox Grid.Column="1" Name="JitChk" Content="Runtime JIT" IsChecked="True"
                     ToolTip.Tip="Compile short blocks during play. Works with discovery off and during Learn jumps."/>
-          <Button Grid.Column="2" Name="CancelBtn" Content="Cancel" IsEnabled="False"/>
-          <Button Grid.Column="3" Name="RunBtn" Content="Convert" Classes="accent"/>
+          <CheckBox Grid.Column="2" Name="Ram1MbChk" Content="1 MB RAM"
+                    ToolTip.Tip="For a turboR with 1 MB of memory mapper RAM: big games run faster, but don't start with 512K."/>
+          <Button Grid.Column="3" Name="CancelBtn" Content="Cancel" IsEnabled="False"/>
+          <Button Grid.Column="4" Name="RunBtn" Content="Convert" Classes="accent"/>
         </Grid>
       </StackPanel>
     </Grid>

@@ -39,7 +39,9 @@ targets of computed jumps that were only seen at run time):
   blocked_entries  untraced extra entries blocked by an instruction in their operand
   warnings  list of strings
 """
+import copy
 import zlib
+from collections import deque
 
 
 MODES = {"imp": 1, "acc": 1, "imm": 2, "zp": 2, "zpx": 2, "zpy": 2, "izx": 2, "izy": 2,
@@ -161,6 +163,12 @@ def nxt(a, n):
     if t >> 16 and (t & 0xFFFF) // _SLOT != (a & 0xFFFF) // _SLOT:
         t += 0x10000
     return t
+
+
+def crosses(a, t):
+    """Whether t, reached from a, is in the other switchable 8K slot (MMC3): its
+    bank is nxt's guess (Rampart runs bank 14 into bank 13 at $9FFF)."""
+    return bool(t >> 16) and t >> 16 != a >> 16 and _SLOT == 0x2000
 
 
 def branch_target(a, arg):
@@ -354,20 +362,23 @@ def _rts_dispatcher(code, mem, t):
                       ("STA", "zp", ptr + 1), read, "PHA", "DEY", read, "PHA", "RTS"]
 
 
-def _pushed_skip(code, mem, t):
+def _pushed_skip(code, mem, t, into=False):
     """n when routine t pulls its return PC and pushes PC + n, in any
     instruction order (Rod Land $DEE2, Guardian Legend $D5CC, Gun Nac
     $E649), or jumps to PC + n + 1 through zero page (Baseball Simulator
     $E7E0), else None. Follows one straight path; ("L", n) and ("H", n) are
     the bytes of PC + n, ("C", n) the carry of that addition, ("K", n) the
-    constant n."""
+    constant n. into: through a routine it calls, too (Wizardry - The Knight
+    of Diamonds $EB01: JSR $EBB1 adds the 2 between the PLAs and the PHAs)."""
+    first, back = t, None
     stack, zp, reg, carry = [("H", 0), ("L", 0)], {}, {}, None
     for _ in range(80):
         if t not in code: return None
         n, m, mode, arg = code[t]
         a, after = reg.get("A"), nxt(t, n)
         if m in ("PLA", "PLP"):
-            if not stack: return None
+            # a helper's first pull is its own return address (Rod Land $DEE2)
+            if not stack or back and len(stack) <= back[1]: return None if into else _pushed_skip(code, mem, first, True)
             v = stack.pop()
             if m == "PLA": reg["A"] = v
         elif m in ("PHA", "PHP"): stack.append(a if m == "PHA" else None)
@@ -399,18 +410,20 @@ def _pushed_skip(code, mem, t):
         elif m == "JMP" and mode == "ind" and not stack:
             lo = zp.get(arg)
             return lo[1] - 1 if lo and lo[0] == "L" and lo[1] > 1 and zp.get(arg + 1) == ("H", lo[1]) else None
+        elif m == "JSR" and into and back is None and mem.at(t, arg) in code: back, after = (after, len(stack)), mem.at(t, arg)
         elif m == "JSR": reg, carry = {}, None
-        elif m in ENDS_FLOW: return None
+        elif m == "RTS" and back and back[1] == len(stack): after, back = back[0], None
+        elif m in ENDS_FLOW: break
         elif m in ("INC", "DEC"): zp.pop(arg, None)
         elif m in ("INX", "DEX", "INY", "DEY"):
             v = reg.get(m[2])
             reg[m[2]] = ("K", v[1] + (1 if m[0] == "I" else -1)) if v and v[0] == "K" else None
         elif m in ("SEC", "CMP", "CPX", "CPY"): carry = None
         elif m in ("SBC", "AND", "ORA", "EOR", "ASL", "LSR", "ROL", "ROR"): reg["A"] = carry = None
-        if len(stack) > 1 and stack[1] and stack[1][0] == "L" and stack[1][1] and stack[0] == ("H", stack[1][1]):
+        if not back and len(stack) > 1 and stack[1] and stack[1][0] == "L" and stack[1][1] and stack[0] == ("H", stack[1][1]):
             return stack[1][1]
         t = after
-    return None
+    return None if into else _pushed_skip(code, mem, first, True)
 
 
 def _mmc3_inline_jump(code, mem, t):
@@ -471,6 +484,34 @@ def _str_args(code, t):
     if k is None or any(isinstance(x, tuple) and x[0] in ("STA", "INC", "DEC") and x[2] in (p, p + 1)
                         for x in seq[j + len(adv):k]): return None
     return "str2"
+
+
+def _task_lib_args(mem, t):
+    """The palette ("neg") and text ("str2") routines of the task library that
+    eleven games share (Gauntlet 2 $FA76, $FB36): PLA / STA p / PLA / STA p+1 /
+    LDY #1 / LDA (p),Y ..., out through PC = p + Y. -> kind or None"""
+    b = bytes(mem.rd(t + i) if mem.inrom(t + i) else 0 for i in range(96))
+    p = b[2]
+    if b[:10] != bytes([0x68, 0x85, p, 0x68, 0x85, p + 1 & 255, 0xA0, 1, 0xB1, p]): return None
+    end = b.find(bytes([0x98, 0x18, 0x65, p, 0xA8, 0xA5, p + 1 & 255, 0x69, 0, 0x48, 0x98, 0x48, 0x60]))
+    if end < 0: return None
+    # LDY #2, then bytes up to one with bit 7 set
+    if bytes([0xA0, 2, 0xB1, p, 0x30]) in b[10:end] and b[end - 3:end - 1] == b"\xc8\xd0": return "neg"
+    # LDY #3 / JSR to a loop that ends at a zero
+    if b[end - 5:end - 2] != b"\xa0\x03\x20": return None
+    v = mem.at(t, b[end - 2] | b[end - 1] << 8)
+    return "str2" if v is not None and bytes(mem.rd(v + i) for i in range(3)) == bytes([0xB1, p, 0xF0]) else None
+
+
+def _counted_words(mem, t):
+    """A dispatcher whose JSR is followed by the length of its table, the table,
+    and the code its cases return to (Wizardry - The Knight of Diamonds $EC15).
+    -> "words" or None"""
+    if not mem.inrom(t) or not mem.inrom(t + 31): return None
+    b = [mem.rd(t + i) for i in range(32)]
+    d, y, p, q = b[4], b[6], b[9], b[9] + 1
+    return "words" if b == [0x0A, 0x69, 2, 0x85, d, 0x84, y, 0x68, 0x85, p, 0x68, 0x85, q, 0xA0, 1, 0xB1, p, 0x38, 0x65, p,
+                            0xA8, 0xA5, q, 0x69, 0, 0x48, 0x98, 0x48, 0xA4, d, 0xB1, p] else None
 
 
 def _ppu_args(code, t):
@@ -570,6 +611,9 @@ def _ppu_args(code, t):
 def _ppu_end(mem, site, kind="records"):
     # Y starts at 1 relative to the stacked PC (site+2). Do not
     # speculate across a switchable slot or an 8-bit index wrap.
+    if kind == "words":
+        a = site + 4 + mem.rd(site + 3)
+        return a if mem.slot(site & 0xFFFF) == mem.slot(a & 0xFFFF) else None
     header = 2
     for y in range(1, 256):
         a = site + 2 + y
@@ -602,13 +646,14 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
         m, mode = OPS[o]
         n = MODES[mode]
         if (a & 0xFFFF) + n - 1 > 0xFFFF or not inrom(canon(a + n - 1)): return None
+        if crosses(a, nxt(a, n - 1)): return None       # operand in an unknown bank
         arg = rd(canon(a + 1)) if n == 2 else rw(canon(a + 1)) if n == 3 else None
         return n, m, mode, arg
 
-    def call_candidate(start):
+    def call_candidate(start, limit=48):
         """A conservative linear check for code at an unknown banked call."""
         a, seen, previous = start, set(), None
-        for _ in range(48):
+        for _ in range(limit):
             if a in seen or not inrom(a): return False
             seen.add(a)
             d = decode(a)
@@ -629,8 +674,9 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
 
     P = Program()
     P.mem = mem
-    P.xbank, P.dbank, P.start = {}, {}, {}
+    P.xbank, P.xseen, P.dbank, P.start = {}, {}, {}, {}
     P.mmctrl, P.m1ctrl = set(), set()
+    P.cases = set()         # bytes of the inline jump tables: no guess starts there
     P.m1flat = False        # MMC1, 32K of PRG, all of it mapped at $8000
     P.ramcode = {}      # NES RAM address -> the ROM code copied there
     pair_hints = {}
@@ -853,6 +899,7 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
         work = list(entries)
         entries = set(entries)
         spec, spec_starts = [], set()    # unknown-bank candidates are checked after known paths
+        maybe = set()    # starts in one of several banks: what runs into one shows it is none
 
         def inside_routine(t):
             # A guessed JSR into the middle of a push/pop sequence would
@@ -919,8 +966,13 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
             return following is not None and following[1] in ("RTI", "RTS")
         while work or spec:
             if not work:
-                candidates, call = spec.pop()
+                candidates, call, known = spec.pop()
                 valid = [t for t in candidates if not operand(t)]
+                if known:
+                    maybe.update(t for t in valid if t not in labels)
+                    labels.update(valid); work += valid
+                    if call: calls.update(valid)
+                    continue
                 if mem.mmc3:
                     strong = [t for t in valid if not weak_entry(t, call)]
                     valid = strong or valid
@@ -959,6 +1011,10 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
                 # past them.
                 inner = [canon(a + i) for i in range(1, n) if canon(a + i) in code]
                 if inner and m not in SKIPS:
+                    if a not in maybe:
+                        for x in maybe.intersection(inner):
+                            del code[x]
+                            inner.remove(x); labels.discard(x); calls.discard(x)
                     conflict = next((x for x in inner if code[x][1] not in SKIPS and x not in soft), None)
                     if conflict is not None and not joined_skip(a, d, inner):
                         if a != start: fallthrough.add(a)
@@ -1007,10 +1063,19 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
                 elif m in ("JMP", "JSR") and mode == "abs":
                     guess = mem.ux and mem.at(a, arg) is None and P.xbank.get(a) is None
                     candidates = targets(a, arg)
-                    if guess and candidates: spec.append((candidates, m == "JSR"))
-                    sure = [mem.banked(arg, b) for b in sorted(P.start.get(a, ()))] if guess else []
+                    if mem.at(a, arg) is None: candidates = [t for t in candidates if t not in P.cases]
+                    # one of several banks: after the known paths, too (Greg Norman's
+                    # Golf Power $DC22: in one of them $A8E0 is in a JSR's operand)
+                    several = not guess and len(candidates) > 1
+                    if (guess or several) and candidates: spec.append((candidates, m == "JSR", several))
+                    elif mem.ux and not mem.mmc3 and candidates and mem.at(a, arg) is None:
+                        # banks often start with the same routines (Godzilla $8004): the
+                        # others may be called from code that isn't found
+                        spec.append(([t for t in (mem.banked(arg, b) for b in range(mem.nbanks - 1))
+                                      if t not in candidates and t not in P.cases and call_candidate(t)], m == "JSR", False))
+                    sure = [mem.banked(arg, b) for b in sorted({*P.start.get(a, ()), *P.xseen.get(a, ())})] if guess else []
                     for t in sure + [t for t in candidates if t not in sure]:
-                        if guess and t not in entries and t not in sure: continue
+                        if (guess and t not in entries and t not in sure) or several: continue
                         labels.add(t)
                         work.append(t)
                         if m == "JSR": calls.add(t)
@@ -1067,7 +1132,7 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
                 if mode == "rel" and nxt(a, n) in tbl and rd(nxt(a, n)) != 0x60 and not (
                         last in ("DEX", "DEY", "DEC") and rd(nxt(a, n)) not in UNOFFICIAL and decode(nxt(a, n))):
                     nofall.add(a); break
-                if m in TBL_READS and mode in ("abs", "abx", "aby"):
+                if m in TBL_READS and mode in ("abx", "aby"):
                     t = mem.at(a, arg)
                     if t is not None and inrom(t): tbl.add(t)
                 prev, last = prev + ((m, a),) if mode == "rel" else (), m
@@ -1218,8 +1283,10 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
             if size: return size
         # JSR to a helper that pulls its own return, then moves the one
         # under it: the bytes follow the JSR to t (Gauntlet 2 $FD94: JSR $FE40)
-        if code.get(t, (0, ""))[1] == "JSR":
-            h = mem.at(t, code[t][3])
+        j = t
+        while code.get(j, (0, ""))[1:3] in (("STA", "zp"), ("STX", "zp"), ("STY", "zp")): j = nxt(j, 2)
+        if code.get(j, (0, ""))[1] == "JSR":
+            h = mem.at(j, code[j][3])
             s = _ops(code, h, 4)
             if len(s) == 4 and s[0] == s[2] == "PLA" and s[1][:2] == ("STA", "zp") \
                     and s[3] == ("STA", "zp", s[1][2] + 1):
@@ -1337,7 +1404,7 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
         word_readers.update(t for t in engines if reads_inline_word(code, t))
         engines -= word_readers
         inline = P.inline | streams.keys() | word_readers | {
-            t for t in calls if t not in engines and is_inline(code, t)}
+            t for t in calls if t not in engines and is_inline(code, t) and not _pushed_skip(code, mem, t)}
         pairs, helpers = _mmc3_pair_setters(code, mem) if mem.mmc3 else ({}, {})
         if helpers:
             for t in inline:
@@ -1347,8 +1414,8 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
         records = dict(P.inline_records)
         for t in calls:
             if t not in engines and t not in inline and t not in inline_fixed:
-                n = _ppu_args(code, t) or _str_args(code, t)
-                if n in ("records", "neg", "str2"):
+                n = _ppu_args(code, t) or _str_args(code, t) or _task_lib_args(mem, t) or _counted_words(mem, t)
+                if n in ("records", "neg", "str2", "words"):
                     records[t] = n
                     continue
                 n = n or inline_skip(code, t) or _pushed_skip(code, mem, t)
@@ -1359,7 +1426,13 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
         for t in {d[3] for a, d in code.items() if d[1] == "JSR" and d[3] >= 0x8000 and mem.at(a, d[3]) is None}:
             sizes = {inline_skip(code, v) for v in (mem.banked(t, b) for b in range(mem.nbanks)) if v in code}
             if len(sizes) == 1 and None not in sizes: inline_fixed[t] = sizes.pop()
-        tables = {}
+        # starts reached from their own view, not only by calls from another slot
+        near = {*entries, *extra, *pushed}
+        for a, (n, m, mode, arg) in code.items():
+            if mode == "rel": near.add(branch_target(a, arg))
+            elif m in ("JMP", "JSR") and mode == "abs": near.add(mem.at(a, arg))
+            if m not in ENDS_FLOW: near.add(nxt(a, n))
+        tables, cases = {}, set()
         for c in sorted(a for a, d in code.items() if d[1] == "JSR" and mem.at(a, d[3]) in engines):
             t, tg = nxt(c, 3), []
             if _rts_dispatcher(code, mem, mem.at(c, code[c][3])):
@@ -1394,9 +1467,19 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
                     best = max(scores, default=0)
                     if best * 2 > len(cases) and scores.count(best) == 1:
                         bank = scores.index(best)
+            # the banks mapped at the call (Godzilla 2 $FE11: LDA #6 / JSR SetPRG)
+            mapped = sorted(b for b, in P.dbank.get(c) or () if b is not None) if mem.ux and not mem.mmc3 else []
+            # or a table with the bank of each case (Ski or Die $E562: LDA $E582,Y /
+            # JSR SetPRG / TYA / JSR W)
+            column = next((mem.at(b, code[b][3]) for b in range(c - 4, c - 10, -1) if b in code and code[b][1] == "LDA"
+                           and code[b][2] in ("abx", "aby") and code.get(b + 3, (0, ""))[1] == "JSR"), None)
             while (t & 0xFFFF) <= 0xFFF9 and inrom(t):
-                if tg and (t in code or t == stop): break
+                if tg and (t in code and t in near or t == stop): break
                 w = mem.at(c, rw(t))
+                # a call for another bank lands in the table (Metroid $8058), or the
+                # table ends: not yet when its first case is further on
+                if t in code and tg and not any(t < x < t + 256 for x in tg) \
+                        and not (w is not None and inrom(w) and (w in code or call_candidate(w, 250))): break
                 if w is None and bank is not None:
                     w = mem.banked(rw(t), bank)
                 if w is None and mem.ux and not mem.mmc3 and mem.slot(rw(t)) is not None:
@@ -1415,13 +1498,17 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
                     # mixed table: Castlevania's object cases at $E95C)
                     cand = cand or [v for v in (mem.banked(rw(t), b) for b in range(mem.nbanks - 1))
                                     if call_candidate(v)]
+                    own = rd(column + (t - c - 3) // 2) if column is not None and inrom(column + 256) else mem.nbanks
+                    if own < mem.nbanks and call_candidate(v := mem.banked(rw(t), own), 250): cand.append(v)
+                    elif len(mapped) == 1: cand.append(mem.banked(rw(t), mapped[0]))
                     if not cand: break
-                    tg += [v for v in cand if v not in tg]; t = canon(t + 2)
+                    tg += [v for v in dict.fromkeys(cand) if v not in tg]; t = canon(t + 2)
                     continue
                 if w is None or not inrom(w) or c + 3 <= w < t + 2: break
                 if tg and any(t <= x < t + 2 for x in tg): break
                 tg.append(w); t = canon(t + 2)
             tables[c] = tg
+            cases.update(range(c + 3, t))
         dispatch = _find_dispatch(code, engines, tables, decode, mem, P.dbank)
         paired = set()
         if mem.mmc3:
@@ -1484,7 +1571,7 @@ def trace(prg, kind="nrom", extra=(), *, inferred=(), has_wram=False):
             break
         history.append(state)
         pair_hints = hints
-        P.engines, P.tables, P.dispatch, P.xbank, P.dbank, P.start = engines, tables, dispatch, xbank, dbank, start
+        P.engines, P.tables, P.dispatch, P.xbank, P.dbank, P.start, P.cases = engines, tables, dispatch, xbank, dbank, start, cases
         P.pushed |= pushed
         P.ramcode, P.inline, P.inline_fixed = ramcode, inline, inline_fixed
         P.inline_records = records
@@ -1662,10 +1749,25 @@ def _ram_vector_targets(code, mem, vec):
     return out
 
 
-def _ram_copies(code, mem):
-    """RAM address -> ROM address, for code a game copies into RAM and
-    calls there right away (like a timing loop): a LDA rom,X / STA ram,X
-    (or ,Y) copy loop shortly before a JSR / JMP into what it copied."""
+def _m1_loop_modes(code, mem):
+    """MMC1 control writes in a loop (LDX #4 / LDA #v / loop: STA $9FFF / LSR A
+    / DEX / BPL loop), which the bank analysis doesn't count: those that
+    select a PRG mode other than 3 (Kid Niki $FFD6)."""
+    out = set()
+    for a, (n, m, mode, arg) in code.items():
+        if m != "STA" or mode != "abs" or not 0x8000 <= arg < 0xA000: continue
+        b, ops = a + n, []
+        for _ in range(3):
+            d = code.get(b, (0, None, None, None)); ops.append(d); b += d[0]
+        if ops[0][1:3] != ("LSR", "acc") or ops[1][1] not in ("DEX", "DEY") or ops[2][1] not in ("BPL", "BNE") \
+                or branch_target(b - ops[2][0], ops[2][3]) != a: continue
+        v = next((d[3] for k in (2, 4) if (d := code.get(a - k)) and d[1:3] == ("LDA", "imm")), None)
+        if v is not None and v & 0x0C != 0x0C and not (mem.nbanks == 2 and not v & 8): out.add(a)
+    return out
+
+
+def _copy_loops(code, mem):
+    """[(site, RAM address, ROM address)] of LDA rom,X / STA ram,X (or ,Y)."""
     copies = []
     for a, (n, m, mode, arg) in code.items():
         if m != "LDA" or mode not in ("abx", "aby"): continue
@@ -1675,6 +1777,31 @@ def _ram_copies(code, mem):
             continue
         src = mem.at(a, arg)
         if src is not None and mem.inrom(src): copies.append((a, d[3], src))
+    return copies
+
+
+def _bank_thunks(P):
+    """Targets called through a routine copied to RAM that puts A into its own
+    JSR and maps bank X (Digger T. Rock: LDX #1 / LDA #$5A / JSR $0100, whose
+    STA $010E sets the JSR $80xx at $010D)."""
+    code, mem, out = P.code, P.mem, set()
+    for _, dst, src in _copy_loops(code, mem):
+        if mem.rd(src) != 0x8D: continue        # STA abs
+        jsr = src + mem.rw(src + 1) - dst - 1
+        if not src < jsr < src + 32 or not mem.inrom(jsr) or mem.rd(jsr) != 0x20: continue
+        for a, (n, m, mode, arg) in code.items():
+            if m != "JSR" or arg != dst: continue
+            regs = {d[1]: d[3] for k in (4, 2) if (d := code.get(a - k)) and d[2] == "imm"}
+            if regs.keys() >= {"LDA", "LDX"} and regs["LDX"] < mem.nbanks:
+                out.add(mem.banked(mem.rd(jsr + 2) << 8 | regs["LDA"], regs["LDX"]))
+    return {t for t in out if mem.inrom(t)}
+
+
+def _ram_copies(code, mem):
+    """RAM address -> ROM address, for code a game copies into RAM and
+    calls there right away (like a timing loop): a LDA rom,X / STA ram,X
+    (or ,Y) copy loop shortly before a JSR / JMP into what it copied."""
+    copies = _copy_loops(code, mem)
     out = {}
     for a, (n, m, mode, arg) in code.items():
         if m not in ("JSR", "JMP") or mode != "abs" or arg >= 0x2000: continue
@@ -1797,10 +1924,10 @@ def _find_dispatch(code, engines, tables, decode, mem, dbank={}):
             a = nxt(a, n)
         return True
 
-    def banks(site):
+    def banks(site, every=False):
         """-> [(view, banks)]: how code at site sees 16-bit addresses"""
         if not mem.ux or site not in dbank: return [(lambda t: mem.at(site, t), None)]
-        bk = dbank[site]
+        bk = None if every else dbank[site]
         if bk is None:
             n = mem.nbanks
             bk = [(b,) for b in range(n - 1)] if not mem.mmc3 else \
@@ -1814,9 +1941,12 @@ def _find_dispatch(code, engines, tables, decode, mem, dbank={}):
 
     def per_bank(site, walk):
         found = [walk(view) for view, _ in banks(site)]
-        if mem.ux and site in dbank and dbank[site] is None:
+        if mem.ux and site in dbank and (dbank[site] is None or mem.mmc1):
+            # the other banks too on the MMC1: the known ones may not be all
+            sure = [] if dbank[site] is None else found
+            if sure: found = [walk(view) for view, _ in banks(site, True)]
             best = max(map(len, found), default=0)
-            found = [f for f in found if len(f) >= max(4, best // 2)]
+            found = sure + [f for f in found if len(f) >= max(4, best // 2)]
         out = []
         for f in found: out += [t for t in f if t not in out]
         return out
@@ -2138,6 +2268,31 @@ def _mmc3_bank_setters(code, mem, labels):
     return setters
 
 
+def _bank_mirrors(code, mem):
+    """RAM addresses that hold the bank mapped at $8000: every store to one leads
+    straight to the mapper write with the same register (Rollerball $DFE0: STA $037B,
+    then five STA $FFF9). A routine that saves the bank and restores it reads one."""
+    good, bad = set(), set()
+    for a, (n, m, mode, arg) in code.items():
+        if m not in ("STA", "STX", "STY") or mode not in ("zp", "abs") or arg >= 0x800: continue
+        regs, b, writes = {m[2]}, a + n, 0
+        for _ in range(24):
+            d = code.get(b)
+            if d is None: break
+            n2, o, md, t = d
+            if o in ("STA", "STX", "STY") and md in ("abs", "abx", "aby") and t >= mem.reg0:
+                writes += o[2] in regs and (not mem.mmc1 or t >= 0xE000)
+                if writes == (5 if mem.mmc1 else 1): break
+            elif o in ("TAX", "TAY", "TXA", "TYA"): regs = regs | {o[2]} if o[1] in regs else regs - {o[2]}
+            elif o in ("JSR", "JMP") and md == "abs" and mem.at(b, t) is not None: b = mem.at(b, t); continue
+            elif o in ENDS_FLOW or md == "rel": break
+            elif o in ("LDA", "LDX", "LDY"): regs = regs | {o[2]} if md == mode and t == arg else regs - {o[2]}
+            elif o not in ("PHA", "PHP", "SEI", "NOP", "STA", "STX", "STY") and not (mem.mmc1 and o == "LSR"): regs = regs - {"A"}
+            b += n2
+        (good if writes == (5 if mem.mmc1 else 1) else bad).add(arg)
+    return good - bad
+
+
 def _bank_flow(P, code, engines, tables, dispatch, paired):
     """UxROM / MMC3: site -> frozenset of the banks that can be mapped in
     the slot it calls or jumps into (when that isn't its own slot), or None
@@ -2233,7 +2388,7 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
         return direct, regs, calls, seen
 
     summ = {}
-    work = list(P.roots)
+    work = [*P.roots, *(P.extra & code.keys())]
     while work:
         e = work.pop()
         if e in summ: continue
@@ -2276,12 +2431,14 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
             live[a] = v; work += pred.get(a, [])
     livein = {e: live.get(e, {0, 1, 2}) for e in summ}
 
-    xbank, dbank, memo, active, ncontexts = {}, {}, {}, set(), {}
+    xbank, dbank, memo, active, ncontexts, passed, stuck = {}, {}, {}, set(), {}, set(), {}
     nsl = mem.nslots
+    mirrors = _bank_mirrors(code, mem) if nsl == 1 else ()
     P.mode1 = set()         # MMC3 $8000 writes selecting PRG mode 1
     P.mode1_unknown = set() # MMC3 mode writes whose value is not statically known
     P.mmctrl = set()        # MMC3 $8000 writes can change the PRG mapping
     P.izy_bank = {}
+    P.xseen = {}            # site -> the banks known on some path to it, where xbank is None too
     P.m1mode = set()        # MMC1 control writes selecting a PRG mode other than 3
     P.m1ctrl = set()        # completed MMC1 control-register writes
 
@@ -2372,7 +2529,12 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
             if (bank & ~1) in paired and (bank & 1) == 1 - sl:
                 bks = frozenset({bank ^ 1} | {tp[sl] for tp in s[3] or () if tp[sl] is not None})
         note(site, bks)
-        if bks is None: return havoc(s)
+        if bks is None:
+            some = {tp[sl] for tp in s[3] or () if tp[sl] is not None}
+            for b in some: routine(mem.banked(t, b), s[:3] + (fixb(s[3], sl, b), s[4]))
+            P.xseen.setdefault(site, set()).update(some)
+            return havoc(s)
+        P.xseen.setdefault(site, set()).update(bks)
         out = None
         for b in sorted(bks):
             v = mem.banked(t, b)
@@ -2390,14 +2552,15 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
         if key in memo: return memo[key]
         if key in active: return havoc(s)
         k = ncontexts.get(entry, 0)
-        if k >= 24 and s[4] != frozenset({("stk", ())}):
-            return routine(entry, s[:4] + (frozenset(),))
-        # then a routine that switches banks itself (like SetPRG with the
-        # bank in A, called from everywhere) without the banks on entry
+        # a routine that switches banks itself (like SetPRG with the bank in A or
+        # in RAM, called from everywhere) without the banks on entry, on MMC1 first
+        # (Greg Norman's Golf Power $F938: LDA $07B1), then without the RAM
         sl = mem.slot(entry & 0xFFFF) if entry >> 16 else None
-        if k >= 36 and summ.get(entry, (False,))[0] \
+        if k >= (24 if mem.mmc1 else 36) and summ.get(entry, (False,))[0] \
                 and s[3] != (None if sl is None else fixb(None, sl, mem.bank(entry))):
             return routine(entry, s[:3] + (None, s[4]))
+        if k >= (36 if mem.mmc1 else 24) and s[4] != frozenset({("stk", ())}):
+            return routine(entry, s[:4] + (frozenset(),))
         if k >= 48 and s[:3] != (None, None, None):
             return routine(entry, havoc(s))
         ncontexts[entry] = k + 1
@@ -2429,6 +2592,7 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
         """-> ([(successor, state)], exit state or None)"""
         n, m, mode, arg = code[a]
         A, X, Y, bk, ms = s
+        passed.add(a)
         if (not a >> 16 or mem.mmc3) and (m == "JMP" and mode == "ind" or m == "RTS"):
             old = dbank.get(a, frozenset())     # banks mapped at a computed jump
             dbank[a] = None if bk is None or old is None else old | bk
@@ -2444,7 +2608,9 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
                 v = stk[i] if stk is not None and 0 <= i < len(stk) else None
             else:
                 r = ram_addr(mode, arg, s)
-                if r is not None: v = getm(s, r)
+                if r is not None:
+                    v = getm(s, r)
+                    if v is None and r in mirrors and bk is not None and len(bk) == 1: (v,), = bk
                 else:
                     ra = rom_addr(a, mode, arg, s)
                     v = rd(ra) if ra is not None else None
@@ -2458,10 +2624,14 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
                         P.mmctrl.add(a)
                         if v is None: P.mode1_unknown.add(a)
                         elif v & 0x40: P.mode1.add(a)
+                        # mode 1: $8000 is fixed to the last bank but one
+                        if v is not None and (v | (getm(s, "sel") or 0)) & 0x40:
+                            s = (A, X, Y, setb(bk, 0, nb - 2 if v & 0x40 else None), ms)
                         s = setm(s, "sel", v)
                     elif reg == 0x8001:
                         sel = getm(s, "sel")
                         if sel is None: s = (A, X, Y, None, ms)
+                        elif sel & 0x47 == 0x46: pass   # R6 at $C000
                         elif sel & 7 >= 6:
                             s = (A, X, Y, setb(bk, (sel & 7) - 6, None if v is None else v & (nb - 1)), ms)
                 elif mem.mmc1:
@@ -2470,10 +2640,8 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
                     bits, cnt = getm(s, "sr") or (0, 0)
                     if v is not None and v & 0x80:
                         bits, cnt = 0, 0
-                    elif v is None or cnt is None:
-                        bits, cnt = None, None      # may have been a reset: alignment unknown
-                    else:
-                        bits = None if bits is None else bits | (v & 1) << cnt
+                    else:       # an unknown value is a bit too: resets are immediates
+                        bits = None if v is None or bits is None else bits | (v & 1) << cnt
                         cnt += 1
                     if cnt == 5:
                         reg = (arg >> 13) & 3
@@ -2539,9 +2707,16 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
             return go + stay, None
         if m == "JSR":
             if mem.at(a, arg) in engines:
+                if not a >> 16 and nsl == 1:    # the bank of the table's cases
+                    old = dbank.get(a, frozenset())
+                    dbank[a] = None if bk is None or old is None else old | bk
                 return [], each(tables.get(a, []), s)
-            r = call(a, arg, s)
-            return ([(P.inline_cont.get(a, fall), r)] if r is not None else []), None
+            r, after = call(a, arg, s), P.inline_cont.get(a, fall)
+            if r is None:
+                # the NMI handler may have switched banks (Hillsfar)
+                if after in code: stuck[after, (None, None, None, bk and bk | {(None,) * nsl}, frozenset())] = True
+                return [], None
+            return [(after, r)], None
         if m == "JMP":
             if a in dispatch: return [], each(dispatch[a], s)
             t = arg
@@ -2568,11 +2743,35 @@ def _bank_flow(P, code, engines, tables, dispatch, paired):
     if nsl == 1 and reset in code:
         routine(reset, (None, None, None, frozenset({(0,)}), frozenset()))
         start = {a: xbank[a] for a in summ[reset][3] if 0 in (xbank.get(a) or ())}
-        for d in (xbank, dbank, memo, ncontexts, P.izy_bank): d.clear()
+        for d in (xbank, dbank, memo, ncontexts, P.izy_bank, passed, stuck): d.clear()
+    unknown = (None, None, None, None, frozenset())
     for v in P.roots:
-        if v in code: routine(v, (None, None, None, None, frozenset()))
+        if v in code: routine(v, unknown)
+    # then what only a pointer table or a guess reaches, and what follows a call
+    # that seems endless, as an NMI ends it (Wizardry - The Knight of Diamonds
+    # $FCB8: TSX / STX $1B / a loop; the NMI: LDX $1B / TXS / RTS). It adds the banks its
+    # calls select, and takes nothing back from what the vectors showed: it may
+    # be no code (Wizardry $F89D: LDX #7 / JSR / JMP $8000)
+    modes = [getattr(P, k) for k in ("mode1", "mode1_unknown", "mmctrl", "m1mode", "m1ctrl")]
+    before, sure, flat = [set(x) for x in modes], [(d, dict(d)) for d in (xbank, dbank, P.izy_bank)], P.m1flat
+    done = set(passed)
+    for v in sorted(P.extra & code.keys()):
+        if v not in passed: routine(v, unknown)
+    while work := [k for k, new in stuck.items() if new and k[0] not in done]:
+        for k in work:
+            stuck[k] = False
+            routine(*k)
+    for d, old in sure: d.update((a, bk) for a, bk in old.items() if bk is not None and d[a] is None)
+    # what only this pass showed may not be all: the banks are in xseen, and the
+    # others are still tried (Magic Johnson's Fast Break: a sound driver in four)
+    for a in xbank.keys() - sure[0][1].keys(): xbank[a] = None
+    for x, old in zip(modes, before): x &= old
+    P.m1flat = flat
     P.start_new = {a: bk for a, bk in start.items() if xbank.get(a, ()) is None}
     P.mode1_unknown = {a for a in P.mode1_unknown if not _countdown_store(code, a)}
+    if mem.mmc1:
+        loops = _m1_loop_modes(code, mem)
+        P.m1mode |= loops; P.m1ctrl |= loops
     P.dbank_new = dbank
     return xbank
 
@@ -3131,6 +3330,112 @@ def trace_with_pointers(prg, kind, extra, *, has_wram=False):
     return P
 
 
+def by_certainty(P):
+    """The traced code, surest first: what the vectors reach
+    through targets in a known bank, routine by routine from the main loop and
+    the handlers outwards, then what hangs on a guess (one of several banks, a
+    pointer table)."""
+    code, mem, order = P.code, P.mem, []
+    guessed = getattr(P, "static", set())
+    heaps = [deque(), deque(), deque()]         # this routine, further ones, guesses
+    heaps[1].extend([*P.roots, *sorted(P.nmis), *sorted(P.extra - guessed)])
+    late, seen = deque([*sorted(guessed), *sorted(P.calls), *sorted(P.labels), *sorted(code)]), set()
+    while True:
+        q = next((h for h in (*heaps, late) if h), None)
+        if q is None: return order
+        a = q.popleft()
+        if a in seen or a not in code: continue
+        seen.add(a); order.append(a)
+        n, m, mode, arg = code[a]
+        here, calls, guesses = heaps
+        if mode == "rel": here.append(branch_target(a, arg))
+        if m in ("JMP", "JSR") and mode == "abs":
+            t = mem.at(a, arg)
+            banks = P.xbank.get(a) or P.xseen.get(a, ())
+            if t is not None: (here if m == "JMP" else calls).append(t)
+            else: (calls if len(banks) == 1 and P.xbank.get(a) else guesses).extend(mem.banked(arg, b) for b in sorted(banks))
+        for found in P.tables, P.dispatch: calls.extend(found.get(a, ()))
+        if m not in ENDS_FLOW: here.append(P.inline_cont.get(a, nxt(a, n)))
+
+
+def drop(P, gone, polls):
+    """Leave the code at the addresses in gone to the interpreter. P.whole: P before
+    that, for what depends on all the code that runs."""
+    if not hasattr(P, "whole"):
+        whole = copy.copy(P)
+        P.whole, whole.polls = whole, polls
+    for name, v in list(vars(P).items()):
+        if isinstance(v, dict): setattr(P, name, {k: x for k, x in v.items() if k not in gone})
+        elif isinstance(v, set): setattr(P, name, v - gone)
+
+
+def _keeps_inline_word(P, w):
+    """Routine w has a helper fetch the word after its call, pulls it and only
+    stores it. One that reads through it or calls on takes a data pointer."""
+    a, pulls, helper = w, 0, 0
+    for _ in range(24):
+        d = P.code.get(a)
+        if d is None: return False
+        n, m, mode, arg = d
+        if m == "JSR":
+            if helper: return pulls == 2 and arg < 0x100
+            helper = arg
+        if m == "PLA": pulls += 1
+        if mode == "izy": return False
+        if mode == "rel" or m in ENDS_FLOW: break
+        a = nxt(a, n)
+    return pulls >= 2
+
+
+def _pointer_values(P):
+    """What the code writes into each RAM pointer a JMP (ptr) reads, followed
+    back from the two stores: immediates, a table each for the low and high
+    bytes (Hunt for Red October $EE12), registers set by the callers (Digger
+    T. Rock $8197), another pointer (Conan $D859).
+    -> set of (site, low, high); low, high: ("imm", v) or ("tab", address)"""
+    code, prev, callers, stores = P.code, {}, {}, {}
+    for a, (n, m, mode, arg) in code.items():
+        if m not in ENDS_FLOW: prev[nxt(a, n)] = a
+        if m in ("JSR", "JMP") and mode == "abs":
+            v = P.mem.at(a, arg)
+            if v is not None: callers.setdefault(v, []).append(a)
+        if m in ("STA", "STX", "STY") and mode in ("zp", "abs") and arg < 0x800: stores.setdefault(arg, []).append(a)
+
+    def values(r, a, depth=0):
+        """[(call sites passed, value)] of register r at a"""
+        out = []
+        for _ in range(16):
+            if depth < 2:
+                for c in callers.get(a, ()): out += [((c,) + path, v) for path, v in values(r, c, depth + 1)]
+            a = prev.get(a)
+            if a is None: break
+            _, m, mode, arg = code[a]
+            if m == "LD" + r:
+                kind = "imm" if mode == "imm" else "ram" if mode in ("zp", "abs") and arg < 0x800 else \
+                    "tab" if mode in ("abx", "aby") and arg >= 0x8000 else None
+                if kind: out.append(((), (kind, arg)))
+                break
+            if m in ("TXA", "TYA", "TAX", "TAY") and m[2] == r: r = m[1]
+            elif m == "JSR" or r == "A" and (m in ("ADC", "SBC", "AND", "ORA", "EOR", "PLA") or mode == "acc") \
+                    or r != "A" and m in ("IN" + r, "DE" + r, "TS" + r) or m == "LAX" or a in P.nofall: break
+        return out
+
+    out, done = set(), set()
+    work = {arg for n, m, mode, arg in code.values() if m == "JMP" and mode == "ind" and arg < 0x800}
+    while work:
+        p = work.pop(); done.add(p)
+        for lo in stores.get(p, ()):
+            hi = min(stores.get(jmp_high(p), ()), key=lambda s: abs(s - lo), default=None)
+            if hi is None or abs(hi - lo) > 32: continue
+            ls, hs = (values(code[s][1][2], s) for s in (lo, hi))
+            for path, l in ls:
+                for q, h in hs:
+                    if q != path or h[0] != l[0]: continue
+                    if l[0] != "ram": out.add((path[-1] if path else lo, l, h))
+                    elif h[1] == l[1] + 1 and l[1] not in done: work.add(l[1])
+    return out
+
+
 def ptr_tables(P, dbg=None):
     """Code the tracer has no path to, found statically:
     - targets of word tables the traced code reads as pointers (LDA tab,Y /
@@ -3140,7 +3445,8 @@ def ptr_tables(P, dbg=None):
       JMP-style targets or RTS-trick ones (target - 1); a table of pointers
       to such tables too (two levels);
     - a pointer stored as two immediates into a zero-page pair that a
-      JMP (zp) reads (LDA #<t / STA zp / LDA #>t / STA zp+1);
+      JMP (zp) reads (LDA #<t / STA zp / LDA #>t / STA zp+1), and what
+      _pointer_values finds;
     - JSR / JMP from the fixed bank to the start of a switchable slot (a
       vector at $8000 of each bank): the target in every bank where it
       looks like code, when the bank analysis couldn't tell the bank or
@@ -3159,6 +3465,7 @@ def ptr_tables(P, dbg=None):
         m, mode = OPS[o]
         n = MODES[mode]
         if (a & 0xFFFF) + n - 1 > 0xFFFF or not inrom(canon(a + n - 1)): return None
+        if crosses(a, nxt(a, n - 1)): return None       # operand in an unknown bank
         arg = rd(canon(a + 1)) if n == 2 else rw(canon(a + 1)) if n == 3 else None
         return n, m, mode, arg
 
@@ -3220,6 +3527,7 @@ def ptr_tables(P, dbg=None):
                     if m == "JSR": work.append((v, None))
                 if v is not None and not inrom(v): return False
                 if m == "JMP" and v is not None: work.append((v, None))
+                if v in P.inline or v in P.inline_fixed or v in P.inline_records: continue     # data follows
             if mode == "rel": work.append((branch_target(a, arg), None))
             if m not in ENDS_FLOW: work.append((nxt(a, n), a))
         if verify_dense: return not work
@@ -3339,6 +3647,19 @@ def ptr_tables(P, dbg=None):
             if inrom(tv):
                 tg = table(tv, site)
                 if tg: out.update(tg); done.add(tab)
+    # JSR W / .word t, where W keeps t as code to run later: a task, or a
+    # handler behind a RAM vector (Gauntlet 2: JSR $FD94 / .word $C15C)
+    keep = {w for w, n in P.inline_fixed.items() if n == 2 and _keeps_inline_word(P, w)}
+    for a, (n, m, mode, arg) in code.items():
+        if m != "JSR" or mem.at(a, arg) not in keep: continue
+        t = rw(a + 3)
+        if t < 0x8000: continue         # 0: none
+        v = mem.at(a, t)
+        if v is not None:
+            if inrom(v) and covered.get(v, v) == v: out.add(v)
+            continue
+        out.update(v for v in (mem.banked(t, b) for b in range(nsw))
+                   if plausible(v) and v not in dense and v not in packed)
     # LDA #lo / STA zp / LDA #hi / STA zp+1 (either order) for a JMP (zp)
     ind = {arg for n, m, mode, arg in code.values() if m == "JMP" and mode == "ind" and arg < 0x100}
     for a, (n, m, mode, arg) in code.items():
@@ -3354,6 +3675,86 @@ def ptr_tables(P, dbg=None):
         else: continue
         t = mem.at(a, t)
         if t is not None and (t in code or plausible(t)): out.add(t)
+    good = lambda v: v in code or plausible(v) and v not in dense and v not in packed
+    out.update(v for v in _bank_thunks(P) if covered.get(v, v) == v)
+    # a row of JMPs that traced code enters: other banks' code enters the rest
+    # (Kid Niki $8026-$80BC, Digger T. Rock $8051)
+    for a in [a for a, d in code.items() if d[1:3] == ("JMP", "abs") and a - 3 not in code]:
+        row = [a]
+        for step in (3, -3):
+            b = a + step
+            while inrom(b) and rd(b) == 0x4C and rw(b + 1) >= 0x8000 and covered.get(b, b) == b:
+                v = mem.at(b, rw(b + 1))
+                if v is not None and not good(v): break
+                row.append(b); b += step
+        if len(row) >= 8: out.update(row)
+    # JSR W / three bytes: a bank and an address, or an address and a bank,
+    # whichever is code after every call (Wizardry $F8DF)
+    for w in [w for w, n in P.inline_fixed.items() if n == 3]:
+        at = [a for a, d in code.items() if d[1] == "JSR" and mem.at(a, d[3]) == w]
+        for bank, word in ((3, 4), (5, 3)):
+            tg = [mem.at(a, v) if mem.slot(v) is None else mem.banked(v, rd(a + bank) % mem.nbanks)
+                  for a in at if (v := rw(a + word)) >= 0x8000]
+            if len(tg) == len(at) > 1 and all(v is not None and good(v) for v in tg):
+                out.update(tg)
+                break
+    for a, d in code.items():
+        if d[1] == "JSR" and P.inline_records.get(mem.at(a, d[3])) == "words":
+            out.update(v for b in range(a + 4, a + 4 + rd(a + 3), 2) if (v := mem.at(a, rw(b))) is not None and good(v))
+    # LDA #lo / SBC a / STA zp / LDA #hi / SBC b / STA zp+1 / JMP (zp): so many
+    # copies of an unrolled loop's body before hi:lo (Wizardry $FBAE)
+    for a, d in code.items():
+        if d[1:3] != ("JMP", "ind") or d[3] > 0xFE or not inrom(a - 12): continue
+        b = [rd(a - 12 + i) for i in range(12)]
+        if b[::2] != [0xA9, 0xE5, 0x85, 0xA9, 0xE5, 0x85] or (b[5], b[11]) != (d[3], d[3] + 1): continue
+        end = mem.at(a, b[7] << 8 | b[1])
+        body = lambda e, k: [rd(e - k + i) for i in range(k)] if inrom(e - k) else None
+        k = end and next((k for k in range(2, 9) if body(end, k) == body(end - k, k) == body(end - 2 * k, k)), None)
+        unit = k and body(end, k)
+        while unit and body(end, k) == unit: end -= k; out.add(end)
+    # any other way to fill a JMP (ptr)'s pointer
+    for site, (kind, lo), (_, hi) in _pointer_values(P):
+        if kind == "imm":
+            if hi >= 0x80: out.update(v for v in views(site, hi << 8 | lo) if good(v))
+            continue
+        # a table read next to them may hold the target's bank: a third column
+        # (Hunt for Red October $E06D: bank, low, high), or a table of its own
+        near = {code[a][3] for a in range(site - 40, site + 40) if a in code and code[a][1] in ("LDA", "LDX", "LDY")
+                and code[a][2] in ("abx", "aby") and code[a][3] >= 0x8000} - {lo, hi}
+        forms = [(2, None)] + [(3, c) for c in near if c in (lo - 1, hi + 1)] + [(n, lo - 1) for n in (4, 5, 6, 8) if lo - 1 in near] if hi - lo == 1 else [(1, None)] + [(1, c) for c in near]
+        best = []
+        # from 0, from $80: script commands with bit 7 set (Hunt for Red October
+        # $8C62), or from what the index is compared with (Wizardry $A25D)
+        cmp = {code[a][3] for a in range(site - 24, site) if a in code and code[a][1:3] == ("CMP", "imm")} - {0, 0x80}
+        for first, (step, col) in [(first, f) for first in (0, 0x80, *sorted(cmp)) for f in forms]:
+            if first and best: break
+            for tl, th, tb in zip(views(site, lo), views(site, hi), views(site, col or lo)):
+                tg, more, bad, row, runs = [], [], 0, 0, [[]]  # up to two in a row that are no code
+                for i in range(0, min(abs(hi - lo) if step == 1 else 128, 128) * step, step):
+                    cells = [canon(t + first + i) for t in (tl, th, tb)]
+                    if not all(map(inrom, cells)) or any(c in covered for c in cells): break
+                    w = rd(cells[0]) | rd(cells[1]) << 8
+                    v = mem.at(site, w) if w >= 0x8000 else None
+                    if v is None and w >= 0x8000 and (col or tl >> 16):
+                        v = mem.banked(w, rd(cells[2]) % mem.nbanks if col else mem.bank(tl))
+                    # bank unknown: wherever it is code, if that is in few banks
+                    # (Hammerin' Harry $C030: the task's bank is in a table by task)
+                    some = [v for v in (mem.banked(w, b) for b in range(nsw)) if good(v)] if v is None and w >= 0x8000 else []
+                    if v is not None and good(v): tg.append(v); row = 0
+                    elif some:
+                        row = 0; more += some if len(some) <= 2 else []
+                        if runs[-1] and (w <= runs[-1][-1][0] or mem.slot(w) != mem.slot(runs[-1][-1][0])): runs.append([])
+                        runs[-1].append((w, some))
+                    elif w:
+                        bad += 1; row += 1
+                        if row == 2: bad -= 2; break
+                # addresses that go up are one bank's list: the only bank where
+                # all of them are code
+                for one in runs:
+                    top = set.intersection(*({mem.bank(v) for v in some} for _, some in one)) if len(one) > 2 else ()
+                    if len(top) == 1: more += [mem.banked(w, b) for b in top for w, _ in one]
+                if len(tg + more) >= (4 if first in cmp else 2) and len(tg) >= 2 and bad * 4 <= len(tg) and len(set(tg + more)) > len(set(best)): best = tg + more
+            out.update(best)
     # calls into a switchable slot from code that doesn't know the bank
     guesses = set()
     traced = {a & 0xFFFF for a in code if a >> 16}
@@ -3382,10 +3783,20 @@ def ptr_tables(P, dbg=None):
             if bank >= nsw or not plausible(candidate, complete=True): continue
             if any(plausible(mem.banked(pc, b)) for b in range(nsw) if b != bank): continue
             guesses.add(candidate)
+    for a, seen in getattr(P, "xseen", {}).items():
+        if P.xbank.get(a) is None: guesses.update(v for v in (mem.banked(code[a][3], b) for b in seen) if v not in code and plausible(v))
     for a, (n, m, mode, arg) in code.items():
         if m in ("JSR", "JMP") and mode == "abs" and mem.at(a, arg) is None \
-                and arg & 0x1FFF < 0x40 and (P.xbank.get(a) is None or arg not in traced):
+                and arg & 0x1FFF < 0x40 and (mem.mmc1 or P.xbank.get(a) is None or arg not in traced):
             guesses.update(w for w in (mem.banked(arg, b) for b in range(nsw)) if plausible(w))
+        # $8000 in the MMC3's PRG mode 1
+        if getattr(P, "mode1", None) and m in ("JSR", "JMP") and mode == "abs" and 0x8000 <= arg < 0xA000 and P.xbank.get(a) is None \
+                and mem.at(a, arg) is None and plausible(mem.banked(arg, mem.nbanks - 2)):
+            guesses.add(mem.banked(arg, mem.nbanks - 2))
+        # and in the MMC1's mode 2
+        if mem.mmc1 and getattr(P, "m1mode", None) and m in ("JSR", "JMP") and mode == "abs" and 0x8000 <= arg < 0xC000 \
+                and P.xbank.get(a) is None and mem.at(a, arg) is None and plausible(mem.banked(arg, 0)):
+            guesses.add(mem.banked(arg, 0))
     # Different banks can expose JMP slots at the same three-byte stride.
     # In a bank with ordinary code there instead, a later speculative
     # slot can land inside the preceding slot's straight-line instructions.
@@ -3402,4 +3813,4 @@ def ptr_tables(P, dbg=None):
             if m not in SKIPS: operands.update(range(a + 1, a + n))
             if m in ENDS_FLOW or m == "JSR" or mode == "rel": break
             a += n
-    return out
+    return out - P.cases

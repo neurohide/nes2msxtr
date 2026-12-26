@@ -11,7 +11,7 @@ import os, shutil, sys, zipfile
 from entry_store import migrate_all
 
 PATHS = ["tools", "runtime", "testrom", "docs", "entries", "assets", "app", "installer",
-         "Makefile", "README.md", "LICENSE"]
+         "Makefile", "README.md", "CHANGELOG.md", "LICENSE"]
 SKIP_EXT = (".pyc", ".nes", ".rom", ".o", ".lbl")
 SKIP_DIR = {"__pycache__", "bin", "obj"}
 EMPTY_DIRS = ["sourcerom", "published"]     # for the user's ROMs and the converted cartridges

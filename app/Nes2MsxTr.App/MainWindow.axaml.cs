@@ -319,6 +319,7 @@ public partial class MainWindow : Window
         Ui(() => r.Status = "build");
         var build = new List<string> { Path.Combine("tools", "nes2msxtr.py"), r.Path, outDir };
         if (!jit) build.Add("--no-jit");
+        if (Ram1MbChk.IsChecked == true) build.AddRange(new[] { "--ram-kb", "1024" });
         var rc2 = await Py(build);
         var built = Path.Combine(outDir, r.Name + ".rom");
         if (rc2 != 0 || !File.Exists(built)) { Log($"conversion failed (exit {rc2})"); return false; }
@@ -375,6 +376,7 @@ public partial class MainWindow : Window
         {
             var psi = new System.Diagnostics.ProcessStartInfo("make") { WorkingDirectory = root, UseShellExecute = false };
             foreach (var a in new[] { "run", $"ROM={r.Path}", $"OPENMSX={_deps.OpenMsxPath}" }) psi.ArgumentList.Add(a);
+            if (Ram1MbChk.IsChecked == true) psi.ArgumentList.Add("RAM_KB=1024");
             if (recordVideo) psi.Environment["NES2MSX_VIDEO"] = "1";
             System.Diagnostics.Process.Start(psi);
             Log($"make run ROM={r.Name}{(recordVideo ? " (recording video to build/" + r.Name + ")" : "")}");

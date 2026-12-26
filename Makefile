@@ -3,6 +3,8 @@
 # ROM is a file name in sourcerom/ (with or without .nes) or a path:
 #   make ROM=contra                  translate sourcerom/contra.nes (a game you
 #                                    have the rights to port) -> build/contra/
+#   make -B ROM=... RAM_KB=1024      the same for a turboR with 1 MB of mapper RAM:
+#                                    big games run faster (CHANGELOG.md lists them)
 #   make samples                     build every sample found in sourcerom/
 #   make profile ROM=path/to/game.nes  play it in openMSX, then rebuild with the
 #                                    hot routines copied into the banks using them
@@ -42,15 +44,16 @@ OUT_ENTRIES := $(shell test -f "$(ROM_ENTRIES)" && printf '%s' "$(ROM_ENTRIES_ES
 SAMPLES := nova
 FRAMES ?= 210
 PROFILE_SECS ?= 40
+RAM_KB ?= 512
 
 all: $(OUT_ESC)/$(ROM_NAME).rom
 
 .PHONY: jit
 jit:
-	python3 tools/nes2msxtr.py "$(ROMFILE_RAW)" "$(OUT)/jit" --splash "$(SPLASH)"
+	python3 tools/nes2msxtr.py "$(ROMFILE_RAW)" "$(OUT)/jit" --splash "$(SPLASH)" --ram-kb $(RAM_KB)
 
 $(OUT_ESC)/$(ROM_NAME).rom: Makefile $(ROMFILE) tools/*.py runtime/*.asm $(OUT_ENTRIES)
-	python3 tools/nes2msxtr.py "$(ROMFILE_RAW)" "$(OUT)" --splash "$(SPLASH)"
+	python3 tools/nes2msxtr.py "$(ROMFILE_RAW)" "$(OUT)" --splash "$(SPLASH)" --ram-kb $(RAM_KB)
 
 testrom/testrom.nes testrom/stacktest.nes testrom/uxtest.nes testrom/mmc3test.nes: testrom/*.s testrom/*.cfg testrom/mkchr.py
 	$(MAKE) -C testrom
@@ -142,7 +145,7 @@ test-ramext: testrom/uxtest.nes
 profile: all
 	tools/omsx/profile.sh $(OUT)/$(basename $(notdir $(ROMFILE))).rom $(OUT) $(PROFILE_SECS)
 	python3 tools/profile.py $(OUT)
-	python3 tools/nes2msxtr.py $(ROMFILE) $(OUT)
+	python3 tools/nes2msxtr.py $(ROMFILE) $(OUT) --ram-kb $(RAM_KB)
 
 DISCOVER_SECS ?= 90
 DISCOVER_POKES ?=
