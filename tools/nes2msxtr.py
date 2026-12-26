@@ -66,6 +66,9 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True, 
             # old mode (returns on the Z80 stack alone), for the unit tests only; take
             # it out when no game needs a comparison with it any more
             T = Translator(P, multi, c.wram_banks > 0, interp, True)
+            if interp and (delays := T.timed_delays()):
+                nestrace.drop(P, delays, T.polls)
+                T = Translator(P, multi, c.wram_banks > 0, interp, True)
             if rom[7:16] in (b"DiskDude!", b"DisNi0330"):
                 T.recovered.add(f"legacy header signature, assuming mapper {c.mapper} from byte 6 (bytes 7-15 ignored)")
             # multi-bank: leave room in each bank for copies of hot routines
@@ -76,15 +79,18 @@ def build(rom_path, out_dir, crop, bank_kb, pad_kb=0, splash=None, interp=True, 
         files, bank_of, missing = emit_banks(banks, multi, cap, profile, indirect, set(candidates))
         classify_missing(T, P, missing, len(c.prg), interp, c.wram_banks)
 
-        # 3. lay out mapper RAM; the least certain code stays out if it takes the game
-        # to a larger RAM, and the interpreter runs it
+        # 3. lay out mapper RAM; the code that probably runs least stays out if it takes the
+        # game to a larger RAM, and the interpreter runs it
         plan = plan_segments(c, P, bank_of, banks, interp, pad_kb)
         lookup = 16 * (len(plan.dyn_parts) - 1)     # shrinks with the code
         over = plan.ram_k - ram_size(plan.ram_k - lookup - 32 * len(banks), len(banks), ram_kb)
         if over <= 0 or not interp or len(banks) < 2: break
         if order is None:
-            order, sizes = nestrace.by_certainty(P), {it[0]: item_size(it, True) for b in banks for it in b}
-        room = sum(sizes[a] for a in order) * (1 - max(1, -(-(over - lookup) // 32)) / len(banks))
+            order, sizes = nestrace.by_worth(P), {it[0]: item_size(it, True) for b in banks for it in b}
+        # fill the banks there is room for; still too much (jumps between banks, a larger
+        # lookup table): a little less each time
+        room = .97 * sum(sizes[a] for a in order)
+        if not dropped: room = min(room, (len(banks) - max(1, -(-(over - lookup) // 32))) * (cap - cap // 10))
         keep = next(i for i, used in enumerate(accumulate(sizes[a] for a in order)) if used > room)
         dropped += len(order) - keep
         nestrace.drop(P, set(order[keep:]), T.polls)

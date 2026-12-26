@@ -291,6 +291,30 @@ class Boards(unittest.TestCase):
         p.whole.code[window] = p.code[0xc000]                   # code left out runs there
         self.assertNotEqual(handle_window(p), window)
 
+    def test_what_runs_most_is_kept(self):
+        # RESET: JSR $C010 / JMP $C003, a main loop that calls $C020; the NMI at $C100 waits at $C103
+        p = nestrace.trace(prg({0x4000: "20 10 c0 20 20 c0 4c 03 c0", 0x4010: "a9 01 f0 02 85 10 60", 0x4020: "a9 02 60",
+                                0x4100: "a9 03 ea ad 02 20 10 fb 40"}), "nrom", [])
+        at = nestrace.by_use(p).index
+        self.assertLess(at(0xc103), at(0xc020))         # the wait
+        self.assertLess(at(0xc100), at(0xc010))         # each frame, before once
+        self.assertLess(at(0xc020), at(0xc010))         # in the main loop
+        self.assertLess(at(0xc010), at(0xc014))         # half of the times
+        self.assertLess(at(0xc000), at(0xc003))         # RESET runs once, but the runtime starts there
+        self.assertEqual(sorted(nestrace.by_worth(p)), sorted(p.code))
+
+    def test_back_from_code_left_out(self):     # the interpreter finds $C014 again after BNE and at the loop's next round
+        p = nestrace.trace(prg({0x4000: "a5 10 d0 10 4c 00 c0", 0x4014: "a9 01 c6 11 d0 fc 4c 00 c0"}), "nrom", [])
+        nestrace.drop(p, {0xc000, 0xc002, 0xc004}, set())
+        self.assertLessEqual({0xc014, 0xc016}, nestrace.back_in(p))
+
+    def test_delay_below_two_parts_left_out(self):      # $C040 waits for sprite 0, $C050 is the delay
+        move = "a9 22 8d 06 20 8d 06 20 "
+        for first, second, delays in (("", move, set(range(0xc050, 0xc059))), ("", "", set()), ("20 50 c0 ", move, set())):
+            p = nestrace.trace(prg({0x4000: first + "20 40 c0 " + move + "20 50 c0 " + second + "4c 00 c0",
+                                    0x4040: "2c 02 20 70 fb 2c 02 20 50 fb 60", 0x4050: "a2 10 ca d0 fd 88 d0 f8 60"}), "nrom", [])
+            self.assertEqual(Translator(p, False, False, True, True).timed_delays(), delays & set(p.code))
+
     def test_ram_size(self):
         self.assertEqual(ram_size(400, 3), 512)
         self.assertEqual(ram_size(416, 12), 512)

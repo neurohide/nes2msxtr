@@ -62,6 +62,7 @@ def plan_segments(c, P, bank_of, banks, interp, pad_kb):
         # interpreter can execute another BRK without a native entry.
         if not interp or P.code.get(continuation, (0, ""))[1] != "BRK":
             dyn.add(continuation)
+    dyn |= nestrace.back_in(P)
     # An interpreted JSR to a routine that pops its stacked return (inline
     # data, dispatch tables) must interpret it too: a native call resumes
     # right after the JSR, in the data

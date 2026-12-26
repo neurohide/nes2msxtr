@@ -3330,6 +3330,72 @@ def trace_with_pointers(prg, kind, extra, *, has_wram=False):
     return P
 
 
+WAIT_OPS = {"LDA", "LDX", "LDY", "CMP", "CPX", "CPY", "BIT", "AND", "DEX", "DEY", "INX", "INY", "NOP"}
+
+
+def by_use(P):
+    """The traced code, what probably runs most first. How often is estimated from the
+    vectors down, an NMI handler 10 times for each reset: a backward branch is mostly
+    taken, another one half of the time, and a jump table or one of several banks
+    shares it out. What nothing known leads to counts little, a guessed pointer target
+    least. Short loops that only wait come first: a few bytes that run all the time."""
+    code, mem, guessed = P.code, P.mem, getattr(P, "static", set())
+    after = {}                                  # address -> [(what runs next, share)]
+    for a, (n, m, mode, arg) in code.items():
+        to, on = [], P.inline_cont.get(a, nxt(a, n))
+        if mode == "rel":
+            t = branch_target(a, arg)
+            p = .8 if t <= a else .5
+            to += [(t, p), (on, 1 - p)]
+        else:
+            if m in ("JMP", "JSR") and mode == "abs":
+                t = mem.at(a, arg)
+                if t is not None: to.append((t, .8 if m == "JMP" and t <= a else 1))
+                else:
+                    ts = {mem.banked(arg, b) for b in P.xbank.get(a) or P.xseen.get(a) or range(mem.nbanks)} & code.keys()
+                    to += [(t, 1 / len(ts)) for t in sorted(ts)]
+            for found in P.tables, P.dispatch:
+                ts = found.get(a, ())
+                to += [(t, 1 / len(ts)) for t in ts]
+            if m not in ENDS_FLOW: to.append((on, 1))
+        after[a] = [(t, p) for t, p in to if t in code]
+
+    start, order, seen = {}, [], set()
+    def visit(entry, weight):                   # order: a routine's code after what leads to it
+        if entry not in code: return
+        start.setdefault(entry, weight)
+        if entry in seen: return
+        seen.add(entry)
+        stack = [(entry, iter(after[entry]))]
+        while stack:
+            a, rest = stack[-1]
+            t = next((t for t, _ in rest if t not in seen), None)
+            if t is None: order.append(a); stack.pop()
+            else: seen.add(t); stack.append((t, iter(after[t])))
+    led_to = {t for to in after.values() for t, _ in to}
+    visit(P.vectors["RESET"], 1)
+    for a in (*P.roots, *sorted(P.nmis)): visit(a, 10)
+    for a in sorted(a for a in code if a in P.extra or a not in led_to): visit(a, .05 if a in guessed else .1)
+    for a in sorted(code):
+        if a not in seen: visit(a, .05)
+    order.reverse()
+
+    before = {a: [] for a in order}
+    for a, to in after.items():
+        for t, p in to: before[t].append((a, p))
+    use = dict.fromkeys(order, 0)
+    for _ in range(20):                         # loops settle; recursion only grows to the limit
+        for a in order:
+            use[a] = min(start.get(a, 0) + sum(use[b] * p for b, p in before[a]), 1e6)
+    for a, (n, m, mode, arg) in code.items():
+        t = branch_target(a, arg) if mode == "rel" else mem.at(a, arg) if (m, mode) == ("JMP", "abs") else None
+        if t is None or not 0 <= a - t <= 24: continue
+        loop = [b for b in range(t, a + 1) if b in code]
+        if all(b == a or code[b][2] == "rel" or code[b][1] in WAIT_OPS for b in loop): use.update(dict.fromkeys(loop, 1e6))
+    use.update((a, 1e6) for a in {*P.vectors.values(), *P.roots, *P.nmis} & use.keys())     # the runtime starts there
+    return sorted(order, key=lambda a: -use[a])
+
+
 def by_certainty(P):
     """The traced code, surest first: what the vectors reach
     through targets in a known bank, routine by routine from the main loop and
@@ -3358,6 +3424,13 @@ def by_certainty(P):
         if m not in ENDS_FLOW: here.append(P.inline_cont.get(a, nxt(a, n)))
 
 
+def by_worth(P):
+    """The traced code in the order to keep it: 7 parts by_use, 3 by_certainty. Each
+    puts code that runs all the time last in some games, seldom both in the same one."""
+    use, sure = ({a: i for i, a in enumerate(order(P))} for order in (by_use, by_certainty))
+    return sorted(use, key=lambda a: min(use[a] / .7, sure[a] / .3))
+
+
 def drop(P, gone, polls):
     """Leave the code at the addresses in gone to the interpreter. P.whole: P before
     that, for what depends on all the code that runs."""
@@ -3367,6 +3440,17 @@ def drop(P, gone, polls):
     for name, v in list(vars(P).items()):
         if isinstance(v, dict): setattr(P, name, {k: x for k, x in v.items() if k not in gone})
         elif isinstance(v, set): setattr(P, name, v - gone)
+
+
+def back_in(P):
+    """Where the code drop left out goes on in translated code. The interpreter looks
+    for it at a jump and a taken branch only: their targets, and the heads of loops for
+    what it falls into."""
+    back = set()
+    for a, (n, m, mode, arg) in P.whole.code.items() if hasattr(P, "whole") else ():
+        t = branch_target(a, arg) if mode == "rel" else P.mem.at(a, arg) if (m, mode) == ("JMP", "abs") else None
+        if t in P.code and t in P.labels and (a not in P.code or t <= a): back.add(t)
+    return back
 
 
 def _keeps_inline_word(P, w):

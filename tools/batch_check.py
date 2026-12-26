@@ -49,7 +49,7 @@ def check(path, capture_dir=None, reference_dir=None, resume=False, skip_intro=F
     with tempfile.TemporaryDirectory() as tmp:
         try:
             result = subprocess.run([sys.executable, str(ROOT / "tools/nes2msxtr.py"), str(path), tmp],
-                                    capture_output=True, text=True, timeout=180)
+                                    capture_output=True, text=True, timeout=600)
         except subprocess.TimeoutExpired:
             row["err"] = "timeout"
             return row

@@ -154,6 +154,53 @@ class Translator:
         self.load_checks = {b for a in P.code if (b := self.load_check(a))} if self.faithful else set()
         self.irq_waits = {w for a, c in P.code.items() if c[1] == "CLI" and (w := self.cli_wait(a))} if self.faithful and P.mem.mmc3 else set()
 
+    def timed_delays(self):
+        """The delay routines to leave to the interpreter: see _timed_bands."""
+        P = self.P
+        return {b for a, c in P.code.items() if c[3] == 0x2002 and c[1] in ("LDA", "BIT") and a not in P.nmi_body
+                for b in self._timed_bands(a)} if self.faithful and not P.mem.mmc3 else set()
+
+    def _timed_bands(self, a):
+        """a: the wait for sprite 0 above a picture in more than two parts, which moves
+        by $2006 again after a call of a delay routine (Knight Rider $D875). The
+        runtime shows two, and the last address would take the place of the first.
+        -> the code of those delay routines: the interpreter takes longer over them, so
+        the NMI comes before the last part and shows the first two. Not of one that is
+        called elsewhere too: the game would be slower there (Indy Heat $FEE0)."""
+        code, self.cur = self.P.code, a
+        if self.io_rd(0x2002) != "io_r_2002_s0hit": return set()
+        def delays(t):          # nested register loops
+            loops, seen = 0, set()
+            for _ in range(10):
+                n, m, mode, arg = code.get(t, (0, None, None, None))
+                if m == "RTS": return seen | {t} if loops > 1 else set()
+                if mode == "rel": loops += nestrace.branch_target(t, arg) <= t
+                elif m not in ("LDX", "LDY", "DEX", "DEY", "INX", "INY", "NOP"): return set()
+                seen.add(t)
+                t += n
+            return set()
+        x = a
+        while x in code and code[x][1] != "RTS" and x < a + 24: x += code[x][0]
+        starts = [a + code[a][0]]
+        if code.get(x, (0, None))[1] == "RTS":      # a routine that only waits
+            starts += [y + 3 for y, d in code.items() if d[1:3] == ("JSR", "abs") and 0 <= a - (self.mem.at(y, d[3]) or 0) < 16]
+        found = set()
+        for x in starts:
+            moved, wait, here = False, set(), set()
+            for _ in range(120):
+                n, m, mode, arg = code.get(x, (0, None, None, None))
+                if m in (None, "RTS", "RTI") or mode == "ind": break
+                t = self.mem.at(x, arg) if m in ("JMP", "JSR") else None
+                if m == "JSR": here.add(x)
+                if m == "JSR" and moved and {y for y, d in code.items() if d[1] in ("JSR", "JMP") and d[2] == "abs"
+                                             and self.mem.at(y, d[3]) == t} <= here: wait = wait | delays(t)
+                if m == "STA" and arg == 0x2006:
+                    if wait: found |= wait; break
+                    moved = True
+                if m == "JMP" and (t or 0) <= x: break
+                x = t if m == "JMP" else self.P.inline_cont.get(x, x + n)
+        return found
+
     POLL_OPS = {"LDA", "LDX", "LDY", "CMP", "CPX", "CPY", "BIT", "AND"}
 
     def idle_loops(self):

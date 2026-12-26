@@ -1,4 +1,125 @@
 ﻿ROM,Mapper ID,Category,Warning
+bananadashdemo.nes,2,Indirect jump through I/O,$1F8E84: JMP ($7470) through unmapped I/O
+Europe/Action in New York (E).nes,1,Indirect jump through I/O,$1A6BE: JMP ($582A) through unmapped I/O
+Europe/Battletoads (E).nes,7,Indirect jump through I/O,$78281: JMP ($6C6C) through unmapped I/O
+Europe/Kick Off (E).nes,2,Indirect jump through I/O,$69BCB: JMP ($656C) through unmapped I/O
+Europe/Kick Off (E).nes,2,Indirect jump through I/O,$69C02: JMP ($7265) through unmapped I/O
+Europe/Kirby's Adventure (E).nes,4,Indirect jump through I/O,$3C9D56: JMP ($5C58) through unmapped I/O
+Europe/Kirby's Adventure (E).nes,4,Indirect jump through I/O,$3E995F: JMP ($5A6D) through unmapped I/O
+Europe/Lunar Pool (E).nes,0,Indirect jump through I/O,$F7B3: JMP ($7961) through unmapped I/O
+Europe/Lunar Pool (E).nes,0,Indirect jump through I/O,$F821: JMP ($7961) through unmapped I/O
+Europe/Lunar Pool (E).nes,0,Indirect jump through I/O,$F853: JMP ($7961) through unmapped I/O
+Europe/M82 Game Selectable Working Product Display (E).nes,0,Indirect jump through I/O,$CD9E: JMP ($6E6D) through unmapped I/O
+Europe/Metal Gear (E) [!].nes,2,Indirect jump through I/O,$18120: JMP ($7183) through unmapped I/O
+Europe/Mission Impossible (E) [!].nes,4,Indirect jump through I/O,$989DB: JMP ($4848) through unmapped I/O
+Europe/Noah's Ark (E).nes,4,Indirect jump through I/O,$4A63B: JMP ($4937) through unmapped I/O
+Europe/Robocop (E) [!].nes,4,Indirect jump through I/O,$A8019: JMP ($4CB1) through unmapped I/O
+Europe/Swords and Serpents (E) [!].nes,2,Indirect jump through I/O,$5B331: JMP ($6F20) through unmapped I/O
+Europe/Top Gun (E) [!].nes,2,Indirect jump through I/O,$2804F: JMP ($6E6D) through unmapped I/O
+Europe/WWF Steel Cage Challenge (E).nes,4,Indirect jump through I/O,$3820A: JMP ($585E) through unmapped I/O
+Europe/WWF Steel Cage Challenge (E).nes,4,Indirect jump through I/O,$3A22A: JMP ($585E) through unmapped I/O
+Europe/WWF Steel Cage Challenge (E).nes,4,Indirect jump through I/O,$3A26A: JMP ($585E) through unmapped I/O
+"USA/Addams Family - Pugsley's Scavenger Hunt, The (U).nes",1,Indirect jump through I/O,$3BCE3: JMP ($4847) through unmapped I/O
+"USA/Adventures of Rad Gravity, The (U).nes",1,Indirect jump through I/O,$5A593: JMP ($5E45) through unmapped I/O
+"USA/Adventures of Rocky and Bullwinkle and Friends, The (U).nes",4,Indirect jump through I/O,$998C0: JMP ($5955) through unmapped I/O
+"USA/Adventures of Rocky and Bullwinkle and Friends, The (U).nes",4,Indirect jump through I/O,$9B8C0: JMP ($5955) through unmapped I/O
+USA/Amagon (U) [a1].nes,2,Indirect jump through I/O,$28012: JMP ($4093) through unmapped I/O
+USA/Amagon (U) [a2].nes,2,Indirect jump through I/O,$28012: JMP ($4093) through unmapped I/O
+USA/Amagon (U).nes,2,Indirect jump through I/O,$28012: JMP ($4093) through unmapped I/O
+USA/Battletoads (U).nes,7,Indirect jump through I/O,$78281: JMP ($6C6C) through unmapped I/O
+USA/Big Nose Freaks Out (Aladdin) (U).nes,71,Indirect jump through I/O,$1B59D: JMP ($655E) through unmapped I/O
+USA/Big Nose Freaks Out (Aladdin) (U).nes,71,Indirect jump through I/O,$693A7: JMP ($567B) through unmapped I/O
+USA/Big Nose Freaks Out (Aladdin) (U).nes,71,Indirect jump through I/O,$D9A41: JMP ($536D) through unmapped I/O
+USA/Big Nose Freaks Out (U).nes,71,Indirect jump through I/O,$1B59D: JMP ($655E) through unmapped I/O
+USA/Big Nose Freaks Out (U).nes,71,Indirect jump through I/O,$D9A41: JMP ($536D) through unmapped I/O
+USA/Big Nose the Caveman (U).nes,71,Indirect jump through I/O,$18183: JMP ($496C) through unmapped I/O
+USA/Big Nose the Caveman (U).nes,71,Indirect jump through I/O,$D82CE: JMP ($7000) through unmapped I/O
+USA/Blades of Steel (U).nes,2,Indirect jump through I/O,$2B2F8: JMP ($566D) through unmapped I/O
+"USA/Blue Marlin, The (U).nes",4,Indirect jump through I/O,$9937F: JMP ($5753) through unmapped I/O
+"USA/Blue Marlin, The (U).nes",4,Indirect jump through I/O,$A97F3: JMP ($5753) through unmapped I/O
+USA/Bo Jackson Baseball (U).nes,4,Indirect jump through I/O,$98F71: JMP ($5360) through unmapped I/O
+USA/Bo Jackson Baseball (U).nes,4,Indirect jump through I/O,$B8E65: JMP ($4630) through unmapped I/O
+USA/Bo Jackson Baseball (U).nes,4,Indirect jump through I/O,$D80F: JMP ($51D0) through unmapped I/O
+USA/Bo Jackson Baseball (U).nes,4,Indirect jump through I/O,$DA7E4: JMP ($45F0) through unmapped I/O
+USA/Bubble Bobble Part 2 (U).nes,4,Indirect jump through I/O,$98752: JMP ($4C05) through unmapped I/O
+USA/Captain America and the Avengers (U).nes,4,Indirect jump through I/O,$39BA9: JMP ($4D6C) through unmapped I/O
+USA/Castlequest (U).nes,3,Indirect jump through I/O,$BBEB: JMP ($6F38) through unmapped I/O
+USA/Castlequest (U).nes,3,Indirect jump through I/O,$BC41: JMP ($6F40) through unmapped I/O
+USA/Castlequest (U).nes,3,Indirect jump through I/O,$BCEE: JMP ($6F38) through unmapped I/O
+USA/Castlequest (U).nes,3,Indirect jump through I/O,$BD51: JMP ($6F38) through unmapped I/O
+USA/Castlequest (U).nes,3,Indirect jump through I/O,$BD80: JMP ($7638) through unmapped I/O
+USA/Castlequest (U).nes,3,Indirect jump through I/O,$BDB9: JMP ($6F38) through unmapped I/O
+USA/Castlequest (U).nes,3,Indirect jump through I/O,$BDF6: JMP ($6F38) through unmapped I/O
+USA/Castlequest (U).nes,3,Indirect jump through I/O,$BE38: JMP ($6F38) through unmapped I/O
+USA/Castlequest (U).nes,3,Indirect jump through I/O,$BE5F: JMP ($6F38) through unmapped I/O
+USA/Castlequest (U).nes,3,Indirect jump through I/O,$BEBC: JMP ($6F38) through unmapped I/O
+USA/Castlequest (U).nes,3,Indirect jump through I/O,$BF1B: JMP ($6F38) through unmapped I/O
+USA/Castlequest (U).nes,3,Indirect jump through I/O,$BF96: JMP ($6F40) through unmapped I/O
+USA/Castlequest (U).nes,3,Indirect jump through I/O,$BFFD: JMP ($6F40) through unmapped I/O
+USA/Castlequest (U).nes,3,Indirect jump through I/O,$C05D: JMP ($6F38) through unmapped I/O
+USA/Castlequest (U).nes,3,Indirect jump through I/O,$C0A5: JMP ($6F38) through unmapped I/O
+USA/Castlequest (U).nes,3,Indirect jump through I/O,$C0E0: JMP ($6F38) through unmapped I/O
+USA/Castlequest (U).nes,3,Indirect jump through I/O,$C117: JMP ($6F38) through unmapped I/O
+USA/Dr Jekyll and Mr Hyde (U).nes,1,Indirect jump through I/O,$CC37: JMP ($59CC) through unmapped I/O
+USA/Duck Tales 2 (U).nes,2,Indirect jump through I/O,$1BB37: JMP ($5F67) through unmapped I/O
+USA/Dudes With Attitude (U).nes,79,Indirect jump through I/O,$1F318: JMP ($6665) through unmapped I/O
+USA/Dudes With Attitude (U).nes,79,Indirect jump through I/O,$1F3EF: JMP ($7961) through unmapped I/O
+USA/Exodus (U) (V4.0) [!].nes,11,Indirect jump through I/O,$38192: JMP ($656C) through unmapped I/O
+USA/F-15 Strike Eagle (U).nes,4,Indirect jump through I/O,$1BA221: JMP ($5C63) through unmapped I/O
+USA/F-15 Strike Eagle (U).nes,4,Indirect jump through I/O,$6B3EB: JMP ($5A00) through unmapped I/O
+USA/Galaxy 5000 (U).nes,4,Indirect jump through I/O,$BBD39: JMP ($5C58) through unmapped I/O
+USA/Ghosts'n Goblins (U).nes,2,Indirect jump through I/O,$49033: JMP ($6C6C) through unmapped I/O
+USA/Gilligan's Island (U).nes,2,Indirect jump through I/O,$68FF4: JMP ($6D69) through unmapped I/O
+USA/Greg Norman's Golf Power (U).nes,1,Indirect jump through I/O,$5B5AA: JMP ($5A00) through unmapped I/O
+USA/Hudson Hawk (U).nes,1,Indirect jump through I/O,$281E9: JMP ($5A59) through unmapped I/O
+USA/Hudson Hawk (U).nes,1,Indirect jump through I/O,$7B044: JMP ($5378) through unmapped I/O
+USA/Joshua (U) (Ver 5.0 CHR 6.0).nes,11,Indirect jump through I/O,$38129: JMP ($7264) through unmapped I/O
+USA/Jurassic Park (U).nes,4,Indirect jump through I/O,$6BB51: JMP ($54B7) through unmapped I/O
+USA/Jurassic Park (U).nes,4,Indirect jump through I/O,$B9DB1: JMP ($5882) through unmapped I/O
+USA/King's Quest V (U).nes,4,Indirect jump through I/O,$1DA786: JMP ($5187) through unmapped I/O
+USA/Kirby's Adventure (U) (PRG 0).nes,4,Indirect jump through I/O,$34BD35: JMP ($519D) through unmapped I/O
+USA/Kirby's Adventure (U) (PRG 0).nes,4,Indirect jump through I/O,$3C9D56: JMP ($5C58) through unmapped I/O
+USA/Kirby's Adventure (U) (PRG 0).nes,4,Indirect jump through I/O,$3EB967: JMP ($5E6D) through unmapped I/O
+USA/Kirby's Adventure (U) (PRG 1) [!].nes,4,Indirect jump through I/O,$3C9D56: JMP ($5C58) through unmapped I/O
+"USA/Last Ninja, The (U).nes",4,Indirect jump through I/O,$29592: JMP ($58CF) through unmapped I/O
+"USA/Last Ninja, The (U).nes",4,Indirect jump through I/O,$C883F: JMP ($48C8) through unmapped I/O
+"USA/Lone Ranger, The (U).nes",4,Indirect jump through I/O,$1898E8: JMP ($406D) through unmapped I/O
+"USA/Lone Ranger, The (U).nes",4,Indirect jump through I/O,$C9D55: JMP ($566D) through unmapped I/O
+"USA/Magic of Scheherazade, The (U).nes",1,Indirect jump through I/O,$1BD19: JMP ($44BD) through unmapped I/O
+USA/Magician (U) (Prototype).nes,4,Indirect jump through I/O,$E8EA8: JMP ($5D70) through unmapped I/O
+USA/Magician (U).nes,4,Indirect jump through I/O,$E8EA8: JMP ($5D70) through unmapped I/O
+USA/Metal Gear (U).nes,2,Indirect jump through I/O,$18120: JMP ($7183) through unmapped I/O
+USA/Ninja Crusaders (U).nes,4,Indirect jump through I/O,$CA197: JMP ($4949) through unmapped I/O
+USA/Power Blade 2 (U).nes,4,Indirect jump through I/O,$4B21A: JMP ($5F6D) through unmapped I/O
+USA/Prince of Persia (U) [a1].nes,2,Indirect jump through I/O,$580F9: JMP ($6E6D) through unmapped I/O
+USA/Prince of Persia (U) [a2].nes,2,Indirect jump through I/O,$580F9: JMP ($6E6D) through unmapped I/O
+USA/Prince of Persia (U).nes,2,Indirect jump through I/O,$580F9: JMP ($6E6D) through unmapped I/O
+USA/Racket Attack (U).nes,1,Indirect jump through I/O,$1A745: JMP ($5106) through unmapped I/O
+USA/Robocop (U).nes,4,Indirect jump through I/O,$A8019: JMP ($4CB1) through unmapped I/O
+USA/Sesame Street 123 (U).nes,1,Indirect jump through I/O,$1896D: JMP ($5E6D) through unmapped I/O
+USA/Silent Service (U).nes,2,Indirect jump through I/O,$CCD7: JMP ($6D20) through unmapped I/O
+USA/Star Soldier (U).nes,3,Indirect jump through I/O,$ADAF: JMP ($533C) through unmapped I/O
+USA/Star Soldier (U).nes,3,Indirect jump through I/O,$ADC2: JMP ($5064) through unmapped I/O
+USA/Startropics (U).nes,4,Indirect jump through I/O,$F8190: JMP ($432A) through unmapped I/O
+USA/Stunt Kids (U).nes,71,Indirect jump through I/O,$69855: JMP ($6E6D) through unmapped I/O
+USA/Super Cars (U).nes,2,Indirect jump through I/O,$6AD01: JMP ($6360) through unmapped I/O
+USA/Tag Team Wrestling (U).nes,0,Indirect jump through I/O,$ABC4: JMP ($4320) through unmapped I/O
+USA/Tag Team Wrestling (U).nes,0,Indirect jump through I/O,$B8B3: JMP ($4721) through unmapped I/O
+USA/Tecmo Super Bowl (U).nes,4,Indirect jump through I/O,$1BB85: JMP ($5247) through unmapped I/O
+"USA/Terminator, The (U).nes",4,Indirect jump through I/O,$7B5A7: JMP ($56AE) through unmapped I/O
+USA/Times of Lore (U).nes,2,Indirect jump through I/O,$383FD: JMP ($6D6D) through unmapped I/O
+USA/Times of Lore (U).nes,2,Indirect jump through I/O,$4A94E: JMP ($58EC) through unmapped I/O
+USA/Top Gun (U).nes,2,Indirect jump through I/O,$2804F: JMP ($6E6D) through unmapped I/O
+USA/Trog (U).nes,2,Indirect jump through I/O,$3808B: JMP ($7282) through unmapped I/O
+USA/Wayne Gretzky Hockey (U).nes,2,Indirect jump through I/O,$699B4: JMP ($776F) through unmapped I/O
+USA/Wayne Gretzky Hockey (U).nes,2,Indirect jump through I/O,$69A36: JMP ($696B) through unmapped I/O
+USA/WCW World Championship Wrestling (U).nes,4,Indirect jump through I/O,$1B5CE: JMP ($4240) through unmapped I/O
+USA/WCW World Championship Wrestling (U).nes,4,Indirect jump through I/O,$1B664: JMP ($5F6E) through unmapped I/O
+USA/WCW World Championship Wrestling (U).nes,4,Indirect jump through I/O,$1B682: JMP ($556E) through unmapped I/O
+USA/Willow (U).nes,1,Indirect jump through I/O,$3880E: JMP ($406E) through unmapped I/O
+USA/WWF Steel Cage Challenge (U).nes,4,Indirect jump through I/O,$3820A: JMP ($585E) through unmapped I/O
+USA/WWF Steel Cage Challenge (U).nes,4,Indirect jump through I/O,$3A26A: JMP ($585E) through unmapped I/O
+World/Donkey Kong Jr. (JU).nes,0,Indirect jump through I/O,$C4FC: JMP ($6C18) through unmapped I/O
 "Europe/Adventures of Bayou Billy, The (E).nes",1,Unmapped I/O,access to $4080 (no device there)
 Europe/Blades of Steel (E).nes,2,Unmapped I/O,access to $4080 (no device there)
 Europe/Blades of Steel (E).nes,2,Unmapped I/O,access to $4090 (no device there)
@@ -11,9 +132,16 @@ Europe/Bubble Bobble (E).nes,1,Unmapped I/O,access to $4026 (no device there)
 Europe/Bubble Bobble (E).nes,1,Unmapped I/O,access to $4080 (no device there)
 Europe/Bubble Bobble (E).nes,1,Unmapped I/O,access to $408A (no device there)
 Europe/Devil World (E) [!].nes,0,Unmapped I/O,access to $40A2 (no device there)
+Europe/Golf (E).nes,0,Unmapped I/O,access to $40A9 (no device there)
+Europe/James Bond Jr (E).nes,4,Unmapped I/O,access to $40A9 (no device there)
+"Europe/Jungle Book, The (E) [!].nes",4,Unmapped I/O,access to $4040 (no device there)
+Europe/Kirby's Adventure (E).nes,4,Unmapped I/O,access to $40FC (no device there)
 Europe/Metal Gear (E) [!].nes,2,Unmapped I/O,access to $4025 (no device there)
+Europe/Metroid (E) [!].nes,1,Unmapped I/O,access to $40C0 (no device there)
 Europe/Rad Racer (E).nes,1,Unmapped I/O,access to $4025 (no device there)
+Europe/Shatterhand (E) [!].nes,4,Unmapped I/O,access to $40CB (no device there)
 Europe/Solstice (E) [!].nes,7,Unmapped I/O,access to $40BD (no device there)
+Europe/Street Gangs (E).nes,4,Unmapped I/O,access to $4029 (no device there)
 Europe/Super Mario Bros 2 (E) [!].nes,4,Unmapped I/O,access to $4080 (no device there)
 Europe/Sword Master (E) [!].nes,4,Unmapped I/O,access to $406B (no device there)
 Europe/Track & Field 2 (E).nes,1,Unmapped I/O,access to $4025 (no device there)
@@ -57,11 +185,16 @@ USA/Gotcha! (U).nes,3,Unmapped I/O,access to $4087 (no device there)
 USA/Gotcha! (U).nes,3,Unmapped I/O,access to $4088 (no device there)
 USA/Gotcha! (U).nes,3,Unmapped I/O,access to $4089 (no device there)
 USA/Gotcha! (U).nes,3,Unmapped I/O,access to $408A (no device there)
+USA/Greg Norman's Golf Power (U).nes,1,Unmapped I/O,access to $40A9 (no device there)
 USA/Hero Quest (U) (Prototype) [!].nes,2,Unmapped I/O,access to $40A9 (no device there)
+USA/Hudson Hawk (U).nes,1,Unmapped I/O,access to $4040 (no device there)
 USA/Ikari 3 - The Rescue (U).nes,1,Unmapped I/O,access to $402E (no device there)
+USA/James Bond Jr (U).nes,4,Unmapped I/O,access to $40A9 (no device there)
+"USA/Jungle Book, The (U).nes",4,Unmapped I/O,access to $4040 (no device there)
 "USA/Karate Kid, The (U).nes",3,Unmapped I/O,access to $4080 (no device there)
 "USA/Karate Kid, The (U).nes",3,Unmapped I/O,access to $408A (no device there)
 USA/Kings of the Beach (U).nes,3,Unmapped I/O,access to $40A9 (no device there)
+USA/Kirby's Adventure (U) (PRG 0).nes,4,Unmapped I/O,access to $405C (no device there)
 USA/Knight Rider (U).nes,1,Unmapped I/O,access to $4080 (no device there)
 USA/Knight Rider (U).nes,1,Unmapped I/O,access to $4082 (no device there)
 USA/Knight Rider (U).nes,1,Unmapped I/O,access to $4083 (no device there)
@@ -71,6 +204,10 @@ USA/Knight Rider (U).nes,1,Unmapped I/O,access to $4086 (no device there)
 USA/Knight Rider (U).nes,1,Unmapped I/O,access to $4087 (no device there)
 USA/Knight Rider (U).nes,1,Unmapped I/O,access to $4088 (no device there)
 USA/Knight Rider (U).nes,1,Unmapped I/O,access to $4089 (no device there)
+"USA/Krion Conquest, The (U) [a1].nes",4,Unmapped I/O,access to $4089 (no device there)
+"USA/Krion Conquest, The (U).nes",4,Unmapped I/O,access to $4089 (no device there)
+"USA/Legend of Zelda, The (U) (PRG 0).nes",1,Unmapped I/O,access to $4040 (no device there)
+"USA/Legend of Zelda, The (U) (PRG 1).nes",1,Unmapped I/O,access to $4040 (no device there)
 USA/Magician (U) (Prototype).nes,4,Unmapped I/O,access to $40A9 (no device there)
 USA/Magician (U).nes,4,Unmapped I/O,access to $40A9 (no device there)
 USA/Major League Baseball (U) [a1].nes,3,Unmapped I/O,access to $4080 (no device there)
@@ -79,8 +216,12 @@ USA/Major League Baseball (U).nes,3,Unmapped I/O,access to $4080 (no device ther
 USA/Major League Baseball (U).nes,3,Unmapped I/O,access to $408A (no device there)
 USA/Metal Gear (U).nes,2,Unmapped I/O,access to $4025 (no device there)
 USA/Metal Mech (U).nes,1,Unmapped I/O,access to $4025 (no device there)
+USA/Metal Storm (U).nes,4,Unmapped I/O,access to $40BD (no device there)
+USA/Metroid (U).nes,1,Unmapped I/O,access to $40C0 (no device there)
+USA/Mickey's Adventures in Numberland (U).nes,4,Unmapped I/O,access to $4040 (no device there)
 USA/Port Test Cartridge (U).nes,0,Unmapped I/O,access to $4022 (no device there)
 USA/Rad Racer (U).nes,1,Unmapped I/O,access to $4025 (no device there)
+USA/River City Ransom (U).nes,4,Unmapped I/O,access to $4029 (no device there)
 USA/Solstice (U) [a1].nes,7,Unmapped I/O,access to $40BD (no device there)
 USA/Solstice (U).nes,7,Unmapped I/O,access to $40BD (no device there)
 USA/Spy Hunter (U).nes,3,Unmapped I/O,access to $4080 (no device there)
@@ -93,79 +234,10 @@ USA/T&C Surf Design (U).nes,3,Unmapped I/O,access to $4080 (no device there)
 USA/T&C Surf Design (U).nes,3,Unmapped I/O,access to $408A (no device there)
 USA/Thunder & Lightning (U).nes,66,Unmapped I/O,access to $4025 (no device there)
 USA/Thunder & Lightning (U).nes,66,Unmapped I/O,access to $40FF (no device there)
+USA/Tiny Toon Adventures 2 - Trouble in Wackyland (U).nes,4,Unmapped I/O,access to $404C (no device there)
 USA/Tom & Jerry (and Tuffy) (U).nes,4,Unmapped I/O,access to $40AD (no device there)
-USA/Touch Down Fever (U).nes,1,Unmapped I/O,access to $4053 (no device there)
 USA/Track & Field 2 (U).nes,1,Unmapped I/O,access to $4025 (no device there)
 USA/Twin Eagle (U).nes,2,Unmapped I/O,access to $4022 (no device there)
 USA/Twin Eagle (U).nes,2,Unmapped I/O,access to $4023 (no device there)
-USA/Wario's Woods (U).nes,4,Unmapped I/O,access to $407A (no device there)
 USA/Whomp'Em (U).nes,4,Unmapped I/O,access to $4040 (no device there)
-bananadashdemo.nes,2,Indirect jump through I/O,$1F8E84: JMP ($7470) through unmapped I/O
-Europe/Battletoads (E).nes,7,Indirect jump through I/O,$78281: JMP ($6C6C) through unmapped I/O
-Europe/Kick Off (E).nes,2,Indirect jump through I/O,$69BCB: JMP ($656C) through unmapped I/O
-Europe/Lunar Pool (E).nes,0,Indirect jump through I/O,$F7B3: JMP ($7961) through unmapped I/O
-Europe/Lunar Pool (E).nes,0,Indirect jump through I/O,$F821: JMP ($7961) through unmapped I/O
-Europe/Lunar Pool (E).nes,0,Indirect jump through I/O,$F853: JMP ($7961) through unmapped I/O
-Europe/M82 Game Selectable Working Product Display (E).nes,0,Indirect jump through I/O,$CD9E: JMP ($6E6D) through unmapped I/O
-Europe/Noah's Ark (E).nes,4,Indirect jump through I/O,$4A63B: JMP ($4937) through unmapped I/O
-Europe/Robocop (E) [!].nes,4,Indirect jump through I/O,$A8019: JMP ($4CB1) through unmapped I/O
-Europe/Snake's Revenge (E) [!].nes,1,Indirect jump through I/O,$78032: JMP ($5083) through unmapped I/O
-Europe/WWF Steel Cage Challenge (E).nes,4,Indirect jump through I/O,$3A26A: JMP ($585E) through unmapped I/O
-"USA/Adventures of Rad Gravity, The (U).nes",1,Indirect jump through I/O,$5A593: JMP ($5E45) through unmapped I/O
-USA/Battletoads (U).nes,7,Indirect jump through I/O,$78281: JMP ($6C6C) through unmapped I/O
-"USA/Blue Marlin, The (U).nes",4,Indirect jump through I/O,$9937F: JMP ($5753) through unmapped I/O
-"USA/Blue Marlin, The (U).nes",4,Indirect jump through I/O,$A97F3: JMP ($5753) through unmapped I/O
-USA/Bo Jackson Baseball (U).nes,4,Indirect jump through I/O,$98F71: JMP ($5360) through unmapped I/O
-USA/Bo Jackson Baseball (U).nes,4,Indirect jump through I/O,$D80F: JMP ($51D0) through unmapped I/O
-USA/Captain America and the Avengers (U).nes,4,Indirect jump through I/O,$39BA9: JMP ($4D6C) through unmapped I/O
-USA/Castlequest (U).nes,3,Indirect jump through I/O,$BBEB: JMP ($6F38) through unmapped I/O
-USA/Castlequest (U).nes,3,Indirect jump through I/O,$BC41: JMP ($6F40) through unmapped I/O
-USA/Castlequest (U).nes,3,Indirect jump through I/O,$BCEE: JMP ($6F38) through unmapped I/O
-USA/Castlequest (U).nes,3,Indirect jump through I/O,$BD51: JMP ($6F38) through unmapped I/O
-USA/Castlequest (U).nes,3,Indirect jump through I/O,$BD80: JMP ($7638) through unmapped I/O
-USA/Castlequest (U).nes,3,Indirect jump through I/O,$BDB9: JMP ($6F38) through unmapped I/O
-USA/Castlequest (U).nes,3,Indirect jump through I/O,$BDF6: JMP ($6F38) through unmapped I/O
-USA/Castlequest (U).nes,3,Indirect jump through I/O,$BE38: JMP ($6F38) through unmapped I/O
-USA/Castlequest (U).nes,3,Indirect jump through I/O,$BE5F: JMP ($6F38) through unmapped I/O
-USA/Castlequest (U).nes,3,Indirect jump through I/O,$BEBC: JMP ($6F38) through unmapped I/O
-USA/Castlequest (U).nes,3,Indirect jump through I/O,$BF1B: JMP ($6F38) through unmapped I/O
-USA/Castlequest (U).nes,3,Indirect jump through I/O,$BF96: JMP ($6F40) through unmapped I/O
-USA/Castlequest (U).nes,3,Indirect jump through I/O,$BFFD: JMP ($6F40) through unmapped I/O
-USA/Castlequest (U).nes,3,Indirect jump through I/O,$C05D: JMP ($6F38) through unmapped I/O
-USA/Castlequest (U).nes,3,Indirect jump through I/O,$C0A5: JMP ($6F38) through unmapped I/O
-USA/Castlequest (U).nes,3,Indirect jump through I/O,$C0E0: JMP ($6F38) through unmapped I/O
-USA/Castlequest (U).nes,3,Indirect jump through I/O,$C117: JMP ($6F38) through unmapped I/O
-USA/Dr Jekyll and Mr Hyde (U).nes,1,Indirect jump through I/O,$CC37: JMP ($59CC) through unmapped I/O
-USA/Duck Tales 2 (U).nes,2,Indirect jump through I/O,$1BB37: JMP ($5F67) through unmapped I/O
-USA/Dudes With Attitude (U).nes,79,Indirect jump through I/O,$1F318: JMP ($6665) through unmapped I/O
-USA/Dudes With Attitude (U).nes,79,Indirect jump through I/O,$1F3EF: JMP ($7961) through unmapped I/O
-USA/Exodus (U) (V4.0) [!].nes,11,Indirect jump through I/O,$38192: JMP ($656C) through unmapped I/O
-USA/F-15 Strike Eagle (U).nes,4,Indirect jump through I/O,$1BA221: JMP ($5C63) through unmapped I/O
-USA/Joshua (U) (Ver 5.0 CHR 6.0).nes,11,Indirect jump through I/O,$38129: JMP ($7264) through unmapped I/O
-"USA/Last Ninja, The (U).nes",4,Indirect jump through I/O,$29592: JMP ($58CF) through unmapped I/O
-"USA/Last Ninja, The (U).nes",4,Indirect jump through I/O,$C883F: JMP ($48C8) through unmapped I/O
-"USA/Lone Ranger, The (U).nes",4,Indirect jump through I/O,$1898E8: JMP ($406D) through unmapped I/O
-"USA/Magic of Scheherazade, The (U).nes",1,Indirect jump through I/O,$1BD19: JMP ($44BD) through unmapped I/O
-USA/Ninja Crusaders (U).nes,4,Indirect jump through I/O,$CA197: JMP ($4949) through unmapped I/O
-USA/Racket Attack (U).nes,1,Indirect jump through I/O,$1A745: JMP ($5106) through unmapped I/O
-USA/RBI Baseball 3 (U).nes,4,Indirect jump through I/O,$59CC1: JMP ($51F1) through unmapped I/O
-USA/RBI Baseball 3 (U).nes,4,Indirect jump through I/O,$59CDD: JMP ($53F1) through unmapped I/O
-USA/RBI Baseball 3 (U).nes,4,Indirect jump through I/O,$59CF6: JMP ($55F1) through unmapped I/O
-USA/RBI Baseball 3 (U).nes,4,Indirect jump through I/O,$59D0E: JMP ($55F1) through unmapped I/O
-USA/RBI Baseball 3 (U).nes,4,Indirect jump through I/O,$59D25: JMP ($51F1) through unmapped I/O
-USA/RBI Baseball 3 (U).nes,4,Indirect jump through I/O,$59D43: JMP ($53F1) through unmapped I/O
-USA/RBI Baseball 3 (U).nes,4,Indirect jump through I/O,$59D65: JMP ($53F1) through unmapped I/O
-USA/RBI Baseball 3 (U).nes,4,Indirect jump through I/O,$59D79: JMP ($54F1) through unmapped I/O
-USA/RBI Baseball 3 (U).nes,4,Indirect jump through I/O,$59D9D: JMP ($52F1) through unmapped I/O
-USA/RBI Baseball 3 (U).nes,4,Indirect jump through I/O,$59DC5: JMP ($52F1) through unmapped I/O
-USA/RBI Baseball 3 (U).nes,4,Indirect jump through I/O,$59DED: JMP ($51F1) through unmapped I/O
-USA/Robocop (U).nes,4,Indirect jump through I/O,$A8019: JMP ($4CB1) through unmapped I/O
-USA/Star Soldier (U).nes,3,Indirect jump through I/O,$ADAF: JMP ($533C) through unmapped I/O
-USA/Star Soldier (U).nes,3,Indirect jump through I/O,$ADC2: JMP ($5064) through unmapped I/O
-USA/Star Trek - 25th Anniversary (U).nes,4,Indirect jump through I/O,$FAF6E: JMP ($52EA) through unmapped I/O
-USA/Super Cars (U).nes,2,Indirect jump through I/O,$6AD01: JMP ($6360) through unmapped I/O
-USA/WCW World Championship Wrestling (U).nes,4,Indirect jump through I/O,$1B5CE: JMP ($4240) through unmapped I/O
-USA/WCW World Championship Wrestling (U).nes,4,Indirect jump through I/O,$1B664: JMP ($5F6E) through unmapped I/O
-USA/WCW World Championship Wrestling (U).nes,4,Indirect jump through I/O,$1B682: JMP ($556E) through unmapped I/O
-USA/WWF Steel Cage Challenge (U).nes,4,Indirect jump through I/O,$3A26A: JMP ($585E) through unmapped I/O
-World/Donkey Kong Jr. (JU).nes,0,Indirect jump through I/O,$C4FC: JMP ($6C18) through unmapped I/O
+World/Golf (JU).nes,0,Unmapped I/O,access to $40A9 (no device there)

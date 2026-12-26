@@ -379,6 +379,7 @@ Libreria (1089 ROM, 45 s ciascuna):
 | 22 dicembre | 1028 | 102 | 161 |
 | 24 dicembre, versione 1.8 | 1028 | 5 | 19 |
 | 25 dicembre, versione 1.9 | 1028 | 3 | 11 |
+| 26 dicembre, versione 1.10 | 1028 | 4 | 10 |
 
 Aperti, con la causa se nota:
 
@@ -555,13 +556,24 @@ Tema: crash rimasti e prova dei livelli.
   il PC a cui tornare, e il nuovo NMI lo riscriveva. Quell'NMI ora si salta.
 - **Limite di RAM** (`--ram-kb`, 512 per default): con il codice in più 44 giochi
   superavano i 512K del turboR (Super Mario Bros 3 da 496K a 816K). Il codice meno
-  sicuro resta all'interprete (`by_certainty`, `drop`). Anche 74 degli 81 giochi che
+  sicuro resta all'interprete (`drop`). Anche 74 degli 81 giochi che
   già superavano i 512K ora ci stanno, più lenti. `RAM_KB=1024` li fa andare a
   velocità piena.
 - **Spazio del runtime**: l'MMC3 con CHR RAM aveva 2 byte liberi. Trenta `jp` sono
   diventati `jr` e lo schermo di `crash` sta nel banco dell'interprete.
-- Resta: a 512K Destiny of an Emperor è circa 3 volte più lento del commit
-  precedente, che stava in 480K (Greg Norman 1,8, Phantom Fighter 1,4). `drop` toglie
-  codice che lì gira. A 1 MB i primi due punti di Destiny tornano a 1,1.
+- **Codice da lasciare all'interprete** (`by_use`): il primo criterio, la distanza
+  dai vettori, a 512K toglieva codice che gira a ogni frame (Destiny of an Emperor
+  `$C876`, 3 volte più lento). Ora conta quante volte il codice gira, stimato dal
+  flusso. Misura con i contatori di esecuzione di Mesen, 107 giochi: istruzioni
+  eseguite che restano fuori dal 16,0 % al 2,8 % in media. Con l'ordine ideale
+  sarebbero 0. Da solo peggiorava 5 giochi (Crystalis da 1,0 a 1,75, Dragon Strike,
+  Battle Chess): `by_worth` tiene 7 parti di quest'ordine e 3 di quello vecchio.
+  Restano RC Pro-Am 2 (32 %), Bases Loaded 4, Star Trek, Solar Jetman e Ironsword
+  (6-15 %). Provati senza guadagno: altri pesi per tabelle, banchi ignoti e copie
+  del vettore NMI, altri modi di unire i due ordini.
+- **Banchi pieni**: il taglio toglieva un banco intero alla volta (Tecmo Super Bowl:
+  7079 istruzioni invece di 8933). Ora riempie i banchi che ci stanno e poi lima.
+- **Rientro dall'interprete** (`back_in`): cerca il codice tradotto solo ai salti e ai
+  branch presi, e quei bersagli non erano nella tabella.
 - Resta: la copia di Greg Norman a `$8062`, che cambia banco a metà routine, è
   interpretata (circa 1,3 s per percorso).

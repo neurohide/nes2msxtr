@@ -343,6 +343,9 @@ slot expander in another slot isn't used.
   whole. The part below can have its own scroll, background table, tile banks
   and colours. What the game writes after turning rendering off below the split
   belongs to the next frame (Castelian).
+  With a third part below, set after a delay routine of its own, that routine is
+  left to the interpreter: the NMI then usually comes before the third part, which
+  would otherwise take the place of the second (Knight Rider's title).
 - The V9990 takes bit 8 of the vertical scroll only at the start of a frame. When
   a split needs the other half of the map, the rows it shows are copied to the
   half in use.
@@ -538,10 +541,14 @@ These are reported in `report.txt` where detectable:
 - RAM: about 160K for a small game. Each extra 32K code bank needs 32K more. A1ST
   (256K) fits about 4 code banks, A1GT (512K) about 12. More runs from a RAM
   expansion (up to 4080K, in one memory mapper). The converter aims at 512K, or
-  at `--ram-kb`. When the code doesn't fit, `by_certainty` puts it in order: what
-  the vectors reach through known banks first, routine by routine, then what
-  hangs on a guessed bank or pointer table. The end of that list is left to the
-  interpreter, and `report.txt` says how many instructions that is. A game with
-  room for fewer than two code banks gets the next larger size.
+  at `--ram-kb`. When the code doesn't fit, `by_use` puts it in order by an
+  estimate of how often each instruction runs: from the vectors down (an NMI
+  handler counts 10 times the reset), 0.8 for a backward branch, one half for
+  another, shared out over a jump table or unknown banks. Short loops that only
+  wait come first. `by_worth` keeps 7 parts of that order and 3 of `by_certainty`,
+  what the vectors reach through known banks, routine by routine. The end of that list is left to the interpreter, and
+  `fallbacks.txt` says how many instructions that is. `back_in` adds the places
+  where the interpreter can go back to translated code to the lookup table. A
+  game with room for fewer than two code banks gets the next larger size.
 - R800 speed hasn't been profiled on real hardware yet. If a game's NMI runs past a
   frame, that frame is skipped.
