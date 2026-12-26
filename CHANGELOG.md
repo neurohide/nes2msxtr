@@ -27,6 +27,9 @@ cartridge.
   Wizardry - The Knight of Diamonds, Rampart, Terminator, McDonaldland, Baseball
   Stars 2 and Elite (E).
 - The **seconds** and **rounds** boxes of the app show the whole number.
+- The app finds the converted games of ROMs in folders, and puts them in the same
+  folder of the output folder with their whole name. Before, the versions of a
+  game from different folders replaced each other.
 
 ### Games recommended with 1 MB
 

@@ -1385,6 +1385,8 @@ screenshot; the paths and ROMs shown are only an example.*
 - **ROMs**: every `*.nes` in the ROMs folder with its SHA-1 and mapper. Tick one
   or several. "published" marks a ROM already in the output folder, and a red
   "ready to fix (N)" marks one with crash traces saved in `build/<game>/`.
+  A ROM in a folder goes to the same folder of the output folder, with its whole
+  name: `USA/Contra (U).nes` becomes `USA/Contra (U).rom`.
 - **Discover** offers **Learn jumps** (default: 90 seconds, up to 3 rounds)
   and **Off**. Each round profiles interpreter misses, adds whole-routine
   entries and keeps them only if a trial build passes; it stops at the first

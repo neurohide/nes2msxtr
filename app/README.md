@@ -14,6 +14,8 @@ several ROMs at once:
 - **ROMs** panel: every `*.nes` in the ROMs folder with its SHA-1 and mapper.
   Tick one or more. "published" marks a ROM already in the output folder, and a
   red "ready to fix (N)" marks one with crash traces in `build/<game>/`.
+  A ROM in a folder goes to the same folder of the output folder, with its whole
+  name: `USA/Contra (U).nes` becomes `USA/Contra (U).rom`.
 - **Discover** offers **Learn jumps** (default) or **Off**. Seconds, rounds
   (default 3) and play mode apply to learning. Optional RAM pokes use the
   `DISCOVER_POKES` syntax. Each round records observed indirect targets, checks

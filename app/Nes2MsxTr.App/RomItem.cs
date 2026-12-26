@@ -56,6 +56,13 @@ public class RomItem : INotifyPropertyChanged
         }
     }
 
+    /// <summary>Folder of the ROM below the ROMs folder; "" for one directly in it.</summary>
+    public string Folder { get; set; } = "";
+
+    /// <summary>File in published/. Below a folder: same folder, whole name, so that the
+    /// versions of a game don't share one ("USA/Contra (U).nes" -> USA/Contra (U).rom).</summary>
+    public string Output => Folder == "" ? Slug : System.IO.Path.Combine(Folder, Name + ".rom");
+
     public event PropertyChangedEventHandler? PropertyChanged;
     void Raise([CallerMemberName] string? n = null) => PropertyChanged?.Invoke(this, new(n));
 

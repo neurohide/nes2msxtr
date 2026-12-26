@@ -220,7 +220,8 @@ public partial class MainWindow : Window
                     if (scan != Volatile.Read(ref _scan)) return;
                     var r = RomItem.Load(f);
                     if (r == null) continue;
-                    r.Published = pub != null && File.Exists(Path.Combine(pub, r.Slug));
+                    if (dir != source) r.Folder = Path.GetRelativePath(source, dir);
+                    r.Published = pub != null && File.Exists(Path.Combine(pub, r.Output));
                     r.RefreshCrashes(root);
                     if (!r.Supported) r.Status = "unsupported";
                     Ui(() =>
@@ -324,8 +325,8 @@ public partial class MainWindow : Window
         var built = Path.Combine(outDir, r.Name + ".rom");
         if (rc2 != 0 || !File.Exists(built)) { Log($"conversion failed (exit {rc2})"); return false; }
 
-        Directory.CreateDirectory(destDir);
-        var target = Path.Combine(destDir, r.Slug);
+        var target = Path.Combine(destDir, r.Output);
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         File.Copy(built, target, true);
         Log($"published {target}");
         Ui(() => r.Published = true);
