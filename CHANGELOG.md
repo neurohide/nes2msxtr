@@ -26,6 +26,7 @@ cartridge.
 - More game code is found and translated, so many games run faster, among them
   Wizardry - The Knight of Diamonds, Rampart, Terminator, McDonaldland, Baseball
   Stars 2 and Elite (E).
+- The **seconds** and **rounds** boxes of the app show the whole number.
 
 ### Games recommended with 1 MB
 

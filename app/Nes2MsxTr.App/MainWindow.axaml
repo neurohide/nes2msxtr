@@ -198,9 +198,9 @@
           </ComboBox>
           <CheckBox Name="CleanChk" Content="clean traces after build" IsChecked="True" Margin="12,0,0,0"/>
           <TextBlock Text="seconds" VerticalAlignment="Center" Margin="6,0"/>
-          <NumericUpDown Name="SecsNum" Value="90" Minimum="10" Maximum="600" Width="100" FontSize="9"/>
+          <NumericUpDown Name="SecsNum" Value="90" Minimum="10" Maximum="600" Width="130" FontSize="9"/>
           <TextBlock Name="RoundsLabel" Text="rounds" VerticalAlignment="Center" Margin="12,0,6,0"/>
-          <NumericUpDown Name="RoundsNum" Value="3" Minimum="1" Maximum="10" Width="90" FontSize="9"
+          <NumericUpDown Name="RoundsNum" Value="3" Minimum="1" Maximum="10" Width="120" FontSize="9"
                          ToolTip.Tip="Learn rounds: stops early when a round adds no validated entry."/>
           <TextBlock Name="PlayLabel" Text="play" VerticalAlignment="Center" Margin="12,0,6,0"/>
           <ComboBox Name="PlayBox" SelectedIndex="0" Width="190">
